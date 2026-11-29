@@ -5,3 +5,5 @@ node_modules/
 .env*
 *.log
 Especificacao_MVP_Gestao_Fazenda_Demo (1).md
+next-env.d.ts
+*.tsbuildinfo
