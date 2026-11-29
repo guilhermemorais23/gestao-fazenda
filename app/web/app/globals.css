@@ -153,12 +153,14 @@ a {
   overflow-y: auto;
   transform: translateX(-100%);
   visibility: hidden;
-  transition: transform 0.2s ease, visibility 0.2s;
+  /* Ao fechar, só some depois de deslizar; ao abrir, fica visível na hora (para receber o foco). */
+  transition: transform 0.2s ease, visibility 0s linear 0.2s;
 }
 
 .menu-lateral[data-aberto="true"] {
   transform: none;
   visibility: visible;
+  transition: transform 0.2s ease, visibility 0s;
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.28);
 }
 
@@ -284,4 +286,31 @@ a {
   .grade-cards {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+
+/* ---------- Páginas "Em construção" e 404 ---------- */
+.aviso-pagina {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+  padding: 28px 24px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.aviso-pagina-parte {
+  justify-self: start;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+  font-weight: 700;
+}
+
+.aviso-pagina a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
 }
