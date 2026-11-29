@@ -182,6 +182,25 @@ export type PesagemDaFicha = {
 
 export type Mudanca = { campo: string; rotulo: string; antes: unknown; depois: unknown };
 
+export type RegistroAuditoria = { dataHora: string; acao: "criado" | "editado"; usuario: string; mudancas: Mudanca[] };
+
+/** Ponta de uma transferência (Parte 4): lote e local de origem ou de destino. */
+export type PontaMovimentacao = { loteId: number | null; loteNome: string | null; localId: number | null; localNome: string | null };
+
+/** Linha da aba Movimentações. Transferência (Parte 4) traz origem, destino, motivo e usuário. */
+export type MovimentacaoDaFicha = {
+  data: string;
+  tipo: string;
+  texto: string;
+  loteNome: string | null;
+  localNome: string | null;
+  valorCentavos: number | null;
+  origem?: PontaMovimentacao;
+  destino?: PontaMovimentacao;
+  motivo?: string | null;
+  usuario?: string;
+};
+
 /** GET /api/animais/:codigo. Pesagens da mais antiga para a mais nova; linha do tempo e auditoria ao contrário. */
 export type FichaAnimal = {
   animal: AnimalDaFicha;
@@ -189,7 +208,88 @@ export type FichaAnimal = {
   pesoAtualKg: number | null;
   gmdUltimo: number | null;
   custoAquisicaoCentavos: number | null;
-  movimentacoes: { data: string; tipo: string; texto: string; loteNome: string | null; localNome: string | null; valorCentavos: number | null }[];
+  movimentacoes: MovimentacaoDaFicha[];
   linhaDoTempo: { data: string; tipo: string; texto: string }[];
-  auditoria: { dataHora: string; acao: "criado" | "editado"; usuario: string; mudancas: Mudanca[] }[];
+  auditoria: RegistroAuditoria[];
 };
+
+// ---------- Lotes e locais (Parte 4: app/api/src/lotes.mjs e locais.mjs) ----------
+
+export type StatusLote = "ativo" | "encerrado";
+export type StatusLocal = "ativo" | "inativo";
+
+/** Uma linha de GET /api/lotes. Peso médio = média da última pesagem de cada animal ativo. */
+export type LoteDaLista = {
+  id: number;
+  nome: string;
+  especie: Especie;
+  objetivo: string;
+  objetivoRotulo: string;
+  dataFormacao: string;
+  localId: number | null;
+  localNome: string | null;
+  responsavel: string | null;
+  observacoes: string | null;
+  status: StatusLote;
+  animais: number;
+  pesoMedioKg: number | null;
+  animaisPesados: number;
+};
+
+export type ListaLotes = { total: number; itens: LoteDaLista[] };
+
+/** GET /api/lotes/opcoes. Os locais já vêm só os ativos que recebem animal. */
+export type OpcoesLotes = {
+  especies: { valor: Especie; rotulo: string }[];
+  objetivos: { valor: string; rotulo: string }[];
+  status: { valor: StatusLote; rotulo: string }[];
+  locais: { id: number; nome: string; tipo: string }[];
+};
+
+export type AnimalDoLote = {
+  codigo: string;
+  brinco: string | null;
+  nome: string | null;
+  sexo: Sexo;
+  categoria: string;
+  localId: number | null;
+  localNome: string | null;
+  pesoAtualKg: number | null;
+  dataUltimaPesagem: string | null;
+};
+
+/** GET /api/lotes/:id. */
+export type DetalheLote = {
+  lote: LoteDaLista;
+  animais: AnimalDoLote[];
+  resumo: { animais: number; pesoMedioKg: number | null; animaisPesados: number };
+  lancamentos: { id: number; data: string; tipo: "receita" | "despesa"; categoria: string; descricao: string; valorCentavos: number; origem: string }[];
+  consumo: { totalKg: number; produtos: { produtoId: number; nome: string; kg: number }[] };
+  auditoria: RegistroAuditoria[];
+};
+
+/** Uma linha de GET /api/locais. */
+export type LocalDaLista = {
+  id: number;
+  nome: string;
+  tipo: string;
+  tipoRotulo: string;
+  recebeAnimal: boolean;
+  capacidade: number | null;
+  areaHa: number | null;
+  status: StatusLocal;
+  observacoes: string | null;
+  animais: number;
+  lotes: { id: number; nome: string }[];
+  acimaDaCapacidade: boolean;
+};
+
+export type ListaLocais = {
+  total: number;
+  itens: LocalDaLista[];
+  tipos: { valor: string; rotulo: string; recebeAnimal: boolean }[];
+  status: { valor: StatusLocal; rotulo: string }[];
+};
+
+/** GET /api/locais/:id. */
+export type DetalheLocal = { local: LocalDaLista; auditoria: RegistroAuditoria[] };

@@ -5,7 +5,18 @@ import { montarQuery } from "./filtros.ts";
 import type { Filtros } from "./filtros.ts";
 import { queryDosFiltros, FILTROS_ANIMAIS_PADRAO } from "./animais.ts";
 import type { FiltrosAnimais } from "./animais.ts";
-import type { Dashboard, FichaAnimal, ListaAnimais, OpcoesAnimais, OpcoesFiltro } from "./tipos.ts";
+import type {
+  Dashboard,
+  DetalheLocal,
+  DetalheLote,
+  FichaAnimal,
+  ListaAnimais,
+  ListaLocais,
+  ListaLotes,
+  OpcoesAnimais,
+  OpcoesFiltro,
+  OpcoesLotes,
+} from "./tipos.ts";
 
 const API = urlDaApi(process.env.API_URL);
 const ESPERA_MS = 5000;
@@ -70,4 +81,28 @@ export function buscarTodosAnimais(): Promise<ListaAnimais | null> {
 /** Ficha do animal: { dados }, { naoEncontrado } ou null (API fora do ar). */
 export function buscarFicha(codigo: string): Promise<Resultado<FichaAnimal>> {
   return buscarComStatus<FichaAnimal>(`/api/animais/${encodeURIComponent(codigo)}`);
+}
+
+// ---------- Lotes e locais (Parte 4) ----------
+
+export function buscarLotes(): Promise<ListaLotes | null> {
+  return buscar<ListaLotes>("/api/lotes");
+}
+
+export function buscarOpcoesLotes(): Promise<OpcoesLotes | null> {
+  return buscar<OpcoesLotes>("/api/lotes/opcoes");
+}
+
+/** Detalhe do lote: { dados }, { naoEncontrado } ou null (API fora do ar). */
+export function buscarLote(id: number): Promise<Resultado<DetalheLote>> {
+  return buscarComStatus<DetalheLote>(`/api/lotes/${encodeURIComponent(String(id))}`);
+}
+
+export function buscarLocais(): Promise<ListaLocais | null> {
+  return buscar<ListaLocais>("/api/locais");
+}
+
+/** Detalhe do local: { dados }, { naoEncontrado } ou null (API fora do ar). */
+export function buscarLocal(id: number): Promise<Resultado<DetalheLocal>> {
+  return buscarComStatus<DetalheLocal>(`/api/locais/${encodeURIComponent(String(id))}`);
 }

@@ -1,0 +1,43 @@
+// Envio de formulário para a API (pelo repasse /api/* do Next) e leitura da resposta.
+// interpretarResposta é pura (testada); enviarJson só roda no navegador.
+
+export type RespostaEnvio =
+  | { tipo: "ok"; json: Record<string, unknown> }
+  | { tipo: "campos"; erro: string; campos: Record<string, string>; json: Record<string, unknown> }
+  | { tipo: "nao-encontrado" }
+  | { tipo: "erro"; erro: string | null }
+  | { tipo: "rede" };
+
+const ehObjeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+
+/** Resposta da API em um formato só. Erros por campo viram textos; o resto da resposta vai em json. */
+export function interpretarResposta(status: number, corpo: unknown): RespostaEnvio {
+  const json = ehObjeto(corpo) ? corpo : {};
+  if (status >= 200 && status < 300) return { tipo: "ok", json };
+  if (status === 404) return { tipo: "nao-encontrado" };
+  const erro = typeof json.erro === "string" ? json.erro : null;
+  if (status === 400 && ehObjeto(json.campos)) {
+    const campos: Record<string, string> = Object.create(null);
+    for (const [k, v] of Object.entries(json.campos)) if (typeof v === "string") campos[k] = v;
+    return { tipo: "campos", erro: erro ?? "Confira os campos marcados.", campos, json };
+  }
+  // 400 e 413 trazem uma mensagem em português; 415 e 5xx não dizem nada útil para a pessoa.
+  return { tipo: "erro", erro: status === 400 || status === 413 ? erro : null };
+}
+
+export async function enviarJson(url: string, method: "POST" | "PUT", corpo: unknown): Promise<RespostaEnvio> {
+  let resposta: Response;
+  try {
+    resposta = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(corpo),
+    });
+  } catch {
+    return { tipo: "rede" };
+  }
+  const json: unknown = await resposta.json().catch(() => null);
+  return interpretarResposta(resposta.status, json);
+}
+
+export const SEM_RESPOSTA = "Não foi possível salvar agora. A API está ligada? Tente de novo.";

@@ -360,6 +360,7 @@ export const ROTULO_EVENTO: Record<string, string> = {
   morte: "Morte",
   baixa: "Baixa",
   alteracao: "Cadastro",
+  transferencia: "Transferência",
 };
 
 /** "2026-11-29T17:05:00.000Z" -> "29/11/2026 às 14:05" no fuso dado (minutos de getTimezoneOffset). */

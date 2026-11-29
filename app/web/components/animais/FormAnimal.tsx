@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,7 +16,9 @@ import {
 } from "../../lib/animais.ts";
 import type { Candidato, ErroDeCampo, ValoresForm } from "../../lib/animais.ts";
 import { data } from "../../lib/formato.ts";
+import { hrefTransferir } from "../../lib/transferencia.ts";
 import type { AnimalDaFicha, Especie, OpcoesAnimais, Sexo } from "../../lib/tipos.ts";
+import { Campo, Leitura, MensagemErro, idCampo, idDica, idErro } from "../form/Campos";
 
 type Props = {
   modo: "criar" | "editar";
@@ -50,10 +52,6 @@ const ROTULOS: Record<string, string> = {
   motivoSaida: "Motivo",
   observacoes: "Observações",
 };
-
-const idCampo = (campo: string) => `campo-${campo}`;
-const idErro = (campo: string) => `erro-${campo}`;
-const idDica = (campo: string) => `dica-${campo}`;
 
 const SEM_RESPOSTA = "Não foi possível salvar agora. A API está ligada? Tente de novo.";
 
@@ -332,8 +330,8 @@ export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) 
             </>
           ) : (
             <>
-              <Leitura rotulo="Lote" valor={animal!.loteNome ?? "Sem lote"} motivo="Mudança de lote/local: Parte 4." />
-              <Leitura rotulo="Local" valor={animal!.localNome ?? "—"} motivo="Mudança de lote/local: Parte 4." />
+              <Leitura rotulo="Lote" valor={animal!.loteNome ?? "Sem lote"} motivo={<MotivoTransferir animal={animal!} />} />
+              <Leitura rotulo="Local" valor={animal!.localNome ?? "—"} motivo={<MotivoTransferir animal={animal!} />} />
             </>
           )}
         </div>
@@ -430,50 +428,16 @@ export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) 
   );
 }
 
-type PropsCampo = {
-  campo: string;
-  rotulo: string;
-  obrigatorio?: boolean;
-  erro: string | null;
-  dica?: string;
-  rotuloOculto?: boolean;
-  children: ReactNode;
-};
-
-function Campo({ campo, rotulo, obrigatorio, erro, dica, rotuloOculto, children }: PropsCampo) {
+/** Lote e local mudam pela transferência, que grava o histórico (Parte 4). */
+function MotivoTransferir({ animal }: { animal: AnimalDaFicha }) {
+  if (animal.status !== "ativo") return <>Só animal ativo é transferido.</>;
   return (
-    <div className="campo" data-erro={erro ? true : undefined}>
-      <label htmlFor={idCampo(campo)} className={rotuloOculto ? "sr-only" : undefined}>
-        {rotulo}
-        {obrigatorio ? <span className="obrigatorio"> *</span> : null}
-      </label>
-      {children}
-      {dica ? (
-        <p id={idDica(campo)} className="campo-dica">
-          {dica}
-        </p>
-      ) : null}
-      <MensagemErro campo={campo} erro={erro} />
-    </div>
-  );
-}
-
-function MensagemErro({ campo, erro }: { campo: string; erro: string | null }) {
-  if (!erro) return null;
-  return (
-    <p id={idErro(campo)} className="campo-erro">
-      {erro}
-    </p>
-  );
-}
-
-/** Campo que não muda nesta tela: o valor e o motivo, sem controle. */
-function Leitura({ rotulo, valor, motivo, dado }: { rotulo: string; valor: string; motivo: string; dado?: boolean }) {
-  return (
-    <div className="campo campo-leitura">
-      <span className="campo-rotulo">{rotulo}</span>
-      <p className={dado ? "campo-valor valor-dado" : "campo-valor"}>{valor}</p>
-      <p className="campo-dica">{motivo}</p>
-    </div>
+    <>
+      Muda pela{" "}
+      <Link href={hrefTransferir([animal.codigo])} className="link-acao">
+        Transferir
+      </Link>
+      , que guarda o histórico.
+    </>
   );
 }

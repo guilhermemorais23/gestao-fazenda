@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moeda, moedaCompacta, kg, numero, numeroKg, data, dataCurta, mesCurto, prazo } from "../lib/formato.ts";
+import { moeda, moedaCompacta, kg, numero, numeroKg, data, dataCurta, hojeLocal, mesCurto, prazo } from "../lib/formato.ts";
 
 test("moeda em reais a partir de centavos", () => {
   assert.equal(moeda(1234567), "R$ 12.345,67");
@@ -56,4 +56,9 @@ test("número do eixo de kg: até uma casa, sem a unidade", () => {
   assert.equal(numeroKg(350), "350");
   assert.equal(numeroKg(47.5), "47,5");
   assert.equal(numeroKg(1250), "1.250");
+});
+
+test("hojeLocal: a data do dia no fuso da máquina, AAAA-MM-DD", () => {
+  assert.equal(hojeLocal(new Date(2026, 10, 29, 23, 59)), "2026-11-29");
+  assert.equal(hojeLocal(new Date(2026, 0, 5, 0, 1)), "2026-01-05");
 });

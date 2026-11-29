@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   ABAS_FICHA,
   FILTROS_ANIMAIS_PADRAO,
+  ROTULO_EVENTO,
   avisoSalvo,
   codigoValido,
   contagemAnimais,
@@ -370,4 +371,8 @@ test("graficoDoAnimal: um ponto fica no meio; nenhum devolve null", () => {
   assert.ok(g);
   assert.equal(g.pontos[0].x, 170);
   assert.equal(graficoDoAnimal([], AREA, 40), null);
+});
+
+test("ficha: rótulo do evento de transferência na linha do tempo", () => {
+  assert.equal(rotuloDe(ROTULO_EVENTO, "transferencia", "?"), "Transferência");
 });
