@@ -1,0 +1,7 @@
+node_modules/
+.next/
+*.db
+*.db-*
+.env*
+*.log
+Especificacao_MVP_Gestao_Fazenda_Demo (1).md
