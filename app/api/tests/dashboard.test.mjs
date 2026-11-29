@@ -210,17 +210,28 @@ test("bloco rebanho: contagem por espécie igual ao card", async () => {
   ]);
 });
 
-// Conta independente do gráfico de peso: uma série por espécie, ponto só com 3+ pesagens no mês.
+// Conta independente do gráfico de peso: uma série por lote (ordem do id) e depois uma por
+// espécie dos ativos sem lote; ponto só com 3+ pesagens no mês.
 function esperadoPeso({ dias, especie = null, lote = null }) {
   const inicio = new Date(Date.parse(`${HOJE}T00:00:00Z`) - (dias - 1) * 86_400_000).toISOString().slice(0, 10);
   const rotulos = { bovino: "Bovinos", ovino: "Ovinos", equino: "Equinos" };
   const animal = new Map(dados.animais.map((a) => [a.id, a]));
+  const grupos = [
+    ...[...dados.lotes].sort((a, b) => a.id - b.id).map((l) => ({
+      chave: `lote-${l.id}`, rotulo: l.nome, especie: l.especie, loteId: l.id,
+      pertence: (a) => a.lote_id === l.id,
+    })),
+    ...["bovino", "ovino", "equino"].map((esp) => ({
+      chave: `sem-lote-${esp}`, rotulo: `${rotulos[esp]} (sem lote)`, especie: esp, loteId: null,
+      pertence: (a) => a.lote_id === null && a.especie === esp,
+    })),
+  ];
   const series = [];
-  for (const esp of ["bovino", "ovino", "equino"]) {
+  for (const g of grupos) {
     const porMes = new Map();
     for (const x of dados.pesagens) {
       const a = animal.get(x.animal_id);
-      if (a.status !== "ativo" || a.especie !== esp) continue;
+      if (a.status !== "ativo" || !g.pertence(a)) continue;
       if ((especie && a.especie !== especie) || (lote && a.lote_id !== lote)) continue;
       if (x.data < inicio || x.data > HOJE) continue;
       const m = x.data.slice(0, 7);
@@ -230,45 +241,64 @@ function esperadoPeso({ dias, especie = null, lote = null }) {
       .filter(([, pesos]) => pesos.length >= 3)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([mes, pesos]) => ({ mes, pesoMedioKg: Math.round((pesos.reduce((s, v) => s + v, 0) / pesos.length) * 10) / 10, pesagens: pesos.length }));
-    if (pontos.length) series.push({ especie: esp, rotulo: rotulos[esp], pontos });
+    if (pontos.length) series.push({ chave: g.chave, rotulo: g.rotulo, especie: g.especie, loteId: g.loteId, pontos });
   }
   return { agrupamento: "mes", minimoPesagens: 3, series };
 }
 
-test("bloco peso: uma série por espécie, sem misturar espécies nem mostrar mês com menos de 3 pesagens", async () => {
-  const ordem = ["bovino", "ovino", "equino"];
+test("bloco peso: uma série por lote e uma para equinos sem lote; nenhum mês com menos de 3 pesagens", async () => {
   for (const periodo of [30, 90, 365]) {
     const p = (await pegar(`?periodo=${periodo}`)).corpo.blocos.peso;
     assert.deepEqual(p, esperadoPeso({ dias: periodo }), `período ${periodo}`);
     assert.equal(p.minimoPesagens, 3);
     assert.equal("pontos" in p, false, "campo antigo pontos saiu");
-    assert.ok(p.series.length >= 2, "mais de uma espécie no padrão");
-    const especies = p.series.map((s) => s.especie);
-    assert.equal(new Set(especies).size, especies.length, "uma série por espécie");
-    assert.deepEqual(especies, ordem.filter((e) => especies.includes(e)), "ordem bovino, ovino, equino");
+    const chaves = p.series.map((s) => s.chave);
+    assert.equal(new Set(chaves).size, chaves.length, "uma série por grupo");
     for (const s of p.series) {
       assert.ok(s.pontos.length > 0);
-      assert.ok(s.pontos.every((pt) => pt.pesagens >= 3), `ponto com menos de 3 pesagens em ${s.especie}`);
+      assert.ok(s.pontos.every((pt) => pt.pesagens >= 3), `ponto com menos de 3 pesagens em ${s.chave}`);
     }
   }
-  // Regressão do QA: em 30 dias a pesagem isolada de equino em outubro não entra.
-  const d30 = (await pegar()).corpo.blocos.peso;
-  const equino = d30.series.find((s) => s.especie === "equino");
-  assert.ok(!equino || equino.pontos.every((pt) => pt.pesagens >= 3));
+  const d365 = (await pegar("?periodo=365")).corpo.blocos.peso;
+  assert.deepEqual(
+    d365.series.map((s) => [s.chave, s.rotulo, s.especie, s.loteId]),
+    [
+      [`lote-${loteId("Recria bovinos")}`, "Recria bovinos", "bovino", loteId("Recria bovinos")],
+      [`lote-${loteId("Confinamento bovinos")}`, "Confinamento bovinos", "bovino", loteId("Confinamento bovinos")],
+      [`lote-${loteId("Ovinos")}`, "Ovinos", "ovino", loteId("Ovinos")],
+      ["sem-lote-equino", "Equinos (sem lote)", "equino", null],
+    ],
+  );
 });
 
-test("bloco peso com filtro: espécie = ovino tem 1 série; lote = Confinamento só bovinos", async () => {
+test("bloco peso: em cada série de lote o peso médio nunca cai de um mês para o seguinte", async () => {
+  for (const periodo of [30, 90, 365]) {
+    const p = (await pegar(`?periodo=${periodo}`)).corpo.blocos.peso;
+    for (const s of p.series.filter((x) => x.loteId !== null)) {
+      for (let i = 1; i < s.pontos.length; i++) {
+        assert.ok(
+          s.pontos[i].pesoMedioKg >= s.pontos[i - 1].pesoMedioKg,
+          `${s.rotulo} ${periodo}d: ${s.pontos[i - 1].mes} ${s.pontos[i - 1].pesoMedioKg} -> ${s.pontos[i].mes} ${s.pontos[i].pesoMedioKg}`,
+        );
+      }
+    }
+  }
+});
+
+test("bloco peso com filtro: espécie = ovino só o lote Ovinos; lote = Confinamento só ele", async () => {
   const ov = (await pegar("?periodo=90&especie=ovino")).corpo.blocos.peso;
   assert.deepEqual(ov, esperadoPeso({ dias: 90, especie: "ovino" }));
-  assert.equal(ov.series.length, 1);
-  assert.equal(ov.series[0].especie, "ovino");
-  assert.equal(ov.series[0].rotulo, "Ovinos");
+  assert.deepEqual(ov.series.map((s) => s.loteId), [loteId("Ovinos")]);
   assert.ok(ov.series[0].pontos.length >= 2);
+
+  const eq = (await pegar("?periodo=90&especie=equino")).corpo.blocos.peso;
+  assert.deepEqual(eq, esperadoPeso({ dias: 90, especie: "equino" }));
+  assert.deepEqual(eq.series.map((s) => s.chave), ["sem-lote-equino"]);
 
   const lote = loteId("Confinamento bovinos");
   const conf = (await pegar(`?periodo=365&lote=${lote}`)).corpo.blocos.peso;
   assert.deepEqual(conf, esperadoPeso({ dias: 365, lote }));
-  assert.deepEqual(conf.series.map((s) => s.especie), ["bovino"]);
+  assert.deepEqual(conf.series.map((s) => s.chave), [`lote-${lote}`]);
 });
 
 test("blocos: estoque crítico = [Suplemento mineral]; 5 alertas; atividades <= 8, mais novas primeiro", async () => {
