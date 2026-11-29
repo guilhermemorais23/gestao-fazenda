@@ -1,11 +1,36 @@
 import express from "express";
+import { validarFiltros, hojeLocal } from "./regras.mjs";
+import { listarLotes, montarDashboard, montarFiltros } from "./dashboard.mjs";
 
-export function createApp() {
+// db = banco já aberto (abrirBanco). hoje = função que devolve "AAAA-MM-DD"
+// (os testes passam uma data fixa; na demo é a data do computador).
+export function createApp({ db, hoje = () => hojeLocal() } = {}) {
+  if (!db) throw new Error("createApp: informe o banco ({ db })");
   const app = express();
   app.disable("x-powered-by");
 
   app.get("/api/health", (_req, res) => {
-    res.json({ ok: true, servico: "api-fazenda", parte: 1 });
+    try {
+      db.prepare("SELECT 1 AS ok").get();
+      res.json({ ok: true, servico: "api-fazenda", parte: 2, banco: "ok" });
+    } catch (err) {
+      console.error(`[api] health: banco indisponível: ${err.message}`);
+      res.status(503).json({ ok: false, servico: "api-fazenda", parte: 2, banco: "erro" });
+    }
+  });
+
+  app.get("/api/filtros", (_req, res) => {
+    res.json(montarFiltros(db));
+  });
+
+  app.get("/api/dashboard", (req, res) => {
+    const lotesPermitidos = listarLotes(db).map((l) => l.id);
+    const validacao = validarFiltros(req.query, lotesPermitidos);
+    if (!validacao.ok) {
+      res.status(400).json({ erro: validacao.erro });
+      return;
+    }
+    res.json(montarDashboard(db, validacao.filtros, hoje()));
   });
 
   app.use((_req, res) => {

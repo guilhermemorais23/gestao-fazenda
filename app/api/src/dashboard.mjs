@@ -1,0 +1,297 @@
+// Consultas do Dashboard "Visão geral" e de /api/filtros.
+// Toda consulta é parametrizada; os filtros chegam aqui já validados (regras.mjs).
+import { ESPECIES, PERIODOS, PERIODO_PADRAO, intervaloPeriodo, somarDias, diasEntre } from "./regras.mjs";
+
+const umaCasa = (n) => Math.round(n * 10) / 10;
+const ROTULO_RESULTADO = "Resultado simplificado (receitas − despesas)";
+
+// Mesmo trecho em todas as consultas de animal: (:especie IS NULL OR ...) evita montar SQL com texto.
+const FILTRO_ANIMAL = "(:especie IS NULL OR a.especie = :especie) AND (:lote IS NULL OR a.lote_id = :lote)";
+
+export function listarLotes(db) {
+  return db.prepare("SELECT id, nome, especie FROM lotes ORDER BY id").all().map((l) => ({ ...l }));
+}
+
+export function montarFiltros(db) {
+  return {
+    periodos: PERIODOS.map((p) => ({ valor: p.valor, rotulo: p.rotulo, padrao: p.valor === PERIODO_PADRAO })),
+    especies: ESPECIES.map((e) => ({ ...e })),
+    lotes: listarLotes(db),
+  };
+}
+
+function cardsDeRebanho(db, pa) {
+  const porEspecie = Object.fromEntries(
+    db
+      .prepare(`SELECT a.especie, COUNT(*) AS n FROM animais a WHERE a.status = 'ativo' AND ${FILTRO_ANIMAL} GROUP BY a.especie`)
+      .all(pa)
+      .map((r) => [r.especie, r.n]),
+  );
+  const confinamento = db
+    .prepare(
+      `SELECT COUNT(*) AS n
+         FROM animais a
+         LEFT JOIN locais la ON la.id = a.local_id
+         LEFT JOIN lotes  l  ON l.id  = a.lote_id
+         LEFT JOIN locais ll ON ll.id = l.local_id
+        WHERE a.status = 'ativo' AND ${FILTRO_ANIMAL}
+          AND (la.tipo = 'confinamento' OR ll.tipo = 'confinamento')`,
+    )
+    .get(pa).n;
+  // Peso em décimos de kg inteiros: a soma fica exata.
+  const peso = db
+    .prepare(
+      `SELECT COUNT(*) AS n, SUM(CAST(ROUND(p.peso_kg * 10) AS INTEGER)) AS decimos
+         FROM animais a
+         JOIN pesagens p ON p.id = (SELECT p2.id FROM pesagens p2 WHERE p2.animal_id = a.id ORDER BY p2.data DESC, p2.id DESC LIMIT 1)
+        WHERE a.status = 'ativo' AND ${FILTRO_ANIMAL}`,
+    )
+    .get(pa);
+  const especies = {
+    bovinos: porEspecie.bovino ?? 0,
+    ovinos: porEspecie.ovino ?? 0,
+    equinos: porEspecie.equino ?? 0,
+  };
+  return {
+    total: especies.bovinos + especies.ovinos + especies.equinos,
+    especies,
+    confinamento,
+    pesoMedioKg: peso.n ? Math.round(peso.decimos / peso.n) / 10 : null,
+    animaisPesados: peso.n,
+  };
+}
+
+function estoque(db) {
+  const linhas = db
+    .prepare(
+      `SELECT p.id, p.nome, p.unidade, p.estoque_minimo AS minimo,
+              COALESCE(SUM(CASE m.tipo WHEN 'entrada' THEN m.quantidade ELSE -m.quantidade END), 0) AS saldo,
+              COALESCE(SUM(CASE m.tipo WHEN 'entrada' THEN m.quantidade END), 0) AS qtd_entradas,
+              COALESCE(SUM(CASE m.tipo WHEN 'entrada' THEN m.quantidade * m.custo_unitario_centavos END), 0) AS custo_entradas
+         FROM produtos p LEFT JOIN movimentacoes_estoque m ON m.produto_id = p.id
+        GROUP BY p.id ORDER BY p.id`,
+    )
+    .all();
+  return linhas.map((r) => ({
+    id: r.id,
+    nome: r.nome,
+    unidade: r.unidade,
+    saldoKg: umaCasa(r.saldo),
+    minimoKg: r.minimo,
+    // Valor estimado = saldo × custo médio ponderado das entradas.
+    valorEstimadoCentavos: r.qtd_entradas ? Math.round((r.saldo * r.custo_entradas) / r.qtd_entradas) : 0,
+    abaixoMinimo: r.saldo < r.minimo,
+  }));
+}
+
+function inicioDaSemana(iso) {
+  const diaSemana = new Date(`${iso}T00:00:00Z`).getUTCDay(); // 0 = domingo
+  return somarDias(iso, -((diaSemana + 6) % 7)); // segunda-feira
+}
+
+// Barras do financeiro: semanas (seg–dom) em 30 dias, meses em 90/365; a 1ª e a última
+// são cortadas no início/fim do período, então as barras somam exatamente o card.
+function barrasFinanceiras(db, periodo, agrupamento) {
+  const barras = [];
+  const porChave = new Map();
+  for (let d = periodo.inicio; d <= periodo.fim; d = somarDias(d, 1)) {
+    const chave = agrupamento === "semana" ? inicioDaSemana(d) : d.slice(0, 7);
+    let barra = porChave.get(chave);
+    if (!barra) {
+      barra = { inicio: d, fim: d, receitasCentavos: 0, despesasCentavos: 0 };
+      porChave.set(chave, barra);
+      barras.push(barra);
+    }
+    barra.fim = d;
+  }
+  const porDia = db
+    .prepare(
+      `SELECT data_competencia AS data, tipo, SUM(valor_centavos) AS total
+         FROM lancamentos WHERE data_competencia BETWEEN :inicio AND :fim
+        GROUP BY data_competencia, tipo`,
+    )
+    .all({ inicio: periodo.inicio, fim: periodo.fim });
+  for (const r of porDia) {
+    const barra = porChave.get(agrupamento === "semana" ? inicioDaSemana(r.data) : r.data.slice(0, 7));
+    if (r.tipo === "receita") barra.receitasCentavos += r.total;
+    else barra.despesasCentavos += r.total;
+  }
+  return barras;
+}
+
+function pesoPorMes(db, pa, periodo) {
+  return db
+    .prepare(
+      `SELECT substr(p.data, 1, 7) AS mes, COUNT(*) AS n, SUM(CAST(ROUND(p.peso_kg * 10) AS INTEGER)) AS decimos
+         FROM pesagens p JOIN animais a ON a.id = p.animal_id
+        WHERE a.status = 'ativo' AND ${FILTRO_ANIMAL} AND p.data BETWEEN :inicio AND :fim
+        GROUP BY mes ORDER BY mes`,
+    )
+    .all({ ...pa, inicio: periodo.inicio, fim: periodo.fim })
+    .map((r) => ({ mes: r.mes, pesoMedioKg: Math.round(r.decimos / r.n) / 10, pesagens: r.n }));
+}
+
+function alertas(db, hoje) {
+  return db
+    .prepare(
+      `SELECT al.id, al.tipo, al.titulo, al.status, al.data_prevista, al.criado_em,
+              l.nome AS lote_nome, an.codigo AS animal_codigo, p.nome AS produto_nome
+         FROM alertas al
+         LEFT JOIN lotes l ON l.id = al.lote_id
+         LEFT JOIN animais an ON an.id = al.animal_id
+         LEFT JOIN produtos p ON p.id = al.produto_id
+        WHERE al.status IN ('novo', 'visto')
+        ORDER BY al.data_prevista IS NOT NULL, al.data_prevista, al.id`,
+    )
+    .all()
+    .map((r) => ({
+      id: r.id,
+      tipo: r.tipo,
+      titulo: r.titulo,
+      status: r.status,
+      dataPrevista: r.data_prevista,
+      diasParaPrazo: r.data_prevista ? diasEntre(hoje, r.data_prevista) : null,
+      criadoEm: r.criado_em,
+      loteNome: r.lote_nome,
+      animalCodigo: r.animal_codigo,
+      produtoNome: r.produto_nome,
+    }));
+}
+
+const PLURAL = { bovino: "bovinos", ovino: "ovinos", equino: "equinos" };
+
+// Últimas 8 atividades. Eventos de animal respeitam espécie/lote; estoque e lançamentos
+// manuais são da fazenda toda. Lançamentos automáticos (compra/venda) não entram de novo:
+// já aparecem como a entrada/venda do animal ou a entrada de estoque, com o valor junto.
+function atividades(db, pa, hoje) {
+  const linhas = db
+    .prepare(
+      `SELECT * FROM (
+         SELECT a.data_entrada AS data, 'entrada_animal' AS tipo, 2 AS prioridade, MIN(a.id) AS chave,
+                a.especie, a.lote_id, COUNT(*) AS quantidade, MIN(a.codigo) AS codigo,
+                a.origem_entrada AS detalhe, MAX(lc.valor_centavos) AS valor, NULL AS peso_decimos
+           FROM animais a LEFT JOIN lancamentos lc ON lc.id = a.compra_lancamento_id
+          WHERE ${FILTRO_ANIMAL} AND a.data_entrada <= :hoje
+          GROUP BY a.data_entrada, a.especie, a.lote_id, a.origem_entrada
+         UNION ALL
+         SELECT a.data_saida, 'venda_animal', 1, a.id, a.especie, a.lote_id, 1, a.codigo,
+                NULL, lv.valor_centavos, NULL
+           FROM animais a LEFT JOIN lancamentos lv ON lv.animal_id = a.id AND lv.origem = 'venda_animal'
+          WHERE ${FILTRO_ANIMAL} AND a.status = 'vendido' AND a.data_saida <= :hoje
+         UNION ALL
+         SELECT p.data, 'pesagem', 3, MIN(a.id), a.especie, a.lote_id, COUNT(*), MIN(a.codigo),
+                NULL, NULL, SUM(CAST(ROUND(p.peso_kg * 10) AS INTEGER))
+           FROM pesagens p JOIN animais a ON a.id = p.animal_id
+          WHERE ${FILTRO_ANIMAL} AND p.data <= :hoje
+          GROUP BY p.data, a.especie, a.lote_id
+         UNION ALL
+         SELECT m.data, CASE m.tipo WHEN 'entrada' THEN 'estoque_entrada' ELSE 'estoque_consumo' END,
+                CASE m.tipo WHEN 'entrada' THEN 4 ELSE 5 END, m.id, NULL, m.lote_id, m.quantidade, NULL,
+                pr.nome, le.valor_centavos, NULL
+           FROM movimentacoes_estoque m
+           JOIN produtos pr ON pr.id = m.produto_id
+           LEFT JOIN lancamentos le ON le.movimentacao_id = m.id
+          WHERE m.data <= :hoje
+         UNION ALL
+         SELECT l.data_competencia, l.tipo, 6, l.id, NULL, l.lote_id, NULL, NULL,
+                l.descricao, l.valor_centavos, NULL
+           FROM lancamentos l
+          WHERE l.origem = 'manual' AND l.data_competencia <= :hoje
+       ) AS x
+       ORDER BY data DESC, prioridade, chave DESC
+       LIMIT 8`,
+    )
+    .all({ ...pa, hoje });
+  const nomesLote = new Map(listarLotes(db).map((l) => [l.id, l.nome]));
+
+  return linhas.map((r) => {
+    let descricao;
+    let animalCodigo = null;
+    if (r.tipo === "entrada_animal") {
+      animalCodigo = r.quantidade === 1 ? r.codigo : null;
+      descricao =
+        (r.quantidade === 1 ? `Entrada do ${r.codigo}` : `Entrada de ${r.quantidade} ${PLURAL[r.especie]}`) +
+        (r.detalhe === "compra" ? " (compra)" : "");
+    } else if (r.tipo === "venda_animal") {
+      animalCodigo = r.codigo;
+      descricao = `Venda do ${r.codigo}`;
+    } else if (r.tipo === "pesagem") {
+      animalCodigo = r.quantidade === 1 ? r.codigo : null;
+      descricao = r.quantidade === 1 ? `Pesagem do ${r.codigo}` : `Pesagem de ${r.quantidade} ${PLURAL[r.especie]}`;
+    } else if (r.tipo === "estoque_entrada") {
+      descricao = `Entrada de ${umaCasa(r.quantidade)} kg de ${r.detalhe}`;
+    } else if (r.tipo === "estoque_consumo") {
+      descricao = `Consumo de ${umaCasa(r.quantidade)} kg de ${r.detalhe}`;
+    } else {
+      descricao = r.detalhe;
+    }
+    return {
+      data: r.data,
+      tipo: r.tipo,
+      descricao,
+      especie: r.especie,
+      loteId: r.lote_id,
+      loteNome: r.lote_id ? nomesLote.get(r.lote_id) : null,
+      animalCodigo,
+      quantidade: r.quantidade === null ? null : umaCasa(r.quantidade),
+      pesoMedioKg: r.peso_decimos === null ? null : Math.round(r.peso_decimos / r.quantidade) / 10,
+      valorCentavos: r.valor,
+    };
+  });
+}
+
+// filtros = { periodo, especie, lote } já validados; hoje = "AAAA-MM-DD".
+export function montarDashboard(db, filtros, hoje) {
+  const periodo = { dias: filtros.periodo, ...intervaloPeriodo(hoje, filtros.periodo) };
+  const pa = { especie: filtros.especie, lote: filtros.lote };
+  // Financeiro e estoque são sempre da fazenda toda; avisamos quando há filtro de animal.
+  const fazendaToda = filtros.especie !== null || filtros.lote !== null;
+
+  const fazenda = db.prepare("SELECT nome, municipio, uf, area_ha, ficticio, data_referencia FROM fazenda WHERE id = 1").get();
+  const rebanho = cardsDeRebanho(db, pa);
+  const produtos = estoque(db);
+  const totais = db
+    .prepare(
+      `SELECT COALESCE(SUM(CASE tipo WHEN 'receita' THEN valor_centavos END), 0) AS receitas,
+              COALESCE(SUM(CASE tipo WHEN 'despesa' THEN valor_centavos END), 0) AS despesas
+         FROM lancamentos WHERE data_competencia BETWEEN :inicio AND :fim`,
+    )
+    .get({ inicio: periodo.inicio, fim: periodo.fim });
+  const resultado = totais.receitas - totais.despesas;
+  const agrupamento = filtros.periodo === 30 ? "semana" : "mes";
+
+  return {
+    ficticio: fazenda ? fazenda.ficticio === 1 : true,
+    fazenda: fazenda ? { nome: fazenda.nome, municipio: fazenda.municipio, uf: fazenda.uf, areaHa: fazenda.area_ha } : null,
+    dataReferencia: fazenda?.data_referencia ?? null,
+    hoje,
+    periodo,
+    filtros: { periodo: filtros.periodo, especie: filtros.especie, lote: filtros.lote },
+    semResultado: rebanho.total === 0,
+    cards: {
+      animaisAtivos: { total: rebanho.total },
+      especies: rebanho.especies,
+      confinamento: { total: rebanho.confinamento },
+      pesoMedio: { kg: rebanho.pesoMedioKg, animaisPesados: rebanho.animaisPesados },
+      estoque: {
+        saldoKg: umaCasa(produtos.reduce((s, p) => s + p.saldoKg, 0)),
+        valorEstimadoCentavos: produtos.reduce((s, p) => s + p.valorEstimadoCentavos, 0),
+        produtos,
+        fazendaToda,
+      },
+      despesas: { valorCentavos: totais.despesas, fazendaToda },
+      receitas: { valorCentavos: totais.receitas, fazendaToda },
+      resultado: { valorCentavos: resultado, negativo: resultado < 0, rotulo: ROTULO_RESULTADO, fazendaToda },
+    },
+    blocos: {
+      rebanho: ESPECIES.map((e) => ({ especie: e.valor, rotulo: e.rotulo, quantidade: rebanho.especies[PLURAL[e.valor]] })),
+      peso: { agrupamento: "mes", pontos: pesoPorMes(db, pa, periodo) },
+      financeiro: { agrupamento, fazendaToda, barras: barrasFinanceiras(db, periodo, agrupamento) },
+      estoqueCritico: produtos
+        .filter((p) => p.abaixoMinimo)
+        .map((p) => ({ id: p.id, nome: p.nome, unidade: p.unidade, saldoKg: p.saldoKg, minimoKg: p.minimoKg, faltaKg: umaCasa(p.minimoKg - p.saldoKg) })),
+      alertas: alertas(db, hoje),
+      atividades: atividades(db, pa, hoje),
+    },
+  };
+}
