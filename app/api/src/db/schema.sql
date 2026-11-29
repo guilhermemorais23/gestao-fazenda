@@ -1,0 +1,111 @@
+-- Esquema da demo (Parte 2). Só dados fictícios: o banco é descartável.
+-- Dinheiro em centavos inteiros; peso em kg (uma casa decimal); datas "AAAA-MM-DD".
+-- Nada de saldo ou peso "pronto": tudo é calculado das movimentações e pesagens.
+
+CREATE TABLE fazenda (
+  id              INTEGER PRIMARY KEY CHECK (id = 1),
+  nome            TEXT    NOT NULL,
+  municipio       TEXT    NOT NULL,
+  uf              TEXT    NOT NULL CHECK (length(uf) = 2),
+  area_ha         REAL    NOT NULL CHECK (area_ha > 0),
+  ficticio        INTEGER NOT NULL DEFAULT 1 CHECK (ficticio = 1),
+  data_referencia TEXT    NOT NULL CHECK (date(data_referencia) = data_referencia)
+);
+
+CREATE TABLE locais (
+  id      INTEGER PRIMARY KEY,
+  nome    TEXT NOT NULL UNIQUE,
+  tipo    TEXT NOT NULL CHECK (tipo IN ('pasto', 'piquete', 'confinamento', 'curral', 'deposito')),
+  uso     TEXT
+);
+
+CREATE TABLE lotes (
+  id       INTEGER PRIMARY KEY,
+  nome     TEXT NOT NULL UNIQUE,
+  especie  TEXT NOT NULL CHECK (especie IN ('bovino', 'ovino', 'equino')),
+  local_id INTEGER REFERENCES locais (id)
+);
+
+CREATE TABLE lancamentos (
+  id               INTEGER PRIMARY KEY,
+  tipo             TEXT    NOT NULL CHECK (tipo IN ('receita', 'despesa')),
+  categoria        TEXT    NOT NULL,
+  descricao        TEXT    NOT NULL,
+  valor_centavos   INTEGER NOT NULL CHECK (typeof(valor_centavos) = 'integer' AND valor_centavos >= 0),
+  data_competencia TEXT    NOT NULL CHECK (date(data_competencia) = data_competencia),
+  -- De onde veio (spec 29, item 11). Lançamento automático sempre aponta a origem.
+  origem           TEXT    NOT NULL CHECK (origem IN ('manual', 'compra_animais', 'compra_estoque', 'venda_animal')),
+  movimentacao_id  INTEGER REFERENCES movimentacoes_estoque (id),
+  animal_id        INTEGER REFERENCES animais (id),
+  lote_id          INTEGER REFERENCES lotes (id),
+  CHECK (origem <> 'compra_estoque' OR (tipo = 'despesa' AND movimentacao_id IS NOT NULL)),
+  CHECK (origem <> 'venda_animal'   OR (tipo = 'receita' AND animal_id IS NOT NULL)),
+  CHECK (origem <> 'compra_animais' OR (tipo = 'despesa' AND lote_id IS NOT NULL))
+);
+-- Sem dupla contagem (spec 13.4): uma entrada de estoque tem no máximo uma despesa,
+-- e um animal tem no máximo uma receita de venda.
+CREATE UNIQUE INDEX lancamentos_uma_despesa_por_entrada ON lancamentos (movimentacao_id) WHERE movimentacao_id IS NOT NULL;
+CREATE UNIQUE INDEX lancamentos_uma_venda_por_animal ON lancamentos (animal_id) WHERE origem = 'venda_animal';
+CREATE INDEX lancamentos_data ON lancamentos (data_competencia);
+
+CREATE TABLE animais (
+  id                   INTEGER PRIMARY KEY,
+  codigo               TEXT NOT NULL UNIQUE,
+  especie              TEXT NOT NULL CHECK (especie IN ('bovino', 'ovino', 'equino')),
+  raca                 TEXT,
+  sexo                 TEXT NOT NULL CHECK (sexo IN ('M', 'F')),
+  nascimento           TEXT CHECK (nascimento IS NULL OR date(nascimento) = nascimento),
+  data_entrada         TEXT NOT NULL CHECK (date(data_entrada) = data_entrada),
+  origem_entrada       TEXT NOT NULL CHECK (origem_entrada IN ('inicial', 'compra', 'nascimento')),
+  -- Venda/baixa muda o status; a ficha nunca é apagada (spec 29, item 3).
+  status               TEXT NOT NULL CHECK (status IN ('ativo', 'vendido', 'morto', 'baixado')),
+  data_saida           TEXT CHECK (data_saida IS NULL OR date(data_saida) = data_saida),
+  lote_id              INTEGER REFERENCES lotes (id),
+  local_id             INTEGER REFERENCES locais (id),
+  compra_lancamento_id INTEGER REFERENCES lancamentos (id),
+  CHECK ((status = 'ativo') = (data_saida IS NULL)),
+  CHECK (origem_entrada <> 'compra' OR compra_lancamento_id IS NOT NULL)
+);
+
+CREATE TABLE pesagens (
+  id        INTEGER PRIMARY KEY,
+  animal_id INTEGER NOT NULL REFERENCES animais (id),
+  data      TEXT    NOT NULL CHECK (date(data) = data),
+  peso_kg   REAL    NOT NULL CHECK (peso_kg > 0)
+);
+CREATE INDEX pesagens_animal_data ON pesagens (animal_id, data);
+
+CREATE TABLE produtos (
+  id             INTEGER PRIMARY KEY,
+  nome           TEXT NOT NULL UNIQUE,
+  unidade        TEXT NOT NULL CHECK (unidade IN ('kg')),
+  estoque_minimo REAL NOT NULL CHECK (estoque_minimo >= 0)
+);
+
+-- Saldo = soma das movimentações (spec 9.3). Consumo baixa estoque e marca o lote,
+-- sem despesa (a despesa é da compra).
+CREATE TABLE movimentacoes_estoque (
+  id                      INTEGER PRIMARY KEY,
+  produto_id              INTEGER NOT NULL REFERENCES produtos (id),
+  tipo                    TEXT    NOT NULL CHECK (tipo IN ('entrada', 'consumo')),
+  quantidade              REAL    NOT NULL CHECK (quantidade > 0),
+  custo_unitario_centavos INTEGER CHECK (custo_unitario_centavos IS NULL OR (typeof(custo_unitario_centavos) = 'integer' AND custo_unitario_centavos >= 0)),
+  data                    TEXT    NOT NULL CHECK (date(data) = data),
+  lote_id                 INTEGER REFERENCES lotes (id),
+  descricao               TEXT,
+  CHECK ((tipo = 'entrada') = (custo_unitario_centavos IS NOT NULL)),
+  CHECK (tipo <> 'consumo' OR lote_id IS NOT NULL)
+);
+CREATE INDEX movimentacoes_produto ON movimentacoes_estoque (produto_id, data);
+
+CREATE TABLE alertas (
+  id           INTEGER PRIMARY KEY,
+  tipo         TEXT NOT NULL CHECK (tipo IN ('estoque_minimo', 'vacina', 'vermifugacao', 'sem_pesagem', 'parto')),
+  titulo       TEXT NOT NULL,
+  status       TEXT NOT NULL CHECK (status IN ('novo', 'visto', 'resolvido')),
+  data_prevista TEXT CHECK (data_prevista IS NULL OR date(data_prevista) = data_prevista),
+  criado_em    TEXT NOT NULL CHECK (date(criado_em) = criado_em),
+  produto_id   INTEGER REFERENCES produtos (id),
+  animal_id    INTEGER REFERENCES animais (id),
+  lote_id      INTEGER REFERENCES lotes (id)
+);

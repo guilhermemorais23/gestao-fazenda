@@ -1,0 +1,342 @@
+// Gerador central dos dados fictícios da Fazenda Horizonte (spec 22 e 32).
+// Função pura e determinística: a mesma data de referência gera sempre os mesmos dados.
+// As datas são relativas à data de referência ("há 75 dias"); pesos e valores vêm de um
+// sorteio com semente fixa, então não mudam de um reset para outro.
+import { dataValida, somarDias, diasEntre } from "../regras.mjs";
+
+const SEMENTE = 20261202;
+
+// mulberry32: sorteio pequeno, rápido e reprodutível.
+function criarSorteio(semente) {
+  let a = semente >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const umaCasa = (n) => Math.round(n * 10) / 10;
+const codigo = (prefixo, n) => `${prefixo}-${String(n).padStart(3, "0")}`;
+
+const LOCAL = { pasto1: 1, pasto2: 2, piquete: 3, confinamento: 4, curral: 5, galpao: 6 };
+const LOTE = { recria: 1, confinamento: 2, ovinos: 3 };
+const PRODUTO = { racaoConf: 1, racaoOvi: 2, suplemento: 3 };
+
+export function gerarDadosDemo(dataReferencia) {
+  if (!dataValida(dataReferencia)) {
+    throw new Error(`gerarDadosDemo: data de referência inválida (${dataReferencia}); use AAAA-MM-DD.`);
+  }
+  const R = dataReferencia;
+  const dia = (n) => somarDias(R, n);
+  const sorteio = criarSorteio(SEMENTE);
+  const entre = (a, b) => a + sorteio() * (b - a);
+  const inteiroEntre = (a, b) => Math.floor(entre(a, b + 1));
+  const escolher = (lista) => lista[Math.floor(sorteio() * lista.length)];
+
+  const fazenda = {
+    id: 1,
+    nome: "Fazenda Horizonte",
+    municipio: "Campo Verde",
+    uf: "MS",
+    area_ha: 850,
+    ficticio: 1,
+    data_referencia: R,
+  };
+
+  const locais = [
+    { id: LOCAL.pasto1, nome: "Pasto 1 (recria)", tipo: "pasto", uso: "Recria de bovinos" },
+    { id: LOCAL.pasto2, nome: "Pasto 2 (equinos)", tipo: "pasto", uso: "Equinos" },
+    { id: LOCAL.piquete, nome: "Piquete dos ovinos", tipo: "piquete", uso: "Ovinos" },
+    { id: LOCAL.confinamento, nome: "Confinamento", tipo: "confinamento", uso: "Terminação de bovinos" },
+    { id: LOCAL.curral, nome: "Curral de manejo", tipo: "curral", uso: "Pesagem e manejo" },
+    { id: LOCAL.galpao, nome: "Galpão/depósito", tipo: "deposito", uso: "Ração, suplemento e insumos" },
+  ];
+
+  const lotes = [
+    { id: LOTE.recria, nome: "Recria bovinos", especie: "bovino", local_id: LOCAL.pasto1 },
+    { id: LOTE.confinamento, nome: "Confinamento bovinos", especie: "bovino", local_id: LOCAL.confinamento },
+    { id: LOTE.ovinos, nome: "Ovinos", especie: "ovino", local_id: LOCAL.piquete },
+  ];
+
+  const produtos = [
+    { id: PRODUTO.racaoConf, nome: "Ração de confinamento", unidade: "kg", estoque_minimo: 2000 },
+    { id: PRODUTO.racaoOvi, nome: "Ração ovinos", unidade: "kg", estoque_minimo: 300 },
+    { id: PRODUTO.suplemento, nome: "Suplemento mineral", unidade: "kg", estoque_minimo: 300 },
+  ];
+
+  // ---- Estoque: entradas (compras) e consumos ligados ao lote ----
+  const movs = [];
+  const entrada = (produto_id, d, quantidade, custo, descricao) =>
+    movs.push({ produto_id, tipo: "entrada", quantidade, custo_unitario_centavos: custo, data: dia(d), lote_id: null, descricao });
+  const consumo = (produto_id, d, quantidade, lote_id, descricao) =>
+    movs.push({ produto_id, tipo: "consumo", quantidade, custo_unitario_centavos: null, data: dia(d), lote_id, descricao });
+
+  entrada(PRODUTO.racaoOvi, -105, 1000, 210, "Compra de 1.000 kg de ração ovinos");
+  entrada(PRODUTO.racaoConf, -100, 6000, 185, "Compra de 6.000 kg de ração de confinamento");
+  entrada(PRODUTO.suplemento, -100, 500, 420, "Compra de 500 kg de suplemento mineral");
+  entrada(PRODUTO.racaoConf, -50, 6000, 195, "Compra de 6.000 kg de ração de confinamento");
+  for (let d = -98; d <= -7; d += 7) {
+    consumo(PRODUTO.racaoConf, d, inteiroEntre(62, 68) * 10, LOTE.confinamento, "Consumo semanal do confinamento");
+    consumo(PRODUTO.racaoOvi, d, inteiroEntre(38, 46), LOTE.ovinos, "Consumo semanal dos ovinos");
+  }
+  for (let d = -98; d <= -14; d += 14) {
+    consumo(PRODUTO.suplemento, d, 50, LOTE.recria, "Suplemento no cocho da recria");
+  }
+  const ordemTipo = { entrada: 0, consumo: 1 };
+  movs.sort((a, b) => a.data.localeCompare(b.data) || ordemTipo[a.tipo] - ordemTipo[b.tipo] || a.produto_id - b.produto_id);
+  const movimentacoes = movs.map((m, i) => ({ id: i + 1, ...m }));
+
+  // ---- Financeiro ----
+  const lancs = [];
+  const lancar = (l) =>
+    lancs.push({ movimentacao_id: null, animal_id: null, lote_id: null, origem: "manual", ...l });
+
+  // Cada entrada de estoque gera UMA despesa ligada a ela (spec 13.4). Consumo não gera despesa.
+  for (const m of movimentacoes.filter((x) => x.tipo === "entrada")) {
+    lancar({
+      tipo: "despesa",
+      categoria: "Ração e insumos",
+      descricao: m.descricao,
+      valor_centavos: m.quantidade * m.custo_unitario_centavos,
+      data_competencia: m.data,
+      origem: "compra_estoque",
+      movimentacao_id: m.id,
+    });
+  }
+  const PRECO_GARROTE = 320_000;
+  lancar({
+    tipo: "despesa",
+    categoria: "Compra de animais",
+    descricao: "Compra de 10 garrotes (BOI-031 a BOI-040) para o confinamento",
+    valor_centavos: 10 * PRECO_GARROTE,
+    data_competencia: dia(-75),
+    origem: "compra_animais",
+    lote_id: LOTE.confinamento,
+  });
+  const manuais = [
+    [-110, "Combustível", "Diesel para trator e caminhonete", 185_000],
+    [-95, "Mão de obra", "Folha de pagamento da equipe", 480_000],
+    [-90, "Veterinário", "Visita veterinária e exames do rebanho", 120_000],
+    [-80, "Combustível", "Diesel para trator e caminhonete", 192_000],
+    [-75, "Frete", "Frete dos 10 garrotes", 140_000],
+    [-70, "Manutenção", "Conserto de cerca do Pasto 1", 135_000],
+    [-65, "Mão de obra", "Folha de pagamento da equipe", 480_000],
+    [-50, "Combustível", "Diesel para trator e caminhonete", 178_000],
+    [-50, "Frete", "Frete da ração de confinamento", 45_000],
+    [-35, "Mão de obra", "Folha de pagamento da equipe", 480_000],
+    [-25, "Veterinário", "Atendimento veterinário no confinamento", 85_000],
+    [-20, "Combustível", "Diesel para trator e caminhonete", 189_000],
+    [-12, "Manutenção", "Troca da boia do bebedouro do confinamento", 62_000],
+    [-5, "Mão de obra", "Folha de pagamento da equipe", 480_000],
+  ];
+  for (const [d, categoria, descricao, valor] of manuais) {
+    lancar({ tipo: "despesa", categoria, descricao, valor_centavos: valor, data_competencia: dia(d) });
+  }
+
+  // ---- Animais ----
+  const animais = [];
+  const pesagens = [];
+  const pesar = (animal_id, d, peso_kg) => pesagens.push({ animal_id, data: dia(d), peso_kg });
+
+  function bovino(n, { lote, local, entradaDia, origem, faixaPeso, faixaGmd, idadeDias, datasPesagem }) {
+    const id = animais.length + 1;
+    animais.push({
+      id,
+      codigo: codigo("BOI", n),
+      especie: "bovino",
+      raca: escolher(["Nelore", "Nelore", "Angus x Nelore"]),
+      sexo: "M",
+      nascimento: dia(-inteiroEntre(...idadeDias)),
+      data_entrada: dia(entradaDia),
+      origem_entrada: origem,
+      status: "ativo",
+      data_saida: null,
+      lote_id: lote,
+      local_id: local,
+      compra_lancamento_id: null,
+    });
+    const peso0 = umaCasa(entre(...faixaPeso));
+    const ganho = entre(...faixaGmd);
+    for (const d of datasPesagem) {
+      const ruido = d === datasPesagem[0] ? 0 : entre(-1.5, 1.5);
+      pesar(id, d, umaCasa(peso0 + ganho * (d - datasPesagem[0]) + ruido));
+    }
+    return id;
+  }
+
+  for (let n = 1; n <= 25; n++) {
+    bovino(n, {
+      lote: LOTE.recria, local: LOCAL.pasto1, entradaDia: -120, origem: "inicial",
+      faixaPeso: [220, 300], faixaGmd: [0.5, 0.7], idadeDias: [420, 600], datasPesagem: [-120, -60, -10],
+    });
+  }
+  for (let n = 26; n <= 40; n++) {
+    const comprado = n >= 31;
+    bovino(n, {
+      lote: LOTE.confinamento, local: LOCAL.confinamento,
+      entradaDia: comprado ? -75 : -100, origem: comprado ? "compra" : "inicial",
+      faixaPeso: [360, 420], faixaGmd: [1.15, 1.45], idadeDias: [640, 800],
+      datasPesagem: comprado ? [-75, -45, -5] : [-100, -45, -5],
+    });
+  }
+
+  for (let n = 1; n <= 20; n++) {
+    const id = animais.length + 1;
+    animais.push({
+      id,
+      codigo: codigo("OVI", n),
+      especie: "ovino",
+      raca: escolher(["Santa Inês", "Dorper", "Santa Inês x Dorper"]),
+      sexo: n >= 18 ? "M" : "F",
+      nascimento: dia(-inteiroEntre(300, 900)),
+      data_entrada: dia(-110),
+      origem_entrada: "inicial",
+      status: "ativo",
+      data_saida: null,
+      lote_id: LOTE.ovinos,
+      local_id: LOCAL.piquete,
+      compra_lancamento_id: null,
+    });
+    const peso0 = umaCasa(entre(25, 40));
+    const ganho = entre(0.12, 0.18);
+    pesar(id, -110, peso0);
+    pesar(id, -55, umaCasa(peso0 + ganho * 55 + entre(-0.5, 0.5)));
+    pesar(id, -8, umaCasa(peso0 + ganho * 102 + entre(-0.5, 0.5)));
+  }
+
+  // Equinos: individuais, sem lote, com 1 pesagem. EQU-003 está há 75 dias sem pesar.
+  const ultimaPesagemEquino = [-20, -35, -75, -28, -40, -15, -22, -33];
+  for (let n = 1; n <= 8; n++) {
+    const id = animais.length + 1;
+    animais.push({
+      id,
+      codigo: codigo("EQU", n),
+      especie: "equino",
+      raca: escolher(["Quarto de Milha", "Crioulo", "Mangalarga Marchador"]),
+      sexo: n % 2 === 0 ? "F" : "M",
+      nascimento: dia(-inteiroEntre(1800, 5000)),
+      data_entrada: dia(-inteiroEntre(400, 1100)),
+      origem_entrada: "inicial",
+      status: "ativo",
+      data_saida: null,
+      lote_id: null,
+      local_id: LOCAL.pasto2,
+      compra_lancamento_id: null,
+    });
+    pesar(id, ultimaPesagemEquino[n - 1], umaCasa(entre(380, 450)));
+  }
+
+  // Venda do BOI-040: muda o status (a ficha fica) e gera UMA receita ligada ao animal.
+  const vendido = animais.find((a) => a.codigo === "BOI-040");
+  vendido.status = "vendido";
+  vendido.data_saida = dia(-4);
+  const pesoVenda = pesagens.filter((p) => p.animal_id === vendido.id).at(-1).peso_kg;
+  const PRECO_KG_VENDA = 1180; // R$ 11,80/kg vivo (fictício)
+  lancar({
+    tipo: "receita",
+    categoria: "Venda de animais",
+    descricao: `Venda do BOI-040 (${String(pesoVenda).replace(".", ",")} kg vivo a R$ 11,80/kg)`,
+    valor_centavos: Math.round(pesoVenda * PRECO_KG_VENDA),
+    data_competencia: vendido.data_saida,
+    origem: "venda_animal",
+    animal_id: vendido.id,
+  });
+
+  lancs.sort((a, b) => a.data_competencia.localeCompare(b.data_competencia));
+  const lancamentos = lancs.map((l, i) => ({
+    id: i + 1,
+    tipo: l.tipo,
+    categoria: l.categoria,
+    descricao: l.descricao,
+    valor_centavos: l.valor_centavos,
+    data_competencia: l.data_competencia,
+    origem: l.origem,
+    movimentacao_id: l.movimentacao_id,
+    animal_id: l.animal_id,
+    lote_id: l.lote_id,
+  }));
+  const compraGarrotes = lancamentos.find((l) => l.origem === "compra_animais");
+  for (const a of animais) if (a.origem_entrada === "compra") a.compra_lancamento_id = compraGarrotes.id;
+
+  const pesagensComId = pesagens.map((p, i) => ({ id: i + 1, ...p }));
+
+  // ---- Alertas: os de estoque e de pesagem saem dos próprios dados ----
+  const alertas = [];
+  const alertar = (a) =>
+    alertas.push({ id: alertas.length + 1, data_prevista: null, produto_id: null, animal_id: null, lote_id: null, ...a });
+
+  for (const p of produtos) {
+    let saldo = 0;
+    let abaixoDesde = null;
+    for (const m of movimentacoes.filter((x) => x.produto_id === p.id)) {
+      saldo += m.tipo === "entrada" ? m.quantidade : -m.quantidade;
+      if (saldo < p.estoque_minimo) abaixoDesde ??= m.data;
+      else abaixoDesde = null;
+    }
+    if (abaixoDesde) {
+      alertar({
+        tipo: "estoque_minimo",
+        titulo: `${p.nome} abaixo do mínimo (${saldo} kg; mínimo ${p.estoque_minimo} kg)`,
+        status: "novo",
+        criado_em: abaixoDesde,
+        produto_id: p.id,
+      });
+    }
+  }
+  alertar({
+    tipo: "vacina",
+    titulo: "Vacina aftosa do lote Recria bovinos",
+    status: "novo",
+    data_prevista: dia(5),
+    criado_em: dia(-2),
+    lote_id: LOTE.recria,
+  });
+  alertar({
+    tipo: "vermifugacao",
+    titulo: "Vermifugação do lote Ovinos",
+    status: "visto",
+    data_prevista: dia(10),
+    criado_em: dia(-6),
+    lote_id: LOTE.ovinos,
+  });
+  const limite = dia(-60);
+  for (const a of animais.filter((x) => x.status === "ativo")) {
+    const ultima = pesagensComId.filter((p) => p.animal_id === a.id).map((p) => p.data).sort().at(-1);
+    if (ultima < limite) {
+      alertar({
+        tipo: "sem_pesagem",
+        titulo: `${a.codigo} sem pesagem há mais de 60 dias`,
+        status: "novo",
+        criado_em: somarDias(ultima, 61),
+        animal_id: a.id,
+      });
+    }
+  }
+  const ovi007 = animais.find((a) => a.codigo === "OVI-007");
+  alertar({
+    tipo: "parto",
+    titulo: "Previsão de parto da OVI-007",
+    status: "novo",
+    data_prevista: dia(18),
+    criado_em: dia(-30),
+    animal_id: ovi007.id,
+    lote_id: LOTE.ovinos,
+  });
+
+  // Conferência interna: nada no futuro (exceto prazos de alerta).
+  for (const x of [...pesagensComId, ...movimentacoes]) if (diasEntre(x.data, R) < 0) throw new Error("seed: data futura");
+
+  return {
+    fazenda,
+    locais,
+    lotes,
+    animais,
+    pesagens: pesagensComId,
+    produtos,
+    movimentacoes,
+    lancamentos,
+    alertas,
+  };
+}
