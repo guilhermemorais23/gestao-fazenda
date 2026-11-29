@@ -319,7 +319,7 @@ test("determinismo: mesma data dá exatamente os mesmos dados e o mesmo banco", 
   assert.deepEqual(gerarDadosDemo(DATA), dados);
   const outro = abrirBanco(":memory:");
   aplicarSeed(outro, gerarDadosDemo(DATA));
-  for (const tabela of ["fazenda", "locais", "lotes", "animais", "pesagens", "produtos", "movimentacoes_estoque", "lancamentos", "alertas"]) {
+  for (const tabela of ["fazenda", "locais", "lotes", "animais", "pesagens", "produtos", "movimentacoes_estoque", "lancamentos", "alertas", "movimentacoes_animal"]) {
     assert.deepEqual(outro.prepare(`SELECT * FROM ${tabela} ORDER BY 1`).all(), db.prepare(`SELECT * FROM ${tabela} ORDER BY 1`).all(), tabela);
   }
   outro.close();
@@ -368,7 +368,7 @@ test("prepararEsquema recusa banco de versão mais nova que o código", () => {
 // ---------- Parte 3: campos de cadastro, genealogia e esquema v2 ----------
 
 test("esquema v2: colunas novas de animais, tipo da pesagem e tabela de auditoria", () => {
-  assert.equal(VERSAO_ESQUEMA, 2);
+  assert.ok(VERSAO_ESQUEMA >= 2);
   const colunas = todos("PRAGMA table_info(animais)").map((c) => c.name);
   for (const c of ["brinco", "nome", "categoria", "nascimento_estimado", "pai_id", "mae_id", "observacoes", "motivo_saida"]) {
     assert.ok(colunas.includes(c), c);
@@ -466,15 +466,67 @@ test("seed: o sorteio não mudou — só a data de nascimento do EQU-008 foi ace
   assert.equal(diasEntre(r[1].nascimento, r[2].nascimento), 1461, "4 anos depois da mãe");
 });
 
-test("banco da Parte 2 (esquema v1) é recriado vazio no esquema v2 e recebe o seed", () => {
+test("banco da Parte 2 (esquema v1) é recriado vazio no esquema atual e recebe o seed", () => {
   const v1 = abrirBanco(":memory:");
   aplicarSeed(v1, dados);
   v1.exec("PRAGMA user_version = 1");
   assert.equal(prepararEsquema(v1), true);
-  assert.equal(v1.prepare("PRAGMA user_version").get().user_version, 2);
+  assert.equal(v1.prepare("PRAGMA user_version").get().user_version, VERSAO_ESQUEMA);
   assert.equal(bancoVazio(v1), true);
   assert.equal(prepararDemo(v1, DATA), true, "banco vazio: gera os dados");
   assert.equal(v1.prepare("SELECT COUNT(*) n FROM animais").get().n, 68);
   assert.equal(prepararDemo(v1, DATA), false, "já tem dados: não mexe");
   v1.close();
+});
+
+// ---------- Parte 4: lotes, locais e movimentações de animal (esquema v3) ----------
+
+test("esquema v3: campos de lote e local da spec 6 e tabela movimentacoes_animal", () => {
+  assert.equal(VERSAO_ESQUEMA, 3);
+  const col = (t) => todos(`PRAGMA table_info(${t})`).map((c) => c.name);
+  assert.deepEqual(col("lotes"), ["id", "nome", "especie", "objetivo", "data_formacao", "local_id", "responsavel", "observacoes", "status"]);
+  assert.deepEqual(col("locais"), ["id", "nome", "tipo", "capacidade", "area_ha", "status", "observacoes"]);
+  assert.deepEqual(col("movimentacoes_animal"), [
+    "id", "animal_id", "data", "lote_origem_id", "local_origem_id", "lote_destino_id", "local_destino_id", "motivo", "usuario", "registrado_em",
+  ]);
+  // CHECK: destino igual à origem, local de destino vazio, tipo/status desconhecido.
+  const ins = (o) =>
+    db.prepare(
+      `INSERT INTO movimentacoes_animal (animal_id, data, lote_origem_id, local_origem_id, lote_destino_id, local_destino_id, usuario, registrado_em)
+       VALUES (1, :data, :lo, :so, :ld, :sd, 'demo', '2026-12-02T00:00:00.000Z')`,
+    ).run({ data: DATA, lo: 1, so: 1, ld: 1, sd: 1, ...o });
+  assert.throws(() => ins({}), /CHECK/);
+  assert.throws(() => ins({ sd: null }), /NOT NULL/);
+  assert.throws(() => db.prepare("UPDATE lotes SET status = 'apagado' WHERE id = 1").run(), /CHECK/);
+  assert.throws(() => db.prepare("UPDATE locais SET tipo = 'lago' WHERE id = 1").run(), /CHECK/);
+  assert.throws(() => db.prepare("UPDATE locais SET capacidade = 0 WHERE id = 1").run(), /CHECK/);
+  assert.throws(() => db.prepare("INSERT INTO auditoria (data_hora, usuario, acao, entidade, registro_id, mudancas) VALUES ('x', 'demo', 'criado', 'produto', 1, '[]')").run(), /CHECK/);
+});
+
+test("seed v3: lotes e locais com os campos novos; 10 movimentações (BOI-031..040) e só elas", () => {
+  assert.deepEqual(
+    todos("SELECT id, objetivo, data_formacao, responsavel, status FROM lotes ORDER BY id").map((l) => [l.id, l.objetivo, l.data_formacao, l.responsavel, l.status]),
+    [[1, "recria", "2026-08-04", "João (capataz)", "ativo"], [2, "confinamento", "2026-08-24", "João (capataz)", "ativo"], [3, "cria", "2026-08-14", "João (capataz)", "ativo"]],
+  );
+  assert.deepEqual(
+    todos("SELECT id, tipo, capacidade, status FROM locais ORDER BY id").map((l) => [l.id, l.tipo, l.capacidade, l.status]),
+    [[1, "pasto", 30, "ativo"], [2, "pasto", 12, "ativo"], [3, "piquete", 40, "ativo"], [4, "confinamento", 20, "ativo"], [5, "curral", 50, "ativo"], [6, "deposito", null, "ativo"]],
+  );
+  assert.equal(um("SELECT COUNT(*) n FROM movimentacoes_animal").n, 10);
+  const r = um(`SELECT COUNT(*) n, MIN(a.codigo) de, MAX(a.codigo) ate FROM movimentacoes_animal m JOIN animais a ON a.id = m.animal_id
+                 WHERE m.data = date(a.data_entrada, '+1 day') AND m.local_origem_id = 5 AND m.local_destino_id = 4`);
+  assert.deepEqual([r.n, r.de, r.ate], [10, "BOI-031", "BOI-040"]);
+  // Terminam onde já estavam: o lote/local atual é o destino da última movimentação.
+  assert.equal(um("SELECT COUNT(*) n FROM animais WHERE codigo BETWEEN 'BOI-031' AND 'BOI-040' AND lote_id = 2 AND local_id = 4").n, 10);
+});
+
+test("banco da Parte 3 (esquema v2) é recriado no v3 e recebe o seed com as movimentações", () => {
+  const v2 = abrirBanco(":memory:");
+  aplicarSeed(v2, dados);
+  v2.exec("PRAGMA user_version = 2");
+  assert.equal(prepararEsquema(v2), true);
+  assert.equal(v2.prepare("PRAGMA user_version").get().user_version, 3);
+  assert.equal(prepararDemo(v2, DATA), true);
+  assert.equal(v2.prepare("SELECT COUNT(*) n FROM movimentacoes_animal").get().n, 10);
+  v2.close();
 });

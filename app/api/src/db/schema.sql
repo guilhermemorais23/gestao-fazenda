@@ -1,4 +1,4 @@
--- Esquema da demo (versão 2, Parte 3). Só dados fictícios: o banco é descartável.
+-- Esquema da demo (versão 3, Parte 4). Só dados fictícios: o banco é descartável.
 -- Dinheiro em centavos inteiros; peso em kg (uma casa decimal); datas "AAAA-MM-DD".
 -- Nada de saldo ou peso "pronto": tudo é calculado das movimentações e pesagens.
 
@@ -12,18 +12,29 @@ CREATE TABLE fazenda (
   data_referencia TEXT    NOT NULL CHECK (date(data_referencia) = data_referencia)
 );
 
+-- Local (spec 6.2). Nunca é apagado: sem uso, fica inativo. "deposito" (galpão/depósito)
+-- guarda insumo e não recebe animal; a API confere.
 CREATE TABLE locais (
-  id      INTEGER PRIMARY KEY,
-  nome    TEXT NOT NULL UNIQUE,
-  tipo    TEXT NOT NULL CHECK (tipo IN ('pasto', 'piquete', 'confinamento', 'curral', 'deposito')),
-  uso     TEXT
+  id          INTEGER PRIMARY KEY,
+  nome        TEXT    NOT NULL UNIQUE CHECK (length(nome) BETWEEN 1 AND 60),
+  tipo        TEXT    NOT NULL CHECK (tipo IN ('pasto', 'piquete', 'curral', 'confinamento', 'baia', 'deposito')),
+  capacidade  INTEGER CHECK (capacidade IS NULL OR (typeof(capacidade) = 'integer' AND capacidade > 0)),
+  area_ha     REAL    CHECK (area_ha IS NULL OR area_ha > 0),
+  status      TEXT    NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'inativo')),
+  observacoes TEXT    CHECK (observacoes IS NULL OR length(observacoes) <= 500)
 );
 
+-- Lote (spec 6.1). Nunca é apagado: vazio, pode ser encerrado. A espécie não muda.
 CREATE TABLE lotes (
-  id       INTEGER PRIMARY KEY,
-  nome     TEXT NOT NULL UNIQUE,
-  especie  TEXT NOT NULL CHECK (especie IN ('bovino', 'ovino', 'equino')),
-  local_id INTEGER REFERENCES locais (id)
+  id            INTEGER PRIMARY KEY,
+  nome          TEXT NOT NULL UNIQUE CHECK (length(nome) BETWEEN 1 AND 60),
+  especie       TEXT NOT NULL CHECK (especie IN ('bovino', 'ovino', 'equino')),
+  objetivo      TEXT NOT NULL CHECK (objetivo IN ('cria', 'recria', 'engorda', 'confinamento', 'reproducao', 'outro')),
+  data_formacao TEXT NOT NULL CHECK (date(data_formacao) = data_formacao),
+  local_id      INTEGER REFERENCES locais (id),
+  responsavel   TEXT CHECK (responsavel IS NULL OR length(responsavel) <= 60),
+  observacoes   TEXT CHECK (observacoes IS NULL OR length(observacoes) <= 500),
+  status        TEXT NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'encerrado'))
 );
 
 CREATE TABLE lancamentos (
@@ -138,8 +149,26 @@ CREATE TABLE auditoria (
   data_hora   TEXT    NOT NULL,
   usuario     TEXT    NOT NULL,
   acao        TEXT    NOT NULL CHECK (acao IN ('criado', 'editado')),
-  entidade    TEXT    NOT NULL CHECK (entidade IN ('animal')),
+  entidade    TEXT    NOT NULL CHECK (entidade IN ('animal', 'lote', 'local')),
   registro_id INTEGER NOT NULL,
   mudancas    TEXT    NOT NULL CHECK (json_valid(mudancas))
 );
 CREATE INDEX auditoria_registro ON auditoria (entidade, registro_id, id);
+
+-- Histórico de lote/local de cada animal (Parte 4). O animal guarda o lote e o local atuais;
+-- a linha nova e a troca no animal são gravadas na mesma transação, então o atual é sempre
+-- o destino da última movimentação (ou o do cadastro, se nunca foi movido). Só cresce.
+CREATE TABLE movimentacoes_animal (
+  id               INTEGER PRIMARY KEY,
+  animal_id        INTEGER NOT NULL REFERENCES animais (id),
+  data             TEXT    NOT NULL CHECK (date(data) = data),
+  lote_origem_id   INTEGER REFERENCES lotes (id),
+  local_origem_id  INTEGER REFERENCES locais (id),
+  lote_destino_id  INTEGER REFERENCES lotes (id),
+  local_destino_id INTEGER NOT NULL REFERENCES locais (id),
+  motivo           TEXT    CHECK (motivo IS NULL OR length(motivo) BETWEEN 1 AND 200),
+  usuario          TEXT    NOT NULL,
+  registrado_em    TEXT    NOT NULL,
+  CHECK (lote_origem_id IS NOT lote_destino_id OR local_origem_id IS NOT local_destino_id)
+);
+CREATE INDEX movimentacoes_animal_data ON movimentacoes_animal (animal_id, data, id);

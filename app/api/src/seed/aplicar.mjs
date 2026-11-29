@@ -6,13 +6,14 @@ import { gerarDadosDemo } from "./gerar.mjs";
 // (nunca vêm de fora); os valores vão sempre por parâmetro.
 const TABELAS = [
   ["fazenda", "fazenda", ["id", "nome", "municipio", "uf", "area_ha", "ficticio", "data_referencia"]],
-  ["locais", "locais", ["id", "nome", "tipo", "uso"]],
-  ["lotes", "lotes", ["id", "nome", "especie", "local_id"]],
+  ["locais", "locais", ["id", "nome", "tipo", "capacidade", "area_ha", "status", "observacoes"]],
+  ["lotes", "lotes", ["id", "nome", "especie", "objetivo", "data_formacao", "local_id", "responsavel", "observacoes", "status"]],
   ["produtos", "produtos", ["id", "nome", "unidade", "estoque_minimo"]],
   ["movimentacoes", "movimentacoes_estoque", ["id", "produto_id", "tipo", "quantidade", "custo_unitario_centavos", "data", "lote_id", "descricao"]],
   ["lancamentos", "lancamentos", ["id", "tipo", "categoria", "descricao", "valor_centavos", "data_competencia", "origem", "movimentacao_id", "animal_id", "lote_id"]],
   ["animais", "animais", ["id", "codigo", "brinco", "nome", "especie", "raca", "sexo", "categoria", "nascimento", "nascimento_estimado", "data_entrada", "origem_entrada", "status", "data_saida", "motivo_saida", "lote_id", "local_id", "pai_id", "mae_id", "observacoes", "compra_lancamento_id"]],
   ["pesagens", "pesagens", ["id", "animal_id", "data", "peso_kg", "tipo"]],
+  ["movimentacoesAnimal", "movimentacoes_animal", ["id", "animal_id", "data", "lote_origem_id", "local_origem_id", "lote_destino_id", "local_destino_id", "motivo", "usuario", "registrado_em"]],
   ["alertas", "alertas", ["id", "tipo", "titulo", "status", "data_prevista", "criado_em", "produto_id", "animal_id", "lote_id"]],
 ];
 

@@ -2,9 +2,14 @@ import express from "express";
 import { validarFiltros, validarFiltrosAnimais, hojeLocal } from "./regras.mjs";
 import { listarLotes, montarDashboard, montarFiltros } from "./dashboard.mjs";
 import { criarAnimal, editarAnimal, fichaAnimal, idsDeLotesELocais, listarAnimais, opcoesAnimais } from "./animais.mjs";
+import { criarLote, detalheLote, editarLote, idDaRota, listarLotesCompleto, opcoesLotes } from "./lotes.mjs";
+import { criarLocal, detalheLocal, editarLocal, listarLocais } from "./locais.mjs";
+import { transferir } from "./movimentacoes.mjs";
 
 const LIMITE_CORPO = "16kb";
 const NAO_ENCONTRADO = { erro: "Animal não encontrado" };
+const LOTE_NAO_ENCONTRADO = { erro: "Lote não encontrado" };
+const LOCAL_NAO_ENCONTRADO = { erro: "Local não encontrado" };
 const CONFIRA = "Confira os campos destacados.";
 
 // db = banco já aberto (abrirBanco). hoje = função que devolve "AAAA-MM-DD"
@@ -54,7 +59,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
   const corpoObjeto = (req, res, next) => {
     const b = req.body;
     if (b === null || typeof b !== "object" || Array.isArray(b)) {
-      res.status(400).json({ erro: "Envie um objeto JSON com os dados do animal." });
+      res.status(400).json({ erro: "Envie um objeto JSON com os dados." });
       return;
     }
     next();
@@ -105,6 +110,116 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
     }
     if (r.alterado) console.log(`[api] animal ${r.codigo} editado`);
     res.json({ codigo: r.codigo });
+  });
+
+  // ---------- Lotes (Parte 4) ----------
+
+  app.get("/api/lotes", (_req, res) => {
+    res.json(listarLotesCompleto(db));
+  });
+
+  app.get("/api/lotes/opcoes", (_req, res) => {
+    res.json(opcoesLotes(db));
+  });
+
+  app.get("/api/lotes/:id", (req, res) => {
+    const id = idDaRota(req.params.id);
+    const d = id === null ? null : detalheLote(db, id);
+    if (!d) {
+      res.status(404).json(LOTE_NAO_ENCONTRADO);
+      return;
+    }
+    res.json(d);
+  });
+
+  app.post("/api/lotes", soJson, lerJson, corpoObjeto, (req, res) => {
+    const r = criarLote(db, req.body, contexto());
+    if (!r.ok) {
+      res.status(400).json({ erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    console.log(`[api] lote ${r.id} cadastrado`);
+    res.status(201).location(`/api/lotes/${r.id}`).json({ id: r.id });
+  });
+
+  app.put("/api/lotes/:id", soJson, lerJson, corpoObjeto, (req, res) => {
+    const id = idDaRota(req.params.id);
+    const r = id === null ? null : editarLote(db, id, req.body, contexto());
+    if (r === null) {
+      res.status(404).json(LOTE_NAO_ENCONTRADO);
+      return;
+    }
+    if (!r.ok) {
+      res.status(400).json({ erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    console.log(`[api] lote ${r.id} editado${r.movimentacoes ? `; ${r.movimentacoes} animais mudaram de local junto` : ""}${r.aviso ? ` (${r.aviso})` : ""}`);
+    res.json({ id: r.id, movimentacoes: r.movimentacoes, aviso: r.aviso });
+  });
+
+  app.delete("/api/lotes/:id", (_req, res) => {
+    res.status(405).set("allow", "GET, PUT").json({ erro: "O lote nunca é apagado: quando estiver vazio, encerre o lote." });
+  });
+
+  // ---------- Locais (Parte 4) ----------
+
+  app.get("/api/locais", (_req, res) => {
+    res.json(listarLocais(db));
+  });
+
+  app.get("/api/locais/:id", (req, res) => {
+    const id = idDaRota(req.params.id);
+    const d = id === null ? null : detalheLocal(db, id);
+    if (!d) {
+      res.status(404).json(LOCAL_NAO_ENCONTRADO);
+      return;
+    }
+    res.json(d);
+  });
+
+  app.post("/api/locais", soJson, lerJson, corpoObjeto, (req, res) => {
+    const r = criarLocal(db, req.body, contexto());
+    if (!r.ok) {
+      res.status(400).json({ erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    console.log(`[api] local ${r.id} cadastrado`);
+    res.status(201).location(`/api/locais/${r.id}`).json({ id: r.id });
+  });
+
+  app.put("/api/locais/:id", soJson, lerJson, corpoObjeto, (req, res) => {
+    const id = idDaRota(req.params.id);
+    const r = id === null ? null : editarLocal(db, id, req.body, contexto());
+    if (r === null) {
+      res.status(404).json(LOCAL_NAO_ENCONTRADO);
+      return;
+    }
+    if (!r.ok) {
+      res.status(400).json({ erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    console.log(`[api] local ${r.id} editado`);
+    res.json({ id: r.id });
+  });
+
+  app.delete("/api/locais/:id", (_req, res) => {
+    res.status(405).set("allow", "GET, PUT").json({ erro: "O local nunca é apagado: sem uso, desative o local." });
+  });
+
+  // ---------- Transferência de animais (Parte 4) ----------
+
+  // Tudo ou nada: um animal com problema e nada é gravado; "animais" diz qual e por quê.
+  app.post("/api/movimentacoes", soJson, lerJson, corpoObjeto, (req, res) => {
+    const r = transferir(db, req.body, contexto());
+    if (!r.ok) {
+      const corpo = r.animais
+        ? { erro: "Nada foi gravado: confira os animais destacados.", campos: r.erros, animais: r.animais }
+        : { erro: CONFIRA, campos: r.erros };
+      res.status(400).json(corpo);
+      return;
+    }
+    console.log(`[api] transferência de ${r.movimentacoes} animal(is): ${r.animais.join(", ")}${r.aviso ? ` (${r.aviso})` : ""}`);
+    res.status(201).json({ movimentacoes: r.movimentacoes, animais: r.animais, aviso: r.aviso });
   });
 
   app.use((_req, res) => {
