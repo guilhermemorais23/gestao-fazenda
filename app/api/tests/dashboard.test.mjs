@@ -210,21 +210,65 @@ test("bloco rebanho: contagem por espécie igual ao card", async () => {
   ]);
 });
 
-test("bloco peso: média por mês das pesagens dos ativos, respeitando espécie, lote e período", async () => {
-  const { corpo } = await pegar("?periodo=90&especie=ovino");
-  const p = corpo.blocos.peso;
-  assert.equal(p.agrupamento, "mes");
-  const ovinos = new Set(dados.animais.filter((a) => a.especie === "ovino" && a.status === "ativo").map((a) => a.id));
-  const porMes = new Map();
-  for (const x of dados.pesagens.filter((x) => ovinos.has(x.animal_id) && x.data >= "2026-09-04" && x.data <= HOJE)) {
-    const m = x.data.slice(0, 7);
-    porMes.set(m, [...(porMes.get(m) ?? []), x.peso_kg]);
+// Conta independente do gráfico de peso: uma série por espécie, ponto só com 3+ pesagens no mês.
+function esperadoPeso({ dias, especie = null, lote = null }) {
+  const inicio = new Date(Date.parse(`${HOJE}T00:00:00Z`) - (dias - 1) * 86_400_000).toISOString().slice(0, 10);
+  const rotulos = { bovino: "Bovinos", ovino: "Ovinos", equino: "Equinos" };
+  const animal = new Map(dados.animais.map((a) => [a.id, a]));
+  const series = [];
+  for (const esp of ["bovino", "ovino", "equino"]) {
+    const porMes = new Map();
+    for (const x of dados.pesagens) {
+      const a = animal.get(x.animal_id);
+      if (a.status !== "ativo" || a.especie !== esp) continue;
+      if ((especie && a.especie !== especie) || (lote && a.lote_id !== lote)) continue;
+      if (x.data < inicio || x.data > HOJE) continue;
+      const m = x.data.slice(0, 7);
+      porMes.set(m, [...(porMes.get(m) ?? []), x.peso_kg]);
+    }
+    const pontos = [...porMes.entries()]
+      .filter(([, pesos]) => pesos.length >= 3)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([mes, pesos]) => ({ mes, pesoMedioKg: Math.round((pesos.reduce((s, v) => s + v, 0) / pesos.length) * 10) / 10, pesagens: pesos.length }));
+    if (pontos.length) series.push({ especie: esp, rotulo: rotulos[esp], pontos });
   }
-  const esperadoPontos = [...porMes.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([mes, pesos]) => ({ mes, pesoMedioKg: Math.round((pesos.reduce((s, v) => s + v, 0) / pesos.length) * 10) / 10, pesagens: pesos.length }));
-  assert.deepEqual(p.pontos, esperadoPontos);
-  assert.ok(p.pontos.length >= 2);
+  return { agrupamento: "mes", minimoPesagens: 3, series };
+}
+
+test("bloco peso: uma série por espécie, sem misturar espécies nem mostrar mês com menos de 3 pesagens", async () => {
+  const ordem = ["bovino", "ovino", "equino"];
+  for (const periodo of [30, 90, 365]) {
+    const p = (await pegar(`?periodo=${periodo}`)).corpo.blocos.peso;
+    assert.deepEqual(p, esperadoPeso({ dias: periodo }), `período ${periodo}`);
+    assert.equal(p.minimoPesagens, 3);
+    assert.equal("pontos" in p, false, "campo antigo pontos saiu");
+    assert.ok(p.series.length >= 2, "mais de uma espécie no padrão");
+    const especies = p.series.map((s) => s.especie);
+    assert.equal(new Set(especies).size, especies.length, "uma série por espécie");
+    assert.deepEqual(especies, ordem.filter((e) => especies.includes(e)), "ordem bovino, ovino, equino");
+    for (const s of p.series) {
+      assert.ok(s.pontos.length > 0);
+      assert.ok(s.pontos.every((pt) => pt.pesagens >= 3), `ponto com menos de 3 pesagens em ${s.especie}`);
+    }
+  }
+  // Regressão do QA: em 30 dias a pesagem isolada de equino em outubro não entra.
+  const d30 = (await pegar()).corpo.blocos.peso;
+  const equino = d30.series.find((s) => s.especie === "equino");
+  assert.ok(!equino || equino.pontos.every((pt) => pt.pesagens >= 3));
+});
+
+test("bloco peso com filtro: espécie = ovino tem 1 série; lote = Confinamento só bovinos", async () => {
+  const ov = (await pegar("?periodo=90&especie=ovino")).corpo.blocos.peso;
+  assert.deepEqual(ov, esperadoPeso({ dias: 90, especie: "ovino" }));
+  assert.equal(ov.series.length, 1);
+  assert.equal(ov.series[0].especie, "ovino");
+  assert.equal(ov.series[0].rotulo, "Ovinos");
+  assert.ok(ov.series[0].pontos.length >= 2);
+
+  const lote = loteId("Confinamento bovinos");
+  const conf = (await pegar(`?periodo=365&lote=${lote}`)).corpo.blocos.peso;
+  assert.deepEqual(conf, esperadoPeso({ dias: 365, lote }));
+  assert.deepEqual(conf.series.map((s) => s.especie), ["bovino"]);
 });
 
 test("blocos: estoque crítico = [Suplemento mineral]; 5 alertas; atividades <= 8, mais novas primeiro", async () => {
@@ -289,7 +333,7 @@ test("espécie e lote incompatíveis: 200 com zero e semResultado", async () => 
   assert.deepEqual(corpo.cards.especies, { bovinos: 0, ovinos: 0, equinos: 0 });
   assert.equal(corpo.cards.pesoMedio.kg, null);
   assert.equal(corpo.cards.pesoMedio.animaisPesados, 0);
-  assert.deepEqual(corpo.blocos.peso.pontos, []);
+  assert.deepEqual(corpo.blocos.peso, { agrupamento: "mes", minimoPesagens: 3, series: [] });
   assert.ok(corpo.blocos.rebanho.every((r) => r.quantidade === 0));
 });
 

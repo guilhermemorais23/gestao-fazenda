@@ -119,16 +119,30 @@ function barrasFinanceiras(db, periodo, agrupamento) {
   return barras;
 }
 
-function pesoPorMes(db, pa, periodo) {
-  return db
+// Mês com poucas pesagens dá média enganosa (ex.: 1 equino puxando a média para cima).
+const MINIMO_PESAGENS = 3;
+
+// Uma série por espécie (bovino, ovino, equino): misturar espécies parece perda de peso
+// quando muda a proporção de animais pesados no mês.
+function pesoPorEspecie(db, pa, periodo) {
+  const linhas = db
     .prepare(
-      `SELECT substr(p.data, 1, 7) AS mes, COUNT(*) AS n, SUM(CAST(ROUND(p.peso_kg * 10) AS INTEGER)) AS decimos
+      `SELECT a.especie, substr(p.data, 1, 7) AS mes, COUNT(*) AS n, SUM(CAST(ROUND(p.peso_kg * 10) AS INTEGER)) AS decimos
          FROM pesagens p JOIN animais a ON a.id = p.animal_id
         WHERE a.status = 'ativo' AND ${FILTRO_ANIMAL} AND p.data BETWEEN :inicio AND :fim
-        GROUP BY mes ORDER BY mes`,
+        GROUP BY a.especie, mes
+       HAVING COUNT(*) >= :minimo
+        ORDER BY mes`,
     )
-    .all({ ...pa, inicio: periodo.inicio, fim: periodo.fim })
-    .map((r) => ({ mes: r.mes, pesoMedioKg: Math.round(r.decimos / r.n) / 10, pesagens: r.n }));
+    .all({ ...pa, inicio: periodo.inicio, fim: periodo.fim, minimo: MINIMO_PESAGENS });
+  const series = ESPECIES.map((e) => ({
+    especie: e.valor,
+    rotulo: e.rotulo,
+    pontos: linhas
+      .filter((r) => r.especie === e.valor)
+      .map((r) => ({ mes: r.mes, pesoMedioKg: Math.round(r.decimos / r.n) / 10, pesagens: r.n })),
+  })).filter((s) => s.pontos.length > 0);
+  return { agrupamento: "mes", minimoPesagens: MINIMO_PESAGENS, series };
 }
 
 function alertas(db, hoje) {
@@ -285,7 +299,7 @@ export function montarDashboard(db, filtros, hoje) {
     },
     blocos: {
       rebanho: ESPECIES.map((e) => ({ especie: e.valor, rotulo: e.rotulo, quantidade: rebanho.especies[PLURAL[e.valor]] })),
-      peso: { agrupamento: "mes", pontos: pesoPorMes(db, pa, periodo) },
+      peso: pesoPorEspecie(db, pa, periodo),
       financeiro: { agrupamento, fazendaToda, barras: barrasFinanceiras(db, periodo, agrupamento) },
       estoqueCritico: produtos
         .filter((p) => p.abaixoMinimo)
