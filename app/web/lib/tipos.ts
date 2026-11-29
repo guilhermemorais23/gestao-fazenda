@@ -34,6 +34,9 @@ export type SeriePeso = {
   pontos: PontoPeso[];
 };
 
+/** Meses do gráfico de peso ("AAAA-MM"), sempre os últimos 6, inclusive. */
+export type JanelaPeso = { meses: number; inicio: string; fim: string };
+
 export type BarraFinanceira = { inicio: string; fim: string; receitasCentavos: number; despesasCentavos: number };
 
 export type Alerta = {
@@ -82,7 +85,14 @@ export type Dashboard = {
   };
   blocos: {
     rebanho: { especie: Especie; rotulo: string; quantidade: number }[];
-    peso: { agrupamento: "mes"; minimoPesagens: number; series: SeriePeso[] };
+    /** Não muda com o filtro de período (só com espécie e lote). */
+    peso: {
+      agrupamento: "mes";
+      minimoPesagens: number;
+      janela?: JanelaPeso;
+      independeDoPeriodo?: boolean;
+      series: SeriePeso[];
+    };
     financeiro: { agrupamento: "semana" | "mes"; fazendaToda: boolean; barras: BarraFinanceira[] };
     estoqueCritico: { id: number; nome: string; unidade: string; saldoKg: number; minimoKg: number; faltaKg: number }[];
     alertas: Alerta[];

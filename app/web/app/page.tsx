@@ -3,7 +3,7 @@ import { buscarDashboard, buscarFiltros } from "../lib/api.ts";
 import { lerFiltros } from "../lib/filtros.ts";
 import type { ParametrosUrl } from "../lib/filtros.ts";
 import { data, numero } from "../lib/formato.ts";
-import { notaDoPeso } from "../lib/peso.ts";
+import { descricaoDoPeso, notaDoPeso } from "../lib/peso.ts";
 import Bloco, { SemDados } from "../components/Bloco";
 import CardIndicador from "../components/CardIndicador";
 import Filtros from "../components/Filtros";
@@ -81,11 +81,15 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
             )}
           </Bloco>
 
-          <Bloco {...peso} nota={d ? notaDoPeso(d.blocos.peso.minimoPesagens) : undefined}>
+          <Bloco
+            {...peso}
+            descricao={d?.blocos.peso.janela ? descricaoDoPeso(d.blocos.peso.janela.meses) : peso.descricao}
+            nota={d ? notaDoPeso(d.blocos.peso.minimoPesagens) : undefined}
+          >
             {!d ? (
               <SemDados texto={SEM_API} />
             ) : d.blocos.peso.series.length ? (
-              <Linha series={d.blocos.peso.series} />
+              <Linha series={d.blocos.peso.series} janela={d.blocos.peso.janela} />
             ) : (
               <SemDados texto="Nenhuma pesagem suficiente com esses filtros." />
             )}

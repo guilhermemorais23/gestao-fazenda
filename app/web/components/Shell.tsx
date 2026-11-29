@@ -8,6 +8,8 @@ import { MENU } from "../lib/menu.ts";
 import type { ItemMenu } from "../lib/menu.ts";
 
 const ID_MENU = "menu-lateral";
+/** Igual ao @media do menu fixo no globals.css. */
+const MENU_FIXO = "(min-width: 1024px)";
 
 export default function Shell({ versao, children }: { versao: string; children: ReactNode }) {
   const pathname = usePathname();
@@ -17,6 +19,18 @@ export default function Shell({ versao, children }: { versao: string; children: 
   const aberto = abertoEm === pathname;
   const menuRef = useRef<HTMLElement>(null);
   const botaoRef = useRef<HTMLButtonElement>(null);
+
+  // Ao alargar a janela até o menu fixo (mesmo ponto de quebra do globals.css), a gaveta
+  // aberta deixa de existir: fecha o estado para não voltar aberta (e com aria-expanded
+  // "true") quando a janela estreitar de novo.
+  useEffect(() => {
+    const largo = window.matchMedia(MENU_FIXO);
+    function aoMudar(evento: MediaQueryListEvent) {
+      if (evento.matches) setAbertoEm(null);
+    }
+    largo.addEventListener("change", aoMudar);
+    return () => largo.removeEventListener("change", aoMudar);
+  }, []);
 
   useEffect(() => {
     if (!aberto) return;

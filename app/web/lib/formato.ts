@@ -39,6 +39,11 @@ export function moedaCompacta(centavos: number): string {
   return `R$ ${decimal(reais, 0)}`;
 }
 
+/** Número do eixo de kg (a unidade vai no título): "350", "47,5". */
+export function numeroKg(valor: number): string {
+  return decimal(valor, 1);
+}
+
 /** "412,5 kg", "6.000 kg". */
 export function kg(valor: number): string {
   return `${decimal(valor, 1)} kg`;
