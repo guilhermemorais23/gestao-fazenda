@@ -1,0 +1,13 @@
+{
+  "name": "fazenda-horizonte",
+  "private": true,
+  "workspaces": [
+    "web",
+    "api"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "test": "npm test -w api && npm test -w web",
+    "check": "npm test && npm run typecheck -w web && npm run lint -w web && npm run build -w web"
+  }
+}
