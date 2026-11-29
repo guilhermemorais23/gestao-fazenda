@@ -13,11 +13,15 @@ function tentarOuvir(porta, host) {
   });
 }
 
+// Sem IPv6 na maquina, ::1 nao existe: trata como livre nesse endereco.
+const SEM_ENDERECO = new Set(["EADDRNOTAVAIL", "EAFNOSUPPORT"]);
+
 async function portaLivre(porta) {
-  // Confere no 127.0.0.1 (onde a API escuta) e no endereco padrao (onde o Next escuta).
-  for (const host of ["127.0.0.1", undefined]) {
+  // Confere no 127.0.0.1 (onde a API e o site escutam), no ::1 (quem escuta so em
+  // [::1], ex. Node em "localhost", tomaria o localhost:porta) e no endereco padrao.
+  for (const host of ["127.0.0.1", "::1", undefined]) {
     const erro = await tentarOuvir(porta, host);
-    if (erro) return erro;
+    if (erro && !(host === "::1" && SEM_ENDERECO.has(erro))) return erro;
   }
   return null;
 }
@@ -65,7 +69,7 @@ function subir(nome) {
   const filho = spawn(`npm run dev -w ${nome}`, {
     shell: true,
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, FORCE_COLOR: "1" },
+    env: { ...process.env, FORCE_COLOR: "1", NEXT_TELEMETRY_DISABLED: "1" },
   });
   prefixar(filho.stdout, `[${nome}]`, process.stdout);
   prefixar(filho.stderr, `[${nome}]`, process.stderr);
