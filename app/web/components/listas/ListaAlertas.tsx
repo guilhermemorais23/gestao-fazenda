@@ -12,7 +12,7 @@ export default function ListaAlertas({ itens }: { itens: Alerta[] }) {
         const urgente = a.diasParaPrazo !== null && a.diasParaPrazo <= 7;
         return (
           <li key={a.id} className="item-alerta">
-            <div className="item-linha">
+            <div className="item-linha item-linha-etiqueta">
               <strong>{a.titulo}</strong>
               <span className={`etiqueta etiqueta-${a.status}`}>{STATUS[a.status]}</span>
             </div>

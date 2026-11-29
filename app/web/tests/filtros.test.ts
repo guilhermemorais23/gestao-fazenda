@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Lote } from "../lib/tipos.ts";
-import { FILTROS_PADRAO, lerFiltros, montarQuery, trocarFiltro, lotesDaEspecie } from "../lib/filtros.ts";
+import { FILTROS_PADRAO, lerFiltros, montarQuery, trocarFiltro, lotesDaEspecie, opcoesSemApi } from "../lib/filtros.ts";
 
 const LOTES: Lote[] = [
   { id: 1, nome: "Recria bovinos", especie: "bovino" },
@@ -78,4 +78,19 @@ test("opções de lote: todas sem espécie; só as da espécie escolhida", () =>
   assert.deepEqual(lotesDaEspecie(LOTES, null).map((l) => l.id), [1, 2, 3]);
   assert.deepEqual(lotesDaEspecie(LOTES, "bovino").map((l) => l.id), [1, 2]);
   assert.deepEqual(lotesDaEspecie(LOTES, "equino"), []);
+});
+
+test("API fora do ar (lista de lotes desconhecida): guarda o lote da URL só para mostrar", () => {
+  assert.equal(lerFiltros({ lote: "2" }, null).lote, 2);
+  assert.equal(lerFiltros({ lote: "abc" }, null).lote, null);
+  assert.deepEqual(lerFiltros({ especie: "ovino", periodo: "90" }, null), { periodo: 90, especie: "ovino", lote: null });
+});
+
+test("opções dos selects desligados mostram o filtro da URL", () => {
+  const o = opcoesSemApi({ periodo: 90, especie: "ovino", lote: null });
+  assert.equal(o.periodos.find((p) => p.valor === 90)?.rotulo, "Últimos 90 dias");
+  assert.equal(o.periodos.find((p) => p.valor === 365)?.rotulo, "Últimos 12 meses");
+  assert.equal(o.especies.find((e) => e.valor === "ovino")?.rotulo, "Ovinos");
+  assert.deepEqual(o.lotes, []);
+  assert.deepEqual(opcoesSemApi({ periodo: 30, especie: null, lote: 7 }).lotes, [{ id: 7, nome: "Lote 7" }]);
 });

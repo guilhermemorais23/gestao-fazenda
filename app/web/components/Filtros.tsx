@@ -2,7 +2,7 @@
 
 import { useOptimistic, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { lotesDaEspecie, montarQuery, trocarFiltro } from "../lib/filtros.ts";
+import { lotesDaEspecie, montarQuery, opcoesSemApi, trocarFiltro } from "../lib/filtros.ts";
 import type { CampoFiltro, Filtros as ValoresFiltro } from "../lib/filtros.ts";
 import type { OpcoesFiltro } from "../lib/tipos.ts";
 
@@ -29,7 +29,9 @@ export default function Filtros({ opcoes, atuais }: Props) {
   }
 
   const desligado = opcoes === null;
-  const lotes = opcoes ? lotesDaEspecie(opcoes.lotes, mostrado.especie) : [];
+  // API fora do ar: selects desligados, mas mostrando o filtro que está na URL.
+  const lista = opcoes ?? opcoesSemApi(mostrado);
+  const lotes: { id: number; nome: string }[] = opcoes ? lotesDaEspecie(opcoes.lotes, mostrado.especie) : lista.lotes;
   // Lote incompatível vindo da URL (ex.: Ovinos + Confinamento): continua visível no select.
   const loteFora = opcoes?.lotes.find((l) => l.id === mostrado.lote && !lotes.includes(l));
   if (loteFora) lotes.push(loteFora);
@@ -44,7 +46,7 @@ export default function Filtros({ opcoes, atuais }: Props) {
           disabled={desligado}
           onChange={(e) => trocar("periodo", e.target.value)}
         >
-          {(opcoes?.periodos ?? [{ valor: 30, rotulo: "Últimos 30 dias" }]).map((p) => (
+          {lista.periodos.map((p) => (
             <option key={p.valor} value={String(p.valor)}>
               {p.rotulo}
             </option>
@@ -60,7 +62,7 @@ export default function Filtros({ opcoes, atuais }: Props) {
           onChange={(e) => trocar("especie", e.target.value)}
         >
           <option value="">Todas</option>
-          {opcoes?.especies.map((e) => (
+          {lista.especies.map((e) => (
             <option key={e.valor} value={e.valor}>
               {e.rotulo}
             </option>

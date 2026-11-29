@@ -1,8 +1,9 @@
-import { BLOCOS, CARDS, valoresDosCards } from "../lib/dashboard.ts";
+import { BLOCOS, CARDS, dicaDoCard, valoresDosCards } from "../lib/dashboard.ts";
 import { buscarDashboard, buscarFiltros } from "../lib/api.ts";
 import { lerFiltros } from "../lib/filtros.ts";
 import type { ParametrosUrl } from "../lib/filtros.ts";
 import { data, numero } from "../lib/formato.ts";
+import { notaDoPeso } from "../lib/peso.ts";
 import Bloco, { SemDados } from "../components/Bloco";
 import CardIndicador from "../components/CardIndicador";
 import Filtros from "../components/Filtros";
@@ -21,10 +22,9 @@ const AVISO_FAZENDA_TODA = "Fazenda toda — não filtra por espécie/lote";
 export default async function VisaoGeral({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   const params = await searchParams;
   const opcoes = await buscarFiltros();
-  const filtros = lerFiltros(
-    params,
-    (opcoes?.lotes ?? []).map((l) => l.id),
-  );
+  // Sem a API não dá para conferir o lote: ele fica só para o select desligado mostrar
+  // (a busca do dashboard nem acontece nesse caso).
+  const filtros = lerFiltros(params, opcoes ? opcoes.lotes.map((l) => l.id) : null);
   const d = opcoes ? await buscarDashboard(filtros) : null;
   const valores = valoresDosCards(d);
   const [rebanho, peso, financeiro, estoque, alertas, atividades] = BLOCOS;
@@ -63,7 +63,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
         </h2>
         <div className="grade-cards">
           {CARDS.map((card) => (
-            <CardIndicador key={card.chave} titulo={card.titulo} dica={card.dica} valor={valores[card.chave]} />
+            <CardIndicador key={card.chave} titulo={card.titulo} dica={dicaDoCard(card, filtros)} valor={valores[card.chave]} />
           ))}
         </div>
       </section>
@@ -81,16 +81,13 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
             )}
           </Bloco>
 
-          <Bloco
-            {...peso}
-            nota={d && d.filtros.especie === null ? "Média de todas as espécies — use o filtro Espécie para comparar." : undefined}
-          >
+          <Bloco {...peso} nota={d ? notaDoPeso(d.blocos.peso.minimoPesagens) : undefined}>
             {!d ? (
               <SemDados texto={SEM_API} />
-            ) : d.blocos.peso.pontos.length ? (
-              <Linha pontos={d.blocos.peso.pontos} />
+            ) : d.blocos.peso.series.length ? (
+              <Linha series={d.blocos.peso.series} />
             ) : (
-              <SemDados texto="Nenhuma pesagem no período com esses filtros." />
+              <SemDados texto="Nenhuma pesagem suficiente com esses filtros." />
             )}
           </Bloco>
 

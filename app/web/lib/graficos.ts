@@ -1,4 +1,4 @@
-// Contas dos gráficos SVG (funções puras): escalas, barras, pontos da linha e colunas.
+// Contas dos gráficos SVG (funções puras): escalas, barras, posições no eixo x e colunas.
 // Nada aqui divide por zero: dado vazio ou só zeros vira tamanho 0.
 
 /** Margens e tamanho da área do gráfico, em unidades do viewBox. */
@@ -43,30 +43,11 @@ export function proporcoes(valores: readonly number[]): number[] {
 const larguraUtil = (a: Area) => a.largura - a.esquerda - a.direita;
 const alturaUtil = (a: Area) => a.altura - a.topo - a.base;
 
-/** Posição x do centro de cada um dos `n` itens, espalhados na largura útil. */
-function posicoesX(n: number, a: Area): number[] {
+/** Posição x do centro de cada um dos `n` itens, espalhados na largura útil (um só fica no meio). */
+export function posicoesX(n: number, a: Area): number[] {
   const largura = larguraUtil(a);
   if (n === 1) return [a.esquerda + largura / 2];
   return Array.from({ length: n }, (_, i) => a.esquerda + (largura * i) / (n - 1));
-}
-
-export type Ponto = { x: number; y: number };
-
-/** Pontos da linha. O eixo y vai um pouco abaixo do menor e acima do maior valor (não começa no zero). */
-export function pontosLinha(valores: readonly number[], a: Area): { pontos: Ponto[]; min: number; max: number } {
-  if (valores.length === 0) return { pontos: [], min: 0, max: 0 };
-  const menor = Math.min(...valores);
-  const maior = Math.max(...valores);
-  const folga = maior > menor ? (maior - menor) * 0.15 : Math.max(Math.abs(maior) * 0.1, 1);
-  const min = menor - folga;
-  const max = maior + folga;
-  const h = alturaUtil(a);
-  const xs = posicoesX(valores.length, a);
-  return {
-    pontos: valores.map((v, i) => ({ x: xs[i], y: a.topo + h - ((v - min) / (max - min)) * h })),
-    min,
-    max,
-  };
 }
 
 export type Coluna = { x: number; y: number; largura: number; altura: number };

@@ -19,10 +19,14 @@
   --alerta-fundo: color-mix(in srgb, var(--alerta) 12%, var(--superficie));
   --destaque-fundo: color-mix(in srgb, var(--folha) 22%, var(--superficie));
 
-  /* Gráficos: série 1 = verde do destaque; série 2 = azul-ardósia (par conferido com o
-     validador da skill dataviz sobre o branco: CVD ΔE 18, visão normal ΔE 20, contraste >= 3:1). */
+  /* Gráficos: série 1 = verde do destaque; 2 = azul-ardósia; 3 = ameixa; 4 = violeta.
+     Os 4 conferidos com o validador da skill dataviz sobre o branco, todos os pares
+     (pequenos múltiplos): CVD ΔE >= 10,9, visão normal ΔE >= 19,1, contraste >= 3:1.
+     Nenhum é âmbar (--alerta) nem vermelho (--negativo). Receitas × despesas usam só 1 e 2. */
   --serie-1: var(--destaque);
   --serie-2: #4a6fb5;
+  --serie-3: #862e6b;
+  --serie-4: #b66ef6;
   --grade: color-mix(in srgb, var(--borda) 70%, var(--superficie));
   /* Resultado negativo: vermelho escuro (~6,5:1 sobre o branco), sempre junto do sinal "−". */
   --negativo: #b42318;
@@ -598,18 +602,93 @@ a {
   background: var(--serie-2);
 }
 
-.linha-serie-1 {
+.marca-serie-3 {
+  fill: var(--serie-3);
+  background: var(--serie-3);
+}
+
+.marca-serie-4 {
+  fill: var(--serie-4);
+  background: var(--serie-4);
+}
+
+.linha-serie {
   fill: none;
-  stroke: var(--serie-1);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 
-.ponto-serie-1 {
-  fill: var(--serie-1);
+.linha-serie-1 {
+  stroke: var(--serie-1);
+}
+
+.linha-serie-2 {
+  stroke: var(--serie-2);
+}
+
+.linha-serie-3 {
+  stroke: var(--serie-3);
+}
+
+.linha-serie-4 {
+  stroke: var(--serie-4);
+}
+
+/* Anel da cor do fundo em volta do marcador, para separar da linha. */
+.ponto-serie {
   stroke: var(--superficie);
   stroke-width: 2;
+}
+
+/* Peso e evolução: um painel por lote; 2 colunas quando o bloco é largo, 1 no celular. */
+.paineis-peso {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.painel-peso {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.painel-cabecalho {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  align-items: center;
+  gap: 0 8px;
+  font-size: 0.9rem;
+}
+
+.painel-rotulo {
+  font-weight: 600;
+}
+
+/* Último mês, embaixo do nome (texto em tinta de texto; a cor fica só na marca). */
+.painel-ultimo {
+  grid-column: 2;
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+}
+
+.painel-ultimo strong {
+  color: var(--texto);
+  font-family: var(--fonte-dado);
+  font-weight: 600;
+}
+
+.paineis-peso .grafico-svg {
+  max-height: 200px;
+}
+
+.tabela-dados .tabela-grupo {
+  padding-top: 10px;
+  font-weight: 700;
 }
 
 .grafico-barras {
@@ -725,6 +804,22 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 4px 10px;
+}
+
+/* Título longo quebra; a etiqueta "Novo"/"Visto" fica no topo, à direita, sem descer de linha. */
+.item-linha-etiqueta {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.item-linha-etiqueta > strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.item-linha-etiqueta > .etiqueta {
+  flex: none;
 }
 
 .item-meta {

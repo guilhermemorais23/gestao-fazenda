@@ -21,3 +21,14 @@ test("recusa endereço fora da máquina ou com caminho e volta ao padrão", () =
   assert.equal(urlDaApi("http://127.0.0.1:4000/outra"), API_PADRAO);
   assert.equal(urlDaApi("javascript:alert(1)"), API_PADRAO);
 });
+
+test("porta só de 1 a 65535, sem zero à esquerda", () => {
+  assert.equal(urlDaApi("http://127.0.0.1:4000"), "http://127.0.0.1:4000");
+  assert.equal(urlDaApi("http://127.0.0.1:65535"), "http://127.0.0.1:65535");
+  assert.equal(urlDaApi("http://127.0.0.1:8"), "http://127.0.0.1:8");
+  assert.equal(urlDaApi("http://127.0.0.1:00080"), API_PADRAO);
+  assert.equal(urlDaApi("http://127.0.0.1:0"), API_PADRAO);
+  assert.equal(urlDaApi("http://127.0.0.1:"), API_PADRAO);
+  assert.equal(urlDaApi("http://127.0.0.1:65536"), API_PADRAO);
+  assert.equal(urlDaApi("http://127.0.0.1:123456"), API_PADRAO);
+});

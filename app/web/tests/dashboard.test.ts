@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARDS, BLOCOS, valoresDosCards } from "../lib/dashboard.ts";
+import { CARDS, BLOCOS, dicaDoCard, valoresDosCards } from "../lib/dashboard.ts";
 import type { Dashboard } from "../lib/tipos.ts";
 
 test("8 cards com os títulos do design, na ordem, cada um com chave única", () => {
@@ -67,7 +67,7 @@ function dados(extra: { fazendaToda?: boolean; resultado?: number; pesoKg?: numb
     },
     blocos: {
       rebanho: [],
-      peso: { agrupamento: "mes", pontos: [] },
+      peso: { agrupamento: "mes", minimoPesagens: 3, series: [] },
       financeiro: { agrupamento: "semana", fazendaToda, barras: [] },
       estoqueCritico: [],
       alertas: [],
@@ -115,4 +115,18 @@ test("sem pesagem (filtro vazio): peso médio fica com traço", () => {
 test("API fora do ar: todos os cards ficam sem valor (traço)", () => {
   const v = valoresDosCards(null);
   for (const card of CARDS) assert.equal(v[card.chave].valor, null, card.chave);
+});
+
+test("dica do card Animais ativos muda quando há filtro de espécie ou lote", () => {
+  const card = CARDS.find((c) => c.chave === "animaisAtivos")!;
+  const semFiltro = { especie: null, lote: null };
+  assert.equal(dicaDoCard(card, semFiltro), "Total de animais ativos na fazenda.");
+  assert.equal(dicaDoCard(card, { especie: "ovino", lote: null }), "Animais ativos com os filtros escolhidos.");
+  assert.equal(dicaDoCard(card, { especie: null, lote: 2 }), "Animais ativos com os filtros escolhidos.");
+});
+
+test("os outros cards mantêm a dica com ou sem filtro", () => {
+  for (const card of CARDS.filter((c) => c.chave !== "animaisAtivos")) {
+    assert.equal(dicaDoCard(card, { especie: "bovino", lote: 1 }), card.dica);
+  }
 });

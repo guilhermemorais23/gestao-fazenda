@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { escala, tetoRedondo, marcas, proporcoes, pontosLinha, colunasDuplas, caminhoColuna, partesDoEixo } from "../lib/graficos.ts";
+import { escala, tetoRedondo, marcas, proporcoes, posicoesX, colunasDuplas, caminhoColuna, partesDoEixo } from "../lib/graficos.ts";
 
 test("escala linear de 0 ao máximo", () => {
   const e = escala(200, 100);
@@ -40,24 +40,10 @@ test("barras: dados vazios ou só zeros não dividem por zero", () => {
 
 const AREA = { largura: 300, altura: 100, esquerda: 40, direita: 10, topo: 10, base: 20 };
 
-test("linha: pontos espalhados na largura útil e o maior valor no topo", () => {
-  const r = pontosLinha([100, 200, 300], AREA);
-  assert.equal(r.pontos.length, 3);
-  assert.equal(r.pontos[0].x, 40);
-  assert.equal(r.pontos[2].x, 290);
-  assert.equal(r.pontos[1].x, 165);
-  assert.ok(r.pontos[2].y < r.pontos[0].y, "maior valor fica mais alto");
-  assert.ok(r.pontos.every((p) => p.y >= 10 && p.y <= 80));
-  assert.ok(r.min <= 100 && r.max >= 300);
-});
-
-test("linha: um ponto só fica no meio; valores iguais não dividem por zero", () => {
-  const um = pontosLinha([412.5], AREA);
-  assert.equal(um.pontos[0].x, 165);
-  assert.ok(Number.isFinite(um.pontos[0].y));
-  const iguais = pontosLinha([50, 50], AREA);
-  assert.ok(iguais.pontos.every((p) => Number.isFinite(p.y)));
-  assert.deepEqual(pontosLinha([], AREA).pontos, []);
+test("posições x: espalhadas na largura útil; uma só fica no meio", () => {
+  assert.deepEqual(posicoesX(3, AREA), [40, 165, 290]);
+  assert.deepEqual(posicoesX(1, AREA), [165]);
+  assert.deepEqual(posicoesX(0, AREA), []);
 });
 
 test("colunas duplas: grupos lado a lado, a maior coluna vai até o topo", () => {

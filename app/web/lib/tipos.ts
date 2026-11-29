@@ -22,6 +22,18 @@ export type Produto = {
   abaixoMinimo: boolean;
 };
 
+export type PontoPeso = { mes: string; pesoMedioKg: number; pesagens: number };
+
+/** Uma série por lote ("lote-1") ou, para animais sem lote, por espécie ("sem-lote-equino").
+ * A API já omite série sem ponto e mês com menos de `minimoPesagens` pesagens. */
+export type SeriePeso = {
+  chave: string;
+  rotulo: string;
+  especie: Especie;
+  loteId: number | null;
+  pontos: PontoPeso[];
+};
+
 export type BarraFinanceira = { inicio: string; fim: string; receitasCentavos: number; despesasCentavos: number };
 
 export type Alerta = {
@@ -70,7 +82,7 @@ export type Dashboard = {
   };
   blocos: {
     rebanho: { especie: Especie; rotulo: string; quantidade: number }[];
-    peso: { agrupamento: "mes"; pontos: { mes: string; pesoMedioKg: number; pesagens: number }[] };
+    peso: { agrupamento: "mes"; minimoPesagens: number; series: SeriePeso[] };
     financeiro: { agrupamento: "semana" | "mes"; fazendaToda: boolean; barras: BarraFinanceira[] };
     estoqueCritico: { id: number; nome: string; unidade: string; saldoKg: number; minimoKg: number; faltaKg: number }[];
     alertas: Alerta[];

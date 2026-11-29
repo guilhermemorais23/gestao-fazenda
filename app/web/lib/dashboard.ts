@@ -1,6 +1,7 @@
 // Cards e blocos do Dashboard "Visão geral" (spec seção 4).
 // Os títulos ficam aqui; os números vêm da API (GET /api/dashboard) e só são formatados.
 import { kg, moeda, numero } from "./formato.ts";
+import type { Filtros } from "./filtros.ts";
 import type { Dashboard } from "./tipos.ts";
 
 export type ChaveCard =
@@ -35,6 +36,13 @@ export const BLOCOS: Bloco[] = [
   { titulo: "Agenda e alertas", descricao: "Vacinação, vermifugação, pesagem pendente, estoque e previsão de parto." },
   { titulo: "Atividades recentes", descricao: "Últimas movimentações de animais, pesagens, estoque e lançamentos." },
 ];
+
+/** Dica do card. Com filtro de espécie ou lote, "Animais ativos" deixa de ser a fazenda toda. */
+export function dicaDoCard(card: Card, filtros: Pick<Filtros, "especie" | "lote">): string {
+  const filtrado = filtros.especie !== null || filtros.lote !== null;
+  if (card.chave === "animaisAtivos" && filtrado) return "Animais ativos com os filtros escolhidos.";
+  return card.dica;
+}
 
 export type ValorCard = {
   /** null = sem dado (API fora do ar ou nenhum animal pesado): a tela mostra o traço. */

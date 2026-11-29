@@ -3,7 +3,8 @@
 
 export const API_PADRAO = "http://127.0.0.1:4000";
 
-const RE_LOCAL = /^http:\/\/(127\.0\.0\.1|localhost):(\d{2,5})\/?$/;
+// Porta de 1 a 65535, sem zero à esquerda ("00080" e ":0" voltam ao padrão).
+const RE_LOCAL = /^http:\/\/(127\.0\.0\.1|localhost):([1-9]\d{0,4})\/?$/;
 
 export function urlDaApi(valor: string | undefined): string {
   const m = RE_LOCAL.exec(valor ?? "");
