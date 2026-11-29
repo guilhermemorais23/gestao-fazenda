@@ -2,7 +2,7 @@
 // Uso (na pasta app): npm.cmd run demo:reset
 import { rmSync, mkdirSync, existsSync } from "node:fs";
 import path from "node:path";
-import { abrirBanco } from "../src/db/abrir.mjs";
+import { abrirBanco, VERSAO_ESQUEMA } from "../src/db/abrir.mjs";
 import { CAMINHO_PADRAO, PASTA_DADOS, caminhoDeResetPermitido } from "../src/db/caminho.mjs";
 import { gerarDadosDemo } from "../src/seed/gerar.mjs";
 import { aplicarSeed } from "../src/seed/aplicar.mjs";
@@ -61,6 +61,12 @@ try {
       `${n("SELECT COUNT(*) AS n FROM movimentacoes_estoque")} movimentações de estoque, ` +
       `${n("SELECT COUNT(*) AS n FROM lancamentos")} lançamentos, ${n("SELECT COUNT(*) AS n FROM alertas")} alertas; ` +
       `abaixo do mínimo: ${abaixo.join(", ") || "nenhum"}`,
+  );
+  console.log(
+    `[demo:reset] cadastro: ${n("SELECT COUNT(*) AS n FROM animais WHERE brinco IS NOT NULL")} com brinco, ` +
+      `${n("SELECT COUNT(*) AS n FROM animais WHERE nome IS NOT NULL")} com nome, ` +
+      `${n("SELECT COUNT(*) AS n FROM animais WHERE pai_id IS NOT NULL OR mae_id IS NOT NULL")} com pai/mãe; ` +
+      `auditoria vazia (${n("SELECT COUNT(*) AS n FROM auditoria")} registros); esquema v${VERSAO_ESQUEMA}`,
   );
   console.log(`[demo:reset] dados gerados para ${d}/${m}/${a} em ${caminho}`);
 } catch (err) {

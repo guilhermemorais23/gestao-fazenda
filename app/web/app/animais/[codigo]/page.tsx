@@ -1,0 +1,426 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import type { ReactNode } from "react";
+import { buscarFicha, buscarOpcoesAnimais } from "../../../lib/api.ts";
+import {
+  ABAS_FICHA,
+  ROTULO_ESPECIE,
+  ROTULO_SEXO,
+  avisoSalvo,
+  codigoValido,
+  dataHora,
+  gmdTexto,
+  lerAba,
+  rotuloCategoria,
+  rotuloDe,
+  textoIdade,
+  valorDeAuditoria,
+} from "../../../lib/animais.ts";
+import type { ChaveAba, NomesPorId } from "../../../lib/animais.ts";
+import type { ParametrosUrl } from "../../../lib/filtros.ts";
+import { data, kg, moeda } from "../../../lib/formato.ts";
+import type { FichaAnimal, OpcoesAnimais, Parente } from "../../../lib/tipos.ts";
+import AbasFicha from "../../../components/animais/AbasFicha";
+import GraficoPesoAnimal from "../../../components/animais/GraficoPesoAnimal";
+import LinhaDoTempo from "../../../components/animais/LinhaDoTempo";
+import { EtiquetaStatus } from "../../../components/animais/TabelaAnimais";
+
+type Props = { params: Promise<{ codigo: string }>; searchParams: Promise<ParametrosUrl> };
+
+// Título e página pedem a mesma ficha: o fetch tem signal (sem memoização do Next), então cache().
+const fichaDoCodigo = cache(buscarFicha);
+const NAO_ENCONTRADA = "Página não encontrada — Fazenda Horizonte";
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { codigo } = await params;
+  if (!codigoValido(codigo)) return { title: NAO_ENCONTRADA };
+  const resultado = await fichaDoCodigo(codigo);
+  // API fora do ar (null): a página mostra o aviso com o código, então o título também.
+  if (resultado && "naoEncontrado" in resultado) return { title: NAO_ENCONTRADA };
+  return { title: `${codigo} — Animais — Fazenda Horizonte` };
+}
+
+const ficha = (codigo: string) => `/animais/${encodeURIComponent(codigo)}`;
+
+// Ficha do animal (servidor). params e searchParams são Promises no Next 16. Código fora do
+// formato ou que a API não conhece -> notFound() (a página 404 do app), antes de qualquer HTML.
+export default async function FichaDoAnimal({ params, searchParams }: Props) {
+  const { codigo } = await params;
+  if (!codigoValido(codigo)) notFound();
+  const busca = await searchParams;
+  const [resultado, opcoes] = await Promise.all([fichaDoCodigo(codigo), buscarOpcoesAnimais()]);
+  if (resultado && "naoEncontrado" in resultado) notFound();
+
+  if (resultado === null) {
+    return (
+      <div className="pagina pagina-ficha">
+        <p>
+          <Link href="/animais" className="link-acao">
+            ← Voltar para a lista
+          </Link>
+        </p>
+        <h1>{codigo}</h1>
+        <p className="aviso aviso-erro" role="alert">
+          Não foi possível carregar os dados da demo. A API está ligada?
+        </p>
+      </div>
+    );
+  }
+
+  const f = resultado.dados;
+  const a = f.animal;
+  const aba = lerAba(busca.aba);
+  const salvo = avisoSalvo(busca.salvo);
+  const rotuloAba = ABAS_FICHA.find((x) => x.chave === aba)?.rotulo ?? "Resumo";
+
+  return (
+    <div className="pagina pagina-ficha">
+      <p>
+        <Link href="/animais" className="link-acao">
+          ← Voltar para a lista
+        </Link>
+      </p>
+
+      {salvo ? (
+        <p className="aviso aviso-sucesso" role="status">
+          {salvo}
+        </p>
+      ) : null}
+
+      <header className="cabecalho-ficha">
+        {/* D2: sem foto. O selo mostra a espécie e o código, sem fingir uma imagem. */}
+        <div className={`selo-animal selo-${a.especie}`} aria-hidden="true">
+          <span className="selo-animal-especie">{ROTULO_ESPECIE[a.especie]}</span>
+          <span className="selo-animal-codigo">{a.codigo}</span>
+        </div>
+        <div className="cabecalho-ficha-texto">
+          <h1>
+            {a.codigo}
+            {a.nome ? <span className="ficha-nome"> · {a.nome}</span> : null}
+          </h1>
+          <p className="ficha-sub">
+            {ROTULO_ESPECIE[a.especie]} · {rotuloCategoria(a.categoria)} · {ROTULO_SEXO[a.sexo]}
+            {a.raca ? ` · ${a.raca}` : ""}
+          </p>
+          <div className="ficha-etiquetas">
+            <EtiquetaStatus status={a.status} />
+            {a.brinco ? <span className="etiqueta etiqueta-neutra">Brinco {a.brinco}</span> : null}
+          </div>
+        </div>
+        <Link href={`${ficha(a.codigo)}/editar`} className="botao botao-principal">
+          Editar
+        </Link>
+      </header>
+
+      <AbasFicha codigo={a.codigo} atual={aba} />
+
+      <section className="conteudo-aba" aria-labelledby="titulo-aba">
+        <h2 id="titulo-aba">{rotuloAba}</h2>
+        <ConteudoDaAba aba={aba} f={f} opcoes={opcoes} />
+      </section>
+    </div>
+  );
+}
+
+function ConteudoDaAba({ aba, f, opcoes }: { aba: ChaveAba; f: FichaAnimal; opcoes: OpcoesAnimais | null }) {
+  switch (aba) {
+    case "resumo":
+      return <Resumo f={f} opcoes={opcoes} />;
+    case "pesagens":
+      return <Pesagens f={f} />;
+    case "movimentacoes":
+      return <Movimentacoes f={f} />;
+    case "genealogia":
+      return <Genealogia f={f} />;
+    case "manejo":
+      return <EmBreve texto="Chega na Parte 8" detalhe="Vacinas, vermifugações e tratamentos deste animal." />;
+    case "custos":
+      return <Custos f={f} />;
+    case "documentos":
+      return <EmBreve texto="Fora do MVP desta demo" detalhe="Upload de documentos e fotos não está nesta demonstração." />;
+  }
+}
+
+/** Função que ainda não existe: só texto, nunca botão. */
+function EmBreve({ texto, detalhe }: { texto: string; detalhe?: string }) {
+  return (
+    <div className="em-breve">
+      <p className="aviso-pagina-parte">{texto}</p>
+      {detalhe ? <p className="texto-suave">{detalhe}</p> : null}
+    </div>
+  );
+}
+
+function Dado({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+  return (
+    <div className="dado">
+      <dt>{rotulo}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+function LinkParente({ p }: { p: Parente | null }) {
+  if (!p) return <span className="texto-suave">Não informado</span>;
+  return (
+    <Link href={ficha(p.codigo)}>
+      {p.codigo}
+      {p.nome ? ` — ${p.nome}` : ""}
+    </Link>
+  );
+}
+
+function Resumo({ f, opcoes }: { f: FichaAnimal; opcoes: OpcoesAnimais | null }) {
+  const a = f.animal;
+  const nomes: NomesPorId = {
+    lotes: Object.fromEntries((opcoes?.lotes ?? []).map((l) => [l.id, l.nome])),
+    locais: Object.fromEntries((opcoes?.locais ?? []).map((l) => [l.id, l.nome])),
+  };
+  const ultima = f.pesagens.at(-1);
+  return (
+    <div className="resumo-ficha">
+      <div className="grade-ficha">
+        <section className="bloco" aria-labelledby="t-dados">
+          <h3 id="t-dados">Dados do animal</h3>
+          <dl className="lista-dados">
+            <Dado rotulo="Brinco/RFID">{a.brinco ?? "—"}</Dado>
+            <Dado rotulo="Nome">{a.nome ?? "—"}</Dado>
+            <Dado rotulo="Raça">{a.raca ?? "—"}</Dado>
+            <Dado rotulo="Nascimento">
+              {a.nascimento ? `${data(a.nascimento)}${a.nascimentoEstimado ? " (estimada)" : ""}` : "—"}
+            </Dado>
+            <Dado rotulo="Idade">{textoIdade(a.idadeMeses)}</Dado>
+            <Dado rotulo="Origem">{a.origemRotulo}</Dado>
+            <Dado rotulo="Data de entrada">{data(a.dataEntrada)}</Dado>
+            <Dado rotulo="Lote">{a.loteNome ?? "Sem lote"}</Dado>
+            <Dado rotulo="Local">{a.localNome ?? "—"}</Dado>
+            {a.dataSaida ? (
+              <Dado rotulo="Saída">
+                {data(a.dataSaida)}
+                {a.motivoSaida ? ` — ${a.motivoSaida}` : ""}
+              </Dado>
+            ) : null}
+            <Dado rotulo="Pai">
+              <LinkParente p={a.pai} />
+            </Dado>
+            <Dado rotulo="Mãe">
+              <LinkParente p={a.mae} />
+            </Dado>
+          </dl>
+          {a.observacoes ? (
+            <div className="observacoes">
+              <h4>Observações</h4>
+              <p>{a.observacoes}</p>
+            </div>
+          ) : null}
+        </section>
+
+        <section className="bloco" aria-labelledby="t-peso">
+          <h3 id="t-peso">Peso e custo</h3>
+          <dl className="lista-dados">
+            <Dado rotulo="Peso atual">
+              {f.pesoAtualKg !== null ? (
+                <>
+                  <span className="valor-dado">{kg(f.pesoAtualKg)}</span>
+                  {ultima ? <span className="texto-suave"> em {data(ultima.data)}</span> : null}
+                </>
+              ) : (
+                "Sem pesagem"
+              )}
+            </Dado>
+            <Dado rotulo="Último GMD">
+              {f.gmdUltimo !== null ? <span className="valor-dado">{gmdTexto(f.gmdUltimo)}</span> : <span className="texto-suave">GMD precisa de duas pesagens</span>}
+            </Dado>
+            <Dado rotulo="Custo de aquisição">
+              {f.custoAquisicaoCentavos !== null ? <span className="valor-dado">{moeda(f.custoAquisicaoCentavos)}</span> : "—"}
+            </Dado>
+          </dl>
+          <p>
+            <Link href={`${ficha(a.codigo)}?aba=pesagens`} className="link-acao" scroll={false}>
+              Ver pesagens e gráfico
+            </Link>
+          </p>
+        </section>
+      </div>
+
+      <div className="grade-ficha">
+        <section className="bloco" aria-labelledby="t-tempo">
+          <h3 id="t-tempo">Linha do tempo</h3>
+          <LinhaDoTempo eventos={f.linhaDoTempo} />
+        </section>
+
+        <section className="bloco" aria-labelledby="t-historico">
+          <h3 id="t-historico">Histórico de alterações</h3>
+          {f.auditoria.length === 0 ? (
+            <p className="lista-vazia">Nenhuma alteração registrada. O cadastro veio dos dados fictícios da demo.</p>
+          ) : (
+            <ol className="lista historico">
+              {f.auditoria.map((r, i) => (
+                <li key={`${r.dataHora}-${i}`}>
+                  <p className="item-linha">
+                    <strong>{r.acao === "criado" ? "Cadastro criado" : "Cadastro alterado"}</strong>
+                    <span className="item-meta">
+                      {dataHora(r.dataHora)} · {r.usuario}
+                    </span>
+                  </p>
+                  <ul className="mudancas">
+                    {r.mudancas.map((m) => (
+                      <li key={m.campo}>
+                        <span className="mudanca-campo">{m.rotulo}:</span>{" "}
+                        {r.acao === "criado" ? (
+                          valorDeAuditoria(m.campo, m.depois, nomes)
+                        ) : (
+                          <>
+                            <span className="mudanca-antes">{valorDeAuditoria(m.campo, m.antes, nomes)}</span>
+                            <span aria-hidden="true"> → </span>
+                            <span className="sr-only"> passou para </span>
+                            <span className="mudanca-depois">{valorDeAuditoria(m.campo, m.depois, nomes)}</span>
+                          </>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+const TIPO_PESAGEM: Record<string, string> = { entrada: "Entrada", rotina: "Rotina" };
+
+function Pesagens({ f }: { f: FichaAnimal }) {
+  const p = f.pesagens;
+  return (
+    <div className="aba-pesagens">
+      <section className="bloco" aria-labelledby="t-grafico">
+        <header className="bloco-cabecalho">
+          <h3 id="t-grafico">Evolução do peso</h3>
+          <p className="bloco-descricao">Cada ponto é uma pesagem, na data em que foi feita.</p>
+        </header>
+        {p.length === 0 ? (
+          <div className="bloco-vazio">
+            <p>Nenhuma pesagem registrada.</p>
+          </div>
+        ) : (
+          <GraficoPesoAnimal codigo={f.animal.codigo} pesagens={p} />
+        )}
+        {p.length === 1 ? <p className="bloco-nota">GMD precisa de duas pesagens.</p> : null}
+      </section>
+
+      {p.length ? (
+        <section className="bloco" aria-labelledby="t-tabela">
+          <h3 id="t-tabela">Pesagens e GMD</h3>
+          <div className="tabela-rolavel">
+            <table className="tabela-dados tabela-pesagens">
+              <caption className="sr-only">Pesagens de {f.animal.codigo}, da mais antiga para a mais nova</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Data</th>
+                  <th scope="col">Peso</th>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Dias</th>
+                  <th scope="col">Ganho</th>
+                  <th scope="col">GMD</th>
+                </tr>
+              </thead>
+              <tbody>
+                {p.map((x, i) => (
+                  <tr key={`${x.data}-${i}`}>
+                    <th scope="row">{data(x.data)}</th>
+                    <td>{kg(x.pesoKg)}</td>
+                    <td className="col-texto">{rotuloDe(TIPO_PESAGEM, x.tipo, x.tipo)}</td>
+                    <td>{x.diasDesdeAnterior ?? "—"}</td>
+                    <td>{x.ganhoKg === null ? "—" : `${x.ganhoKg > 0 ? "+" : ""}${kg(x.ganhoKg)}`}</td>
+                    <td>{gmdTexto(x.gmdDesdeAnterior)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="bloco-descricao">GMD = (peso − peso anterior) ÷ dias entre as pesagens. Só aparece com duas pesagens e intervalo positivo.</p>
+        </section>
+      ) : null}
+      <EmBreve texto="Registrar pesagem: Parte 5" />
+    </div>
+  );
+}
+
+function Movimentacoes({ f }: { f: FichaAnimal }) {
+  return (
+    <div className="aba-simples">
+      <ol className="lista">
+        {f.movimentacoes.map((m, i) => (
+          <li key={`${m.data}-${i}`} className="item-atividade">
+            <time dateTime={m.data} className="item-data">
+              {data(m.data)}
+            </time>
+            <div>
+              <p>{m.texto}</p>
+              {m.valorCentavos !== null && m.tipo === "entrada" ? <p className="item-meta">Custo de aquisição: {moeda(m.valorCentavos)}</p> : null}
+            </div>
+          </li>
+        ))}
+      </ol>
+      <EmBreve texto="Mudança de lote/local com histórico: Parte 4" />
+    </div>
+  );
+}
+
+function Genealogia({ f }: { f: FichaAnimal }) {
+  const a = f.animal;
+  return (
+    <div className="aba-simples">
+      <dl className="lista-dados">
+        <Dado rotulo="Pai">
+          <LinkParente p={a.pai} />
+        </Dado>
+        <Dado rotulo="Mãe">
+          <LinkParente p={a.mae} />
+        </Dado>
+      </dl>
+      <h3>Filhos cadastrados</h3>
+      {a.filhos.length === 0 ? (
+        <p className="lista-vazia">Nenhum filho cadastrado.</p>
+      ) : (
+        <ul className="lista">
+          {a.filhos.map((x) => (
+            <li key={x.codigo}>
+              <Link href={ficha(x.codigo)}>
+                {x.codigo}
+                {x.nome ? ` — ${x.nome}` : ""}
+              </Link>
+              <span className="item-meta">
+                {ROTULO_SEXO[x.sexo]}
+                {x.nascimento ? ` · nascido em ${data(x.nascimento)}` : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <EmBreve texto="Coberturas, prenhez e parto: Parte 8" />
+    </div>
+  );
+}
+
+function Custos({ f }: { f: FichaAnimal }) {
+  return (
+    <div className="aba-simples">
+      <dl className="lista-dados">
+        <Dado rotulo="Custo de aquisição">
+          {f.custoAquisicaoCentavos !== null ? (
+            <span className="valor-dado">{moeda(f.custoAquisicaoCentavos)}</span>
+          ) : (
+            <span className="texto-suave">Sem custo de aquisição: o animal não veio de compra.</span>
+          )}
+        </Dado>
+      </dl>
+      <EmBreve texto="Custo de alimentação por lote: Parte 6" />
+    </div>
+  );
+}

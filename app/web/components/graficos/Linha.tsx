@@ -1,9 +1,9 @@
 import { mesesDaJanela, mesesDoEixo, paineisDePeso, textoVariacao, tituloDoPonto } from "../../lib/peso.ts";
-import type { Painel } from "../../lib/peso.ts";
 import { posicoesX } from "../../lib/graficos.ts";
 import type { Area } from "../../lib/graficos.ts";
-import { kg, mesAno, mesCurto, numero, numeroKg } from "../../lib/formato.ts";
+import { kg, mesAno, mesCurto, numero } from "../../lib/formato.ts";
 import type { JanelaPeso, SeriePeso } from "../../lib/tipos.ts";
+import PainelLinha from "./PainelLinha";
 
 type Props = { series: SeriePeso[]; janela?: JanelaPeso };
 
@@ -21,9 +21,9 @@ export default function Linha({ series, janela }: Props) {
   const meses = daJanela.length ? daJanela : mesesDoEixo(series);
   const paineis = paineisDePeso(series, meses, AREA);
   const xs = posicoesX(meses.length, AREA);
-  const baseY = AREA.altura - AREA.base;
   // Com muitos meses (12), escreve um sim, outro não, sempre terminando no último.
   const pulo = meses.length > 6 ? 2 : 1;
+  const rotulosX = meses.flatMap((m, i) => (i % pulo === (meses.length - 1) % pulo ? [{ chave: m, x: xs[i], texto: mesCurto(m) }] : []));
 
   return (
     <div className="grafico">
@@ -35,42 +35,16 @@ export default function Linha({ series, janela }: Props) {
               <span className="painel-rotulo">{p.rotulo}</span>
               <span className="painel-variacao">{textoVariacao(p)}</span>
             </div>
-            <svg
-              viewBox={`0 0 ${AREA.largura} ${AREA.altura}`}
-              className="grafico-svg"
-              role="img"
-              aria-label={`Peso médio por mês, ${p.rotulo}: ${p.pontos.map((q) => `${mesAno(q.mes)} ${kg(q.pesoMedioKg)}`).join("; ")}. ${textoVariacao(p)}.`}
-            >
-              {p.marcas.map((v) => (
-                <g key={v}>
-                  <line x1={AREA.esquerda} x2={AREA.largura - AREA.direita} y1={p.yDe(v)} y2={p.yDe(v)} className="grafico-grade" />
-                  <text x={AREA.esquerda - 5} y={p.yDe(v) + 4} textAnchor="end" className="grafico-eixo-texto">
-                    {numeroKg(v)}
-                  </text>
-                </g>
-              ))}
-              {meses.map((m, i) =>
-                i % pulo === (meses.length - 1) % pulo ? (
-                  <text key={m} x={xs[i]} y={AREA.altura - 6} textAnchor="middle" className="grafico-eixo-texto">
-                    {mesCurto(m)}
-                  </text>
-                ) : null,
-              )}
-              {p.pontos.length > 1 ? (
-                <polyline points={p.pontos.map((q) => `${q.x},${q.y}`).join(" ")} className={`linha-serie linha-${p.cor}`} />
-              ) : null}
-              {p.pontos.map((q, i) => {
-                const ultimo = i === p.pontos.length - 1;
-                return (
-                  <g key={q.mes}>
-                    <title>{tituloDoPonto(p.rotulo, q)}</title>
-                    <circle cx={q.x} cy={q.y} r="12" className="grafico-alvo" />
-                    <circle cx={q.x} cy={q.y} r={ultimo ? 5.5 : 3.5} className={`ponto-serie marca-${p.cor}`} />
-                  </g>
-                );
-              })}
-              <ValorFinal painel={p} baseY={baseY} />
-            </svg>
+            <PainelLinha
+              area={AREA}
+              marcas={p.marcas}
+              yDe={p.yDe}
+              rotulosX={rotulosX}
+              pontos={p.pontos.map((q) => ({ chave: q.mes, x: q.x, y: q.y, titulo: tituloDoPonto(p.rotulo, q) }))}
+              cor={p.cor}
+              ariaLabel={`Peso médio por mês, ${p.rotulo}: ${p.pontos.map((q) => `${mesAno(q.mes)} ${kg(q.pesoMedioKg)}`).join("; ")}. ${textoVariacao(p)}.`}
+              valorFinal={kg(p.ultimo.pesoMedioKg)}
+            />
           </li>
         ))}
       </ul>
@@ -105,20 +79,5 @@ export default function Linha({ series, janela }: Props) {
         </table>
       </details>
     </div>
-  );
-}
-
-/** Valor do último mês escrito junto do último ponto: acima, ou abaixo se a linha vem descendo. */
-function ValorFinal({ painel: p, baseY }: { painel: Painel; baseY: number }) {
-  const u = p.pontos[p.pontos.length - 1];
-  const anterior = p.pontos[p.pontos.length - 2];
-  const descendo = anterior !== undefined && anterior.y < u.y;
-  const y = descendo ? Math.min(baseY - 4, u.y + 18) : u.y - 10;
-  // Ponto encostado na direita: o texto termina nele; sozinho no meio, fica centrado.
-  const sozinho = p.pontos.length === 1;
-  return (
-    <text x={sozinho ? u.x : u.x + 4} y={y} textAnchor={sozinho ? "middle" : "end"} className="grafico-valor">
-      {kg(u.pesoMedioKg)}
-    </text>
   );
 }

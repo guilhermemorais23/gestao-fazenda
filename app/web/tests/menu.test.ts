@@ -83,11 +83,12 @@ test("partes de cada módulo seguem o design", () => {
   });
 });
 
-test("rotasEmConstrucao devolve as 16 páginas (tudo menos / e o grupo Manejo)", () => {
+test("rotasEmConstrucao devolve as 15 páginas (tudo menos /, /animais e o grupo Manejo)", () => {
   const rotas = rotasEmConstrucao();
-  assert.equal(rotas.length, 16);
+  assert.equal(rotas.length, 15);
   const caminhos = rotas.map((r) => "/" + r.slug.join("/"));
   assert.ok(!caminhos.includes("/"));
+  assert.ok(!caminhos.includes("/animais"), "Animais tem tela própria desde a Parte 3");
   assert.ok(!caminhos.includes("/manejo"));
   assert.ok(caminhos.includes("/manejo/sanidade"));
   assert.ok(caminhos.includes("/configuracoes"));
@@ -111,9 +112,11 @@ test("encontrarPorSlug devolve null para endereço inventado, grupo e Dashboard"
   assert.equal(encontrarPorSlug(["manejo"]), null);
   assert.equal(encontrarPorSlug([]), null);
   assert.equal(encontrarPorSlug(["estoque", "extra"]), null);
+  assert.equal(encontrarPorSlug(["animais"]), null, "Animais não é mais Em construção");
 });
 
 test("rotuloVersao mostra a versão e a parte (número do meio)", () => {
   assert.equal(rotuloVersao("0.1.0"), "v0.1.0 · Parte 1");
   assert.equal(rotuloVersao("0.2.3"), "v0.2.3 · Parte 2");
+  assert.equal(rotuloVersao("0.3.0"), "v0.3.0 · Parte 3");
 });

@@ -99,3 +99,97 @@ export type Dashboard = {
     atividades: Atividade[];
   };
 };
+
+// ---------- Animais (Parte 3: app/api/src/animais.mjs) ----------
+
+export type Sexo = "M" | "F";
+export type StatusAnimal = "ativo" | "vendido" | "morto" | "baixado";
+
+/** Uma linha de GET /api/animais. */
+export type AnimalDaLista = {
+  codigo: string;
+  brinco: string | null;
+  nome: string | null;
+  especie: Especie;
+  raca: string | null;
+  sexo: Sexo;
+  categoria: string;
+  loteId: number | null;
+  loteNome: string | null;
+  localId: number | null;
+  localNome: string | null;
+  status: StatusAnimal;
+  dataEntrada: string;
+  pesoAtualKg: number | null;
+  dataUltimaPesagem: string | null;
+};
+
+export type ListaAnimais = { total: number; itens: AnimalDaLista[] };
+
+export type CategoriaOpcao = { valor: string; rotulo: string; sexo: Sexo };
+
+/** GET /api/animais/opcoes. */
+export type OpcoesAnimais = {
+  especies: { valor: Especie; rotulo: string }[];
+  sexos: { valor: Sexo; rotulo: string }[];
+  categoriasPorEspecie: Record<Especie, CategoriaOpcao[]>;
+  origens: { valor: string; rotulo: string }[];
+  status: { valor: StatusAnimal; rotulo: string; editavel: boolean }[];
+  lotes: Lote[];
+  locais: { id: number; nome: string; tipo: string }[];
+  proximoCodigo: Record<Especie, string>;
+  limites: { brinco: number; nome: number; raca: number; observacoes: number; motivoSaida: number; pesoMaxKg: number; busca: number };
+};
+
+export type Parente = { codigo: string; nome: string | null };
+
+export type AnimalDaFicha = {
+  codigo: string;
+  brinco: string | null;
+  nome: string | null;
+  especie: Especie;
+  raca: string | null;
+  sexo: Sexo;
+  categoria: string;
+  nascimento: string | null;
+  nascimentoEstimado: boolean;
+  idadeMeses: number | null;
+  origem: string;
+  origemRotulo: string;
+  dataEntrada: string;
+  loteId: number | null;
+  loteNome: string | null;
+  localId: number | null;
+  localNome: string | null;
+  localTipo: string | null;
+  status: StatusAnimal;
+  dataSaida: string | null;
+  motivoSaida: string | null;
+  observacoes: string | null;
+  pai: Parente | null;
+  mae: Parente | null;
+  filhos: { codigo: string; nome: string | null; sexo: Sexo; nascimento: string | null }[];
+};
+
+export type PesagemDaFicha = {
+  data: string;
+  pesoKg: number;
+  tipo: string;
+  diasDesdeAnterior: number | null;
+  ganhoKg: number | null;
+  gmdDesdeAnterior: number | null;
+};
+
+export type Mudanca = { campo: string; rotulo: string; antes: unknown; depois: unknown };
+
+/** GET /api/animais/:codigo. Pesagens da mais antiga para a mais nova; linha do tempo e auditoria ao contrário. */
+export type FichaAnimal = {
+  animal: AnimalDaFicha;
+  pesagens: PesagemDaFicha[];
+  pesoAtualKg: number | null;
+  gmdUltimo: number | null;
+  custoAquisicaoCentavos: number | null;
+  movimentacoes: { data: string; tipo: string; texto: string; loteNome: string | null; localNome: string | null; valorCentavos: number | null }[];
+  linhaDoTempo: { data: string; tipo: string; texto: string }[];
+  auditoria: { dataHora: string; acao: "criado" | "editado"; usuario: string; mudancas: Mudanca[] }[];
+};
