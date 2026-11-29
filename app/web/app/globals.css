@@ -314,3 +314,148 @@ a {
   min-height: 44px;
   font-weight: 600;
 }
+
+/* ---------- Dashboard ---------- */
+.dashboard {
+  display: grid;
+  gap: 24px;
+}
+
+.cabecalho {
+  display: grid;
+  gap: 16px;
+}
+
+.cabecalho-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.selo {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid var(--alerta);
+  border-radius: 999px;
+  background: var(--alerta-fundo);
+  color: var(--alerta-texto);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.filtro {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 150px;
+  max-width: 220px;
+}
+
+.filtro label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+.filtro select {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--fundo);
+  color: var(--texto-suave);
+  font: inherit;
+  cursor: not-allowed;
+}
+
+.filtros-aviso {
+  flex-basis: 100%;
+  padding: 8px 12px;
+  border-left: 3px solid var(--alerta);
+  background: var(--alerta-fundo);
+  color: var(--alerta-texto);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+@media (min-width: 900px) {
+  .filtros-aviso {
+    flex-basis: auto;
+    align-self: center;
+  }
+}
+
+@media (max-width: 639px) {
+  .filtro {
+    max-width: none;
+  }
+}
+
+.card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 16px 18px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.card h3 {
+  font-size: 0.95rem;
+  color: var(--texto-suave);
+}
+
+.card-valor {
+  font-family: var(--fonte-dado);
+  font-size: 1.9rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--texto);
+}
+
+.card-aux {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--destaque);
+}
+
+.card-dica {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.bloco {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px 18px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.bloco-area {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  padding: 16px;
+  border: 2px dashed var(--borda);
+  border-radius: 10px;
+  background: var(--fundo);
+  text-align: center;
+  color: var(--texto-suave);
+}
+
+.bloco-area p {
+  max-width: 36ch;
+}
