@@ -2,8 +2,8 @@ import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { abrirBanco, prepararEsquema, bancoVazio, VERSAO_ESQUEMA } from "../src/db/abrir.mjs";
 import { gerarDadosDemo } from "../src/seed/gerar.mjs";
-import { aplicarSeed } from "../src/seed/aplicar.mjs";
-import { diasEntre } from "../src/regras.mjs";
+import { aplicarSeed, prepararDemo } from "../src/seed/aplicar.mjs";
+import { diasEntre, CATEGORIAS } from "../src/regras.mjs";
 
 const DATA = "2026-12-02";
 let db;
@@ -363,4 +363,118 @@ test("prepararEsquema recusa banco de versão mais nova que o código", () => {
   novo.exec(`PRAGMA user_version = ${VERSAO_ESQUEMA + 1}`);
   assert.throws(() => prepararEsquema(novo), /mais nova/);
   novo.close();
+});
+
+// ---------- Parte 3: campos de cadastro, genealogia e esquema v2 ----------
+
+test("esquema v2: colunas novas de animais, tipo da pesagem e tabela de auditoria", () => {
+  assert.equal(VERSAO_ESQUEMA, 2);
+  const colunas = todos("PRAGMA table_info(animais)").map((c) => c.name);
+  for (const c of ["brinco", "nome", "categoria", "nascimento_estimado", "pai_id", "mae_id", "observacoes", "motivo_saida"]) {
+    assert.ok(colunas.includes(c), c);
+  }
+  assert.ok(todos("PRAGMA table_info(pesagens)").some((c) => c.name === "tipo"));
+  const aud = todos("PRAGMA table_info(auditoria)").map((c) => c.name);
+  assert.deepEqual(aud, ["id", "data_hora", "usuario", "acao", "entidade", "registro_id", "mudancas"]);
+  assert.equal(um("SELECT COUNT(*) n FROM auditoria").n, 0, "o seed não grava auditoria");
+});
+
+test("esquema v2: CHECK recusa morto sem motivo, brinco repetido e origem desconhecida", () => {
+  const ins = (extra) =>
+    db.prepare(
+      `INSERT INTO animais (codigo, especie, sexo, categoria, data_entrada, origem_entrada, status, data_saida, motivo_saida, brinco)
+       VALUES (:codigo, 'ovino', 'F', 'ovelha', :data, :origem, :status, :saida, :motivo, :brinco)`,
+    ).run({ codigo: "OVI-900", data: DATA, origem: "outro", status: "ativo", saida: null, motivo: null, brinco: null, ...extra });
+  assert.throws(() => ins({ status: "morto", saida: DATA, motivo: null }), /CHECK/);
+  assert.throws(() => ins({ brinco: "BR-0001" }), /UNIQUE/);
+  assert.throws(() => ins({ origem: "doacao" }), /CHECK/);
+  assert.throws(
+    () => db.prepare("INSERT INTO animais (codigo, especie, sexo, data_entrada, origem_entrada, status) VALUES ('OVI-901', 'ovino', 'F', ?, 'outro', 'ativo')").run(DATA),
+    /NOT NULL/,
+    "categoria obrigatória",
+  );
+  assert.equal(um("SELECT COUNT(*) n FROM animais WHERE codigo LIKE 'OVI-9%'").n, 0);
+});
+
+test("seed: brinco BR-0001.. em todos, nome só nos equinos, observações em alguns", () => {
+  const animais = todos("SELECT codigo, especie, brinco, nome, observacoes FROM animais ORDER BY id");
+  animais.forEach((a, i) => assert.equal(a.brinco, `BR-${String(i + 1).padStart(4, "0")}`, a.codigo));
+  for (const a of animais) {
+    if (a.especie === "equino") assert.ok(a.nome && a.nome.length <= 60, a.codigo);
+    else assert.equal(a.nome, null, a.codigo);
+  }
+  assert.equal(animais.find((a) => a.codigo === "EQU-001").nome, "Trovão");
+  const comObs = animais.filter((a) => a.observacoes);
+  assert.ok(comObs.length >= 3 && comObs.length <= 10, `${comObs.length} com observações`);
+  for (const a of comObs) assert.ok(a.observacoes.length <= 500);
+});
+
+test("seed: categoria coerente com espécie, sexo e idade", () => {
+  for (const a of todos("SELECT codigo, especie, sexo, categoria, nascimento FROM animais")) {
+    const cat = CATEGORIAS[a.especie].find((c) => c.valor === a.categoria);
+    assert.ok(cat, `${a.codigo}: categoria ${a.categoria}`);
+    assert.equal(cat.sexo, a.sexo, `${a.codigo}: ${a.categoria} x sexo ${a.sexo}`);
+    const idade = diasEntre(a.nascimento, DATA);
+    const esperado = {
+      bovino: idade < 730 ? "garrote" : "boi",
+      ovino: idade < 365 ? (a.sexo === "M" ? "borrego" : "borrega") : a.sexo === "M" ? "carneiro" : "ovelha",
+      equino: a.sexo === "F" ? "egua" : a.codigo === "EQU-001" ? "garanhao" : "cavalo",
+    }[a.especie];
+    assert.equal(a.categoria, esperado, `${a.codigo} com ${idade} dias`);
+  }
+});
+
+test("seed: genealogia (6 ovinos jovens + EQU-008) válida pelas regras do cadastro", () => {
+  const filhos = todos(`
+    SELECT f.codigo, f.especie, f.nascimento,
+           p.codigo pai, p.sexo pai_sexo, p.especie pai_especie, p.nascimento pai_nasc,
+           m.codigo mae, m.sexo mae_sexo, m.especie mae_especie, m.nascimento mae_nasc
+      FROM animais f LEFT JOIN animais p ON p.id = f.pai_id LEFT JOIN animais m ON m.id = f.mae_id
+     WHERE f.pai_id IS NOT NULL OR f.mae_id IS NOT NULL ORDER BY f.codigo`);
+  assert.equal(filhos.length, 7);
+  assert.equal(filhos.filter((f) => f.especie === "ovino").length, 6);
+  const equ = filhos.find((f) => f.codigo === "EQU-008");
+  assert.deepEqual([equ.pai, equ.mae], ["EQU-001", "EQU-002"]);
+  for (const f of filhos) {
+    assert.ok(f.pai && f.mae, `${f.codigo}: pai e mãe`);
+    assert.equal(f.pai_sexo, "M", f.codigo);
+    assert.equal(f.mae_sexo, "F", f.codigo);
+    assert.equal(f.pai_especie, f.especie);
+    assert.equal(f.mae_especie, f.especie);
+    assert.notEqual(f.pai, f.codigo);
+    assert.notEqual(f.mae, f.codigo);
+    // Pai e mãe nasceram pelo menos 300 dias antes do filho.
+    assert.ok(diasEntre(f.pai_nasc, f.nascimento) >= 300, `${f.codigo}: pai ${f.pai}`);
+    assert.ok(diasEntre(f.mae_nasc, f.nascimento) >= 300, `${f.codigo}: mãe ${f.mae}`);
+    assert.ok(f.nascimento <= um("SELECT data_entrada d FROM animais WHERE codigo = ?", f.codigo).d);
+  }
+  // Os ovinos com pais são os mais jovens do rebanho.
+  const jovens = todos("SELECT codigo FROM animais WHERE especie = 'ovino' ORDER BY nascimento DESC LIMIT 6").map((r) => r.codigo).sort();
+  assert.deepEqual(filhos.filter((f) => f.especie === "ovino").map((f) => f.codigo), jovens);
+});
+
+test("seed: pesagem no dia da entrada é do tipo 'entrada'; as outras são 'rotina'", () => {
+  const r = todos(`SELECT p.tipo, (p.data = a.data_entrada) no_dia, COUNT(*) n FROM pesagens p JOIN animais a ON a.id = p.animal_id
+                    GROUP BY p.tipo, no_dia ORDER BY p.tipo`);
+  assert.deepEqual(r.map((x) => [x.tipo, x.no_dia, x.n]), [["entrada", 1, 60], ["rotina", 0, 245]]);
+});
+
+test("seed: o sorteio não mudou — só a data de nascimento do EQU-008 foi acertada para depois dos pais", () => {
+  // Mesmos campos da Parte 2, menos nascimento do EQU-008.
+  const r = todos("SELECT codigo, nascimento FROM animais WHERE codigo IN ('EQU-001', 'EQU-002', 'EQU-008') ORDER BY codigo");
+  assert.ok(r[2].nascimento > r[0].nascimento && r[2].nascimento > r[1].nascimento);
+  assert.equal(diasEntre(r[1].nascimento, r[2].nascimento), 1461, "4 anos depois da mãe");
+});
+
+test("banco da Parte 2 (esquema v1) é recriado vazio no esquema v2 e recebe o seed", () => {
+  const v1 = abrirBanco(":memory:");
+  aplicarSeed(v1, dados);
+  v1.exec("PRAGMA user_version = 1");
+  assert.equal(prepararEsquema(v1), true);
+  assert.equal(v1.prepare("PRAGMA user_version").get().user_version, 2);
+  assert.equal(bancoVazio(v1), true);
+  assert.equal(prepararDemo(v1, DATA), true, "banco vazio: gera os dados");
+  assert.equal(v1.prepare("SELECT COUNT(*) n FROM animais").get().n, 68);
+  assert.equal(prepararDemo(v1, DATA), false, "já tem dados: não mexe");
+  v1.close();
 });

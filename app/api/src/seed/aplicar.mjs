@@ -1,4 +1,6 @@
 // Grava os dados do gerador no banco, numa única transação. Apaga tudo antes.
+import { bancoVazio } from "../db/abrir.mjs";
+import { gerarDadosDemo } from "./gerar.mjs";
 
 // Ordem de gravação e colunas de cada tabela. Os nomes são fixos aqui no código
 // (nunca vêm de fora); os valores vão sempre por parâmetro.
@@ -9,8 +11,8 @@ const TABELAS = [
   ["produtos", "produtos", ["id", "nome", "unidade", "estoque_minimo"]],
   ["movimentacoes", "movimentacoes_estoque", ["id", "produto_id", "tipo", "quantidade", "custo_unitario_centavos", "data", "lote_id", "descricao"]],
   ["lancamentos", "lancamentos", ["id", "tipo", "categoria", "descricao", "valor_centavos", "data_competencia", "origem", "movimentacao_id", "animal_id", "lote_id"]],
-  ["animais", "animais", ["id", "codigo", "especie", "raca", "sexo", "nascimento", "data_entrada", "origem_entrada", "status", "data_saida", "lote_id", "local_id", "compra_lancamento_id"]],
-  ["pesagens", "pesagens", ["id", "animal_id", "data", "peso_kg"]],
+  ["animais", "animais", ["id", "codigo", "brinco", "nome", "especie", "raca", "sexo", "categoria", "nascimento", "nascimento_estimado", "data_entrada", "origem_entrada", "status", "data_saida", "motivo_saida", "lote_id", "local_id", "pai_id", "mae_id", "observacoes", "compra_lancamento_id"]],
+  ["pesagens", "pesagens", ["id", "animal_id", "data", "peso_kg", "tipo"]],
   ["alertas", "alertas", ["id", "tipo", "titulo", "status", "data_prevista", "criado_em", "produto_id", "animal_id", "lote_id"]],
 ];
 
@@ -20,6 +22,8 @@ export function aplicarSeed(db, dados) {
     // Lançamento de venda aponta para o animal e o animal comprado aponta para o
     // lançamento: as chaves estrangeiras são conferidas no COMMIT.
     db.exec("PRAGMA defer_foreign_keys = ON");
+    // A auditoria é das alterações feitas na demo: o reset volta ao estado inicial, sem histórico.
+    db.exec("DELETE FROM auditoria");
     for (const [, tabela] of [...TABELAS].reverse()) db.exec(`DELETE FROM ${tabela}`);
     for (const [chave, tabela, colunas] of TABELAS) {
       const linhas = chave === "fazenda" ? [dados.fazenda] : dados[chave];
@@ -38,4 +42,12 @@ export function aplicarSeed(db, dados) {
     if (db.isTransaction) db.exec("ROLLBACK");
     throw err;
   }
+}
+
+// Usado ao subir a API: banco vazio (novo ou recriado por mudança de esquema) recebe os
+// dados fictícios da data informada. Devolve true se gerou os dados.
+export function prepararDemo(db, data) {
+  if (!bancoVazio(db)) return false;
+  aplicarSeed(db, gerarDadosDemo(data));
+  return true;
 }

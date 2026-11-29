@@ -1,4 +1,4 @@
--- Esquema da demo (Parte 2). Só dados fictícios: o banco é descartável.
+-- Esquema da demo (versão 2, Parte 3). Só dados fictícios: o banco é descartável.
 -- Dinheiro em centavos inteiros; peso em kg (uma casa decimal); datas "AAAA-MM-DD".
 -- Nada de saldo ou peso "pronto": tudo é calculado das movimentações e pesagens.
 
@@ -51,27 +51,47 @@ CREATE INDEX lancamentos_data ON lancamentos (data_competencia);
 CREATE TABLE animais (
   id                   INTEGER PRIMARY KEY,
   codigo               TEXT NOT NULL UNIQUE,
+  -- Brinco/RFID opcional, sempre em maiúsculas; único quando preenchido.
+  brinco               TEXT CHECK (brinco IS NULL OR (length(brinco) BETWEEN 1 AND 30 AND brinco = upper(brinco))),
+  nome                 TEXT CHECK (nome IS NULL OR length(nome) BETWEEN 1 AND 60),
   especie              TEXT NOT NULL CHECK (especie IN ('bovino', 'ovino', 'equino')),
-  raca                 TEXT,
+  raca                 TEXT CHECK (raca IS NULL OR length(raca) <= 40),
   sexo                 TEXT NOT NULL CHECK (sexo IN ('M', 'F')),
+  -- Lista de categorias por espécie e sexo: regras.mjs (CATEGORIAS); a API confere.
+  categoria            TEXT NOT NULL CHECK (length(categoria) BETWEEN 1 AND 20),
   nascimento           TEXT CHECK (nascimento IS NULL OR date(nascimento) = nascimento),
+  nascimento_estimado  INTEGER NOT NULL DEFAULT 0 CHECK (nascimento_estimado IN (0, 1)),
   data_entrada         TEXT NOT NULL CHECK (date(data_entrada) = data_entrada),
-  origem_entrada       TEXT NOT NULL CHECK (origem_entrada IN ('inicial', 'compra', 'nascimento')),
+  -- 'inicial' = já estava na fazenda quando a demo começa; 'compra' só pela Entrada de animal (Parte 5).
+  origem_entrada       TEXT NOT NULL CHECK (origem_entrada IN ('inicial', 'compra', 'nascimento', 'transferencia', 'outro')),
   -- Venda/baixa muda o status; a ficha nunca é apagada (spec 29, item 3).
   status               TEXT NOT NULL CHECK (status IN ('ativo', 'vendido', 'morto', 'baixado')),
   data_saida           TEXT CHECK (data_saida IS NULL OR date(data_saida) = data_saida),
+  motivo_saida         TEXT CHECK (motivo_saida IS NULL OR length(motivo_saida) BETWEEN 1 AND 200),
   lote_id              INTEGER REFERENCES lotes (id),
   local_id             INTEGER REFERENCES locais (id),
+  pai_id               INTEGER REFERENCES animais (id),
+  mae_id               INTEGER REFERENCES animais (id),
+  observacoes          TEXT CHECK (observacoes IS NULL OR length(observacoes) <= 500),
   compra_lancamento_id INTEGER REFERENCES lancamentos (id),
   CHECK ((status = 'ativo') = (data_saida IS NULL)),
-  CHECK (origem_entrada <> 'compra' OR compra_lancamento_id IS NOT NULL)
+  CHECK (status NOT IN ('morto', 'baixado') OR motivo_saida IS NOT NULL),
+  CHECK (origem_entrada <> 'compra' OR compra_lancamento_id IS NOT NULL),
+  CHECK (nascimento IS NULL OR nascimento <= data_entrada),
+  CHECK (pai_id IS NULL OR pai_id <> id),
+  CHECK (mae_id IS NULL OR mae_id <> id)
 );
+CREATE UNIQUE INDEX animais_brinco ON animais (brinco) WHERE brinco IS NOT NULL;
+CREATE INDEX animais_pai ON animais (pai_id);
+CREATE INDEX animais_mae ON animais (mae_id);
 
 CREATE TABLE pesagens (
   id        INTEGER PRIMARY KEY,
   animal_id INTEGER NOT NULL REFERENCES animais (id),
   data      TEXT    NOT NULL CHECK (date(data) = data),
-  peso_kg   REAL    NOT NULL CHECK (peso_kg > 0)
+  peso_kg   REAL    NOT NULL CHECK (peso_kg > 0),
+  -- 'entrada' = peso de entrada do cadastro; 'rotina' = pesagem do manejo.
+  tipo      TEXT    NOT NULL DEFAULT 'rotina' CHECK (tipo IN ('entrada', 'rotina'))
 );
 CREATE INDEX pesagens_animal_data ON pesagens (animal_id, data);
 
@@ -109,3 +129,17 @@ CREATE TABLE alertas (
   animal_id    INTEGER REFERENCES animais (id),
   lote_id      INTEGER REFERENCES lotes (id)
 );
+
+-- Auditoria mínima (spec 21): quem, o quê, quando, qual registro e o antes/depois dos
+-- campos que mudaram (JSON: [{campo, antes, depois}]). Só cresce: nada aqui é apagado.
+-- Até existir login (Parte 8), o usuário é "demo".
+CREATE TABLE auditoria (
+  id          INTEGER PRIMARY KEY,
+  data_hora   TEXT    NOT NULL,
+  usuario     TEXT    NOT NULL,
+  acao        TEXT    NOT NULL CHECK (acao IN ('criado', 'editado')),
+  entidade    TEXT    NOT NULL CHECK (entidade IN ('animal')),
+  registro_id INTEGER NOT NULL,
+  mudancas    TEXT    NOT NULL CHECK (json_valid(mudancas))
+);
+CREATE INDEX auditoria_registro ON auditoria (entidade, registro_id, id);

@@ -24,6 +24,63 @@ const LOCAL = { pasto1: 1, pasto2: 2, piquete: 3, confinamento: 4, curral: 5, ga
 const LOTE = { recria: 1, confinamento: 2, ovinos: 3 };
 const PRODUTO = { racaoConf: 1, racaoOvi: 2, suplemento: 3 };
 
+// ---- Cadastro (Parte 3): tudo derivado dos dados já sorteados, sem sorteio novo ----
+const NOMES_EQUINOS = ["Trovão", "Estrela", "Relâmpago", "Pérola", "Faísca", "Lua", "Bravo", "Aurora"];
+
+// Pais dos ovinos mais jovens do rebanho (os 6 de nascimento mais recente), escolhidos
+// entre os adultos: cada pai e cada mãe nasceu pelo menos 300 dias antes do filho
+// (o teste do seed confere). EQU-008 é filha do EQU-001 com a EQU-002.
+const GENEALOGIA = [
+  ["OVI-007", "OVI-018", "OVI-016"],
+  ["OVI-017", "OVI-019", "OVI-006"],
+  ["OVI-010", "OVI-018", "OVI-004"],
+  ["OVI-014", "OVI-019", "OVI-001"],
+  ["OVI-020", "OVI-018", "OVI-016"],
+  ["OVI-012", "OVI-019", "OVI-006"],
+  ["EQU-008", "EQU-001", "EQU-002"],
+];
+
+const OBSERVACOES = {
+  "BOI-031": "Garrote do lote comprado para o confinamento.",
+  "BOI-040": "Vendido para o frigorífico da região.",
+  "OVI-007": "Prenhez confirmada; acompanhar o parto.",
+  "EQU-001": "Reprodutor da fazenda.",
+  "EQU-003": "Pesagem atrasada: não estava no pasto nas duas últimas pesagens.",
+};
+
+// Categoria pela idade na data de referência (spec 5.1; valores em regras.mjs).
+function categoriaPorIdade(a, idadeDias) {
+  if (a.especie === "bovino") return idadeDias < 730 ? (a.sexo === "M" ? "garrote" : "novilha") : a.sexo === "M" ? "boi" : "vaca";
+  if (a.especie === "ovino") return idadeDias < 365 ? (a.sexo === "M" ? "borrego" : "borrega") : a.sexo === "M" ? "carneiro" : "ovelha";
+  if (a.sexo === "F") return idadeDias < 1095 ? "potra" : "egua";
+  return idadeDias < 1095 ? "potro" : a.codigo === "EQU-001" ? "garanhao" : "cavalo";
+}
+
+function completarCadastro(animais, R) {
+  const porCodigo = new Map(animais.map((a) => [a.codigo, a]));
+  // EQU-008 sorteou um nascimento anterior ao da EQU-002; como filha, nasce 4 anos (1461 dias)
+  // depois da mãe. Só a data de nascimento muda: nenhum número da Parte 2 usa nascimento.
+  const filha = porCodigo.get("EQU-008");
+  filha.nascimento = somarDias(porCodigo.get("EQU-002").nascimento, 1461);
+  if (filha.nascimento > filha.data_entrada) throw new Error("seed: EQU-008 nasceria depois da entrada");
+
+  let equino = 0;
+  for (const a of animais) {
+    a.brinco = `BR-${String(a.id).padStart(4, "0")}`;
+    a.nome = a.especie === "equino" ? NOMES_EQUINOS[equino++] : null;
+    a.categoria = categoriaPorIdade(a, diasEntre(a.nascimento, R));
+    a.nascimento_estimado = 0;
+    a.observacoes = OBSERVACOES[a.codigo] ?? null;
+    a.motivo_saida = null;
+    a.pai_id = null;
+    a.mae_id = null;
+  }
+  for (const [filho, pai, mae] of GENEALOGIA) {
+    porCodigo.get(filho).pai_id = porCodigo.get(pai).id;
+    porCodigo.get(filho).mae_id = porCodigo.get(mae).id;
+  }
+}
+
 export function gerarDadosDemo(dataReferencia) {
   if (!dataValida(dataReferencia)) {
     throw new Error(`gerarDadosDemo: data de referência inválida (${dataReferencia}); use AAAA-MM-DD.`);
@@ -269,7 +326,16 @@ export function gerarDadosDemo(dataReferencia) {
   const compraGarrotes = lancamentos.find((l) => l.origem === "compra_animais");
   for (const a of animais) if (a.origem_entrada === "compra") a.compra_lancamento_id = compraGarrotes.id;
 
-  const pesagensComId = pesagens.map((p, i) => ({ id: i + 1, ...p }));
+  // Campos de cadastro da Parte 3 (brinco, nome, categoria, genealogia...). Vêm DEPOIS de todo
+  // o sorteio e não chamam sorteio(): pesos, valores e alertas da Parte 2 ficam idênticos.
+  completarCadastro(animais, R);
+
+  const entradaDe = new Map(animais.map((a) => [a.id, a.data_entrada]));
+  const pesagensComId = pesagens.map((p, i) => ({
+    id: i + 1,
+    ...p,
+    tipo: p.data === entradaDe.get(p.animal_id) ? "entrada" : "rotina",
+  }));
 
   // ---- Alertas: os de estoque e de pesagem saem dos próprios dados ----
   const alertas = [];
