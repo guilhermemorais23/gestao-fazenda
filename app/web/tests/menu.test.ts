@@ -1,0 +1,119 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { ItemMenu } from "../lib/menu.ts";
+import { MENU, rotasEmConstrucao, encontrarPorSlug, rotuloVersao } from "../lib/menu.ts";
+
+function todos(itens: ItemMenu[]): ItemMenu[] {
+  return itens.flatMap((item) => [item, ...todos(item.filhos ?? [])]);
+}
+
+test("menu tem os 14 itens da spec seção 3, na ordem", () => {
+  assert.deepEqual(
+    MENU.map((item) => item.rotulo),
+    [
+      "Dashboard",
+      "Animais",
+      "Lotes",
+      "Pesagens",
+      "Manejo",
+      "Estoque",
+      "Financeiro",
+      "Compras",
+      "Vendas",
+      "Equipe",
+      "Locais",
+      "Relatórios",
+      "Alertas",
+      "Configurações / Integrações",
+    ],
+  );
+});
+
+test("Manejo tem os 4 subitens, na ordem, e é o único grupo", () => {
+  const manejo = MENU.find((item) => item.rotulo === "Manejo");
+  assert.ok(manejo);
+  assert.deepEqual(
+    manejo.filhos?.map((f) => [f.rotulo, f.href, f.parte]),
+    [
+      ["Alimentação", "/manejo/alimentacao", 6],
+      ["Sanidade", "/manejo/sanidade", 8],
+      ["Reprodução", "/manejo/reproducao", 8],
+      ["Atividades", "/manejo/atividades", 8],
+    ],
+  );
+  assert.equal(MENU.filter((item) => item.filhos).length, 1);
+});
+
+test("todos os href são únicos e começam com /", () => {
+  const hrefs = todos(MENU).map((item) => item.href);
+  assert.equal(new Set(hrefs).size, hrefs.length);
+  for (const href of hrefs) assert.match(href, /^\/[a-z/]*$/);
+});
+
+test("Dashboard é / na Parte 1; os outros ficam entre a Parte 2 e a 9", () => {
+  const [dashboard, ...resto] = todos(MENU);
+  assert.equal(dashboard.href, "/");
+  assert.equal(dashboard.parte, 1);
+  for (const item of resto) {
+    assert.ok(item.parte >= 2 && item.parte <= 9, `${item.rotulo}: parte ${item.parte}`);
+  }
+});
+
+test("partes de cada módulo seguem o design", () => {
+  const partes = Object.fromEntries(todos(MENU).map((item) => [item.href, item.parte]));
+  assert.deepEqual(partes, {
+    "/": 1,
+    "/animais": 3,
+    "/lotes": 4,
+    "/pesagens": 5,
+    "/manejo": 6,
+    "/manejo/alimentacao": 6,
+    "/manejo/sanidade": 8,
+    "/manejo/reproducao": 8,
+    "/manejo/atividades": 8,
+    "/estoque": 6,
+    "/financeiro": 7,
+    "/compras": 7,
+    "/vendas": 7,
+    "/equipe": 8,
+    "/locais": 4,
+    "/relatorios": 8,
+    "/alertas": 8,
+    "/configuracoes": 9,
+  });
+});
+
+test("rotasEmConstrucao devolve as 16 páginas (tudo menos / e o grupo Manejo)", () => {
+  const rotas = rotasEmConstrucao();
+  assert.equal(rotas.length, 16);
+  const caminhos = rotas.map((r) => "/" + r.slug.join("/"));
+  assert.ok(!caminhos.includes("/"));
+  assert.ok(!caminhos.includes("/manejo"));
+  assert.ok(caminhos.includes("/manejo/sanidade"));
+  assert.ok(caminhos.includes("/configuracoes"));
+  for (const rota of rotas) {
+    assert.ok(rota.slug.length >= 1);
+    assert.ok(rota.resumo.length > 10, `${rota.rotulo} sem resumo`);
+  }
+});
+
+test("encontrarPorSlug acha a página certa", () => {
+  const sanidade = encontrarPorSlug(["manejo", "sanidade"]);
+  assert.equal(sanidade?.rotulo, "Sanidade");
+  assert.equal(sanidade?.parte, 8);
+  assert.ok(sanidade?.resumo);
+  assert.equal(encontrarPorSlug(["estoque"])?.parte, 6);
+  assert.equal(encontrarPorSlug(["configuracoes"])?.rotulo, "Configurações / Integrações");
+});
+
+test("encontrarPorSlug devolve null para endereço inventado, grupo e Dashboard", () => {
+  assert.equal(encontrarPorSlug(["inexistente"]), null);
+  assert.equal(encontrarPorSlug(["manejo"]), null);
+  assert.equal(encontrarPorSlug([]), null);
+  assert.equal(encontrarPorSlug(["estoque", "extra"]), null);
+});
+
+test("rotuloVersao mostra a versão e a parte (número do meio)", () => {
+  assert.equal(rotuloVersao("0.1.0"), "v0.1.0 · Parte 1");
+  assert.equal(rotuloVersao("0.2.3"), "v0.2.3 · Parte 2");
+});

@@ -1,0 +1,67 @@
+// Menu lateral da demo: uma fonte só para o menu, as páginas "Em construção"
+// e o 404 (endereço fora desta lista não existe).
+// TypeScript apagável: roda direto no Node nos testes (sem enum/namespace).
+
+export type ItemMenu = {
+  rotulo: string;
+  href: string;
+  /** Parte do plano em que o item ganha tela própria. */
+  parte: number;
+  /** Uma frase do que a tela vai ter (mostrada na página "Em construção"). */
+  resumo: string;
+  /** Item com filhos é só título de grupo: não tem página nem link. */
+  filhos?: ItemMenu[];
+};
+
+export const MENU: ItemMenu[] = [
+  { rotulo: "Dashboard", href: "/", parte: 1, resumo: "Visão geral do rebanho, do estoque e do financeiro." },
+  { rotulo: "Animais", href: "/animais", parte: 3, resumo: "Lista de animais, cadastro e ficha individual com linha do tempo." },
+  { rotulo: "Lotes", href: "/lotes", parte: 4, resumo: "Lotes e grupos de animais, com transferência entre eles." },
+  { rotulo: "Pesagens", href: "/pesagens", parte: 5, resumo: "Pesagem manual, evolução de peso e ganho médio diário." },
+  {
+    rotulo: "Manejo",
+    href: "/manejo",
+    parte: 6,
+    resumo: "Alimentação, sanidade, reprodução e atividades do dia a dia.",
+    filhos: [
+      { rotulo: "Alimentação", href: "/manejo/alimentacao", parte: 6, resumo: "Fornecimento de ração e suplemento por lote, com custo." },
+      { rotulo: "Sanidade", href: "/manejo/sanidade", parte: 8, resumo: "Vacinas, vermifugações e tratamentos de cada animal." },
+      { rotulo: "Reprodução", href: "/manejo/reproducao", parte: 8, resumo: "Coberturas, prenhezes, previsão de parto e genealogia." },
+      { rotulo: "Atividades", href: "/manejo/atividades", parte: 8, resumo: "Tarefas da equipe e registro do que foi feito no campo." },
+    ],
+  },
+  { rotulo: "Estoque", href: "/estoque", parte: 6, resumo: "Entradas, consumo e saldo de ração, suplementos e insumos." },
+  { rotulo: "Financeiro", href: "/financeiro", parte: 7, resumo: "Receitas, despesas e resultado simplificado do período." },
+  { rotulo: "Compras", href: "/compras", parte: 7, resumo: "Compras de insumos e animais, com fornecedores." },
+  { rotulo: "Vendas", href: "/vendas", parte: 7, resumo: "Venda e saída de animais, sem contar o valor duas vezes." },
+  { rotulo: "Equipe", href: "/equipe", parte: 8, resumo: "Funcionários, funções e atividades de cada um." },
+  { rotulo: "Locais", href: "/locais", parte: 4, resumo: "Pastos, piquetes, currais e confinamento da fazenda." },
+  { rotulo: "Relatórios", href: "/relatorios", parte: 8, resumo: "Relatórios do rebanho, do estoque e do financeiro para exportar." },
+  { rotulo: "Alertas", href: "/alertas", parte: 8, resumo: "Avisos de vacina, pesagem pendente, estoque baixo e parto previsto." },
+  { rotulo: "Configurações / Integrações", href: "/configuracoes", parte: 9, resumo: "Dados da fazenda e integrações com balança, RFID e uso offline." },
+];
+
+export type RotaEmConstrucao = { slug: string[]; rotulo: string; parte: number; resumo: string };
+
+function folhas(itens: ItemMenu[]): ItemMenu[] {
+  return itens.flatMap((item) => (item.filhos ? folhas(item.filhos) : [item]));
+}
+
+/** Todas as páginas do menu que ainda não têm tela própria (tudo menos o Dashboard). */
+export function rotasEmConstrucao(): RotaEmConstrucao[] {
+  return folhas(MENU)
+    .filter((item) => item.href !== "/")
+    .map(({ href, rotulo, parte, resumo }) => ({ slug: href.slice(1).split("/"), rotulo, parte, resumo }));
+}
+
+export function encontrarPorSlug(slug: string[]): { rotulo: string; parte: number; resumo: string } | null {
+  const caminho = slug.join("/");
+  const rota = rotasEmConstrucao().find((r) => r.slug.join("/") === caminho);
+  return rota ? { rotulo: rota.rotulo, parte: rota.parte, resumo: rota.resumo } : null;
+}
+
+/** "0.1.0" -> "v0.1.0 · Parte 1". O número do meio da versão é a parte entregue. */
+export function rotuloVersao(versao: string): string {
+  const parte = Number(versao.split(".")[1]);
+  return `v${versao} · Parte ${parte}`;
+}
