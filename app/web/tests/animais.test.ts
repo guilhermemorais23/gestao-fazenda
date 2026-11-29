@@ -17,6 +17,7 @@ import {
   ordenarErros,
   queryDosFiltros,
   rotuloCategoria,
+  rotuloDe,
   textoIdade,
   trocarFiltroAnimais,
   valorDeAuditoria,
@@ -309,6 +310,22 @@ test("valorDeAuditoria: texto legível para cada tipo de campo", () => {
   assert.equal(valorDeAuditoria("pesoEntradaKg", 4.8, nomes), "4,8 kg");
   assert.equal(valorDeAuditoria("origem", "nascimento", nomes), "Nascimento");
   assert.equal(valorDeAuditoria("especie", "ovino", nomes), "Ovino");
+});
+
+test("rótulos por chave vinda da API: só chaves próprias do mapa (nada do Object.prototype)", () => {
+  const mapa = { entrada: "Entrada" };
+  assert.equal(rotuloDe(mapa, "entrada", "x"), "Entrada");
+  assert.equal(rotuloDe(mapa, "rotina", "rotina"), "rotina");
+  assert.equal(rotuloDe(mapa, "constructor", "constructor"), "constructor");
+  assert.equal(rotuloDe(mapa, "__proto__", "__proto__"), "__proto__");
+  assert.equal(rotuloDe(mapa, "toString", "toString"), "toString");
+  assert.equal(rotuloCategoria("constructor"), "Constructor");
+  assert.equal(rotuloCategoria("hasOwnProperty"), "HasOwnProperty");
+  const nomes = { lotes: { 3: "Ovinos" }, locais: {} };
+  assert.equal(valorDeAuditoria("origem", "constructor", nomes), "constructor");
+  assert.equal(valorDeAuditoria("sexo", "toString", nomes), "toString");
+  assert.equal(valorDeAuditoria("status", "valueOf", nomes), "valueOf");
+  assert.equal(valorDeAuditoria("especie", "__proto__", nomes), "__proto__");
 });
 
 // ---------- Gráfico de peso do animal ----------

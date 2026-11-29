@@ -18,12 +18,12 @@ type Props = {
 const ESPERA_BUSCA_MS = 350;
 
 const ORDENS = [
-  { valor: "codigo-asc", rotulo: "Código (crescente)" },
-  { valor: "codigo-desc", rotulo: "Código (decrescente)" },
-  { valor: "entrada-desc", rotulo: "Entrada (mais recente)" },
-  { valor: "entrada-asc", rotulo: "Entrada (mais antiga)" },
-  { valor: "peso-desc", rotulo: "Peso atual (maior)" },
-  { valor: "peso-asc", rotulo: "Peso atual (menor)" },
+  { valor: "codigo-asc", rotulo: "Código (A–Z)" },
+  { valor: "codigo-desc", rotulo: "Código (Z–A)" },
+  { valor: "entrada-desc", rotulo: "Mais recentes" },
+  { valor: "entrada-asc", rotulo: "Mais antigos" },
+  { valor: "peso-desc", rotulo: "Mais pesados" },
+  { valor: "peso-asc", rotulo: "Mais leves" },
 ];
 
 const STATUS = [
@@ -113,7 +113,13 @@ export default function FiltrosAnimais({ opcoes, atuais }: Props) {
   return (
     <div className="filtros-animais" data-pendente={pendente || undefined}>
       <form role="search" className="busca-animais" onSubmit={aoEnviar}>
-        <label htmlFor="busca-animal">Buscar por código, brinco ou nome</label>
+        {/* "Atualizando…" fica na linha do rótulo: não ocupa altura própria e não empurra a lista. */}
+        <div className="busca-topo">
+          <label htmlFor="busca-animal">Buscar por código, brinco ou nome</label>
+          <p className="filtros-status" aria-live="polite">
+            {pendente ? "Atualizando…" : ""}
+          </p>
+        </div>
         <div className="busca-linha">
           <input
             id="busca-animal"
@@ -235,16 +241,13 @@ export default function FiltrosAnimais({ opcoes, atuais }: Props) {
         </div>
       </div>
 
-      <div className="filtros-rodape">
-        <p className="filtros-status" aria-live="polite">
-          {pendente ? "Atualizando…" : ""}
-        </p>
-        {filtrado && !desligado ? (
+      {filtrado && !desligado ? (
+        <div className="filtros-rodape">
           <Link href="/animais" className="link-acao" scroll={false}>
             Limpar filtros
           </Link>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }

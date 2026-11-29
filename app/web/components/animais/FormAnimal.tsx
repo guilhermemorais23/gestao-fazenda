@@ -172,7 +172,7 @@ export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) 
                 {erros.map((e) => (
                   <li key={e.campo}>
                     <a href={`#${idCampo(e.campo)}`}>
-                      {ROTULOS[e.campo] ?? e.campo}: {e.mensagem}
+                      {Object.hasOwn(ROTULOS, e.campo) ? ROTULOS[e.campo] : e.campo}: {e.mensagem}
                     </a>
                   </li>
                 ))}

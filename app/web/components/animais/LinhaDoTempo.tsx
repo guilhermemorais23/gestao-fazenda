@@ -1,4 +1,4 @@
-import { ROTULO_EVENTO } from "../../lib/animais.ts";
+import { ROTULO_EVENTO, rotuloDe } from "../../lib/animais.ts";
 import { data } from "../../lib/formato.ts";
 import type { FichaAnimal } from "../../lib/tipos.ts";
 
@@ -15,7 +15,7 @@ export default function LinhaDoTempo({ eventos }: { eventos: Evento[] }) {
             {data(e.data)}
           </time>
           <div>
-            <p className="evento-tipo">{ROTULO_EVENTO[e.tipo] ?? e.tipo}</p>
+            <p className="evento-tipo">{rotuloDe(ROTULO_EVENTO, e.tipo, e.tipo)}</p>
             <p>{e.texto}</p>
           </div>
         </li>

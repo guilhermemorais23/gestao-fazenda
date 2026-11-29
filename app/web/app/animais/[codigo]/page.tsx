@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import type { ReactNode } from "react";
 import { buscarFicha, buscarOpcoesAnimais } from "../../../lib/api.ts";
 import {
@@ -13,6 +14,7 @@ import {
   gmdTexto,
   lerAba,
   rotuloCategoria,
+  rotuloDe,
   textoIdade,
   valorDeAuditoria,
 } from "../../../lib/animais.ts";
@@ -27,9 +29,17 @@ import { EtiquetaStatus } from "../../../components/animais/TabelaAnimais";
 
 type Props = { params: Promise<{ codigo: string }>; searchParams: Promise<ParametrosUrl> };
 
+// Título e página pedem a mesma ficha: o fetch tem signal (sem memoização do Next), então cache().
+const fichaDoCodigo = cache(buscarFicha);
+const NAO_ENCONTRADA = "Página não encontrada — Fazenda Horizonte";
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { codigo } = await params;
-  return { title: codigoValido(codigo) ? `${codigo} — Animais — Fazenda Horizonte` : "Página não encontrada" };
+  if (!codigoValido(codigo)) return { title: NAO_ENCONTRADA };
+  const resultado = await fichaDoCodigo(codigo);
+  // API fora do ar (null): a página mostra o aviso com o código, então o título também.
+  if (resultado && "naoEncontrado" in resultado) return { title: NAO_ENCONTRADA };
+  return { title: `${codigo} — Animais — Fazenda Horizonte` };
 }
 
 const ficha = (codigo: string) => `/animais/${encodeURIComponent(codigo)}`;
@@ -40,7 +50,7 @@ export default async function FichaDoAnimal({ params, searchParams }: Props) {
   const { codigo } = await params;
   if (!codigoValido(codigo)) notFound();
   const busca = await searchParams;
-  const [resultado, opcoes] = await Promise.all([buscarFicha(codigo), buscarOpcoesAnimais()]);
+  const [resultado, opcoes] = await Promise.all([fichaDoCodigo(codigo), buscarOpcoesAnimais()]);
   if (resultado && "naoEncontrado" in resultado) notFound();
 
   if (resultado === null) {
@@ -324,7 +334,7 @@ function Pesagens({ f }: { f: FichaAnimal }) {
                   <tr key={`${x.data}-${i}`}>
                     <th scope="row">{data(x.data)}</th>
                     <td>{kg(x.pesoKg)}</td>
-                    <td className="col-texto">{TIPO_PESAGEM[x.tipo] ?? x.tipo}</td>
+                    <td className="col-texto">{rotuloDe(TIPO_PESAGEM, x.tipo, x.tipo)}</td>
                     <td>{x.diasDesdeAnterior ?? "—"}</td>
                     <td>{x.ganhoKg === null ? "—" : `${x.ganhoKg > 0 ? "+" : ""}${kg(x.ganhoKg)}`}</td>
                     <td>{gmdTexto(x.gmdDesdeAnterior)}</td>

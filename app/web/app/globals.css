@@ -1086,6 +1086,24 @@ a {
   color: var(--texto-suave);
 }
 
+/* Rótulo da busca e "Atualizando…" na mesma linha; o status guarda a largura do texto para a
+   linha não quebrar diferente quando ele aparece. */
+.busca-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.busca-topo .filtros-status {
+  align-self: auto;
+  min-width: 7em;
+  min-height: 0;
+  font-size: 0.85rem;
+  text-align: right;
+}
+
 .busca-linha {
   display: flex;
   gap: 8px;

@@ -322,6 +322,11 @@ export function avisoSalvo(v: unknown): string | null {
 
 // ---------- Rótulos (os mesmos de app/api/src/regras.mjs) ----------
 
+/** Rótulo de uma chave que veio da API: só chaves próprias do mapa ("constructor" não vira função). */
+export function rotuloDe(mapa: Readonly<Record<string, string>>, chave: string | number, reserva: string): string {
+  return Object.hasOwn(mapa, chave) ? mapa[chave] : reserva;
+}
+
 export const ROTULO_ESPECIE: Record<Especie, string> = { bovino: "Bovino", ovino: "Ovino", equino: "Equino" };
 export const ROTULO_SEXO: Record<Sexo, string> = { M: "Macho", F: "Fêmea" };
 export const ROTULO_STATUS: Record<StatusAnimal, string> = {
@@ -345,7 +350,7 @@ const ROTULO_CATEGORIA: Record<string, string> = {
 
 export function rotuloCategoria(v: string | null): string {
   if (!v) return "—";
-  return ROTULO_CATEGORIA[v] ?? v.charAt(0).toUpperCase() + v.slice(1);
+  return rotuloDe(ROTULO_CATEGORIA, v, v.charAt(0).toUpperCase() + v.slice(1));
 }
 
 export const ROTULO_EVENTO: Record<string, string> = {
@@ -377,16 +382,16 @@ export function valorDeAuditoria(campo: string, valor: unknown, nomes: NomesPorI
   if (typeof valor === "boolean") return valor ? "Sim" : "Não";
   if (CAMPOS_DATA.has(campo) && typeof valor === "string") return data(valor);
   if (typeof valor === "number") {
-    if (campo === "loteId") return nomes.lotes[valor] ?? `Lote ${valor}`;
-    if (campo === "localId") return nomes.locais[valor] ?? `Local ${valor}`;
+    if (campo === "loteId") return rotuloDe(nomes.lotes, valor, `Lote ${valor}`);
+    if (campo === "localId") return rotuloDe(nomes.locais, valor, `Local ${valor}`);
     if (campo === "pesoEntradaKg") return kg(valor);
     return String(valor);
   }
   const t = String(valor);
-  if (campo === "sexo") return ROTULO_SEXO[t as Sexo] ?? t;
+  if (campo === "sexo") return rotuloDe(ROTULO_SEXO, t, t);
   if (campo === "categoria") return rotuloCategoria(t);
-  if (campo === "status") return ROTULO_STATUS[t as StatusAnimal] ?? t;
-  if (campo === "origem") return ROTULO_ORIGEM[t] ?? t;
-  if (campo === "especie") return ROTULO_ESPECIE[t as Especie] ?? t;
+  if (campo === "status") return rotuloDe(ROTULO_STATUS, t, t);
+  if (campo === "origem") return rotuloDe(ROTULO_ORIGEM, t, t);
+  if (campo === "especie") return rotuloDe(ROTULO_ESPECIE, t, t);
   return t;
 }
