@@ -973,3 +973,865 @@ a {
   font-weight: 600;
   color: var(--texto-suave);
 }
+
+/* ---------- Animais (Parte 3): lista, formulário e ficha ---------- */
+.pagina {
+  container: conteudo / inline-size;
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  max-width: 1600px;
+  min-width: 0;
+}
+
+.pagina-form {
+  max-width: 1040px;
+}
+
+.cabecalho-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.texto-suave {
+  color: var(--texto-suave);
+}
+
+.texto-pequeno {
+  font-size: 0.85rem;
+}
+
+.bloco-linha {
+  display: block;
+}
+
+.valor-dado {
+  font-family: var(--fonte-dado);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Botões e links de ação: alvo de 44 px para o dedo. */
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.botao-principal {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: var(--superficie);
+}
+
+.botao-principal:hover {
+  background: color-mix(in srgb, var(--destaque) 85%, #000);
+}
+
+.botao-secundario {
+  background: var(--superficie);
+  border-color: var(--borda);
+  color: var(--destaque);
+}
+
+.botao-secundario:hover {
+  background: var(--destaque-fundo);
+}
+
+.botao:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.botao-pequeno {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 0.9rem;
+}
+
+.link-acao {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+/* Lista: busca, filtros e contagem */
+.filtros-animais {
+  display: grid;
+  gap: 12px;
+}
+
+.busca-animais {
+  display: grid;
+  gap: 4px;
+  max-width: 560px;
+}
+
+.busca-animais label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+.busca-linha {
+  display: flex;
+  gap: 8px;
+}
+
+.busca-linha input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.busca-linha input,
+.campo input:not([type="checkbox"]),
+.campo select,
+.campo textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  /* 16 px: o celular não dá zoom ao tocar no campo. */
+  font-size: 1rem;
+}
+
+.busca-linha input:disabled,
+.campo select:disabled {
+  background: var(--fundo);
+  color: var(--texto-suave);
+  cursor: not-allowed;
+}
+
+.filtros-lista {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.filtros-lista .filtro {
+  max-width: none;
+  min-width: 0;
+}
+
+.filtros-lista .filtro select {
+  width: 100%;
+  min-width: 0;
+}
+
+@container conteudo (min-width: 640px) {
+  .filtros-lista {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  }
+}
+
+.filtros-rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 44px;
+}
+
+.pagina-animais:has(.filtros-animais[data-pendente]) .resultado-animais {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.resultado-animais {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.contagem {
+  font-size: 1.05rem;
+}
+
+/* Tabela no conteúdo largo, cartões no estreito (sem rolagem para o lado). */
+.tabela-animais {
+  display: none;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  font-size: 0.92rem;
+}
+
+.cartoes-animais {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container conteudo (min-width: 560px) {
+  .cartoes-animais {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container conteudo (min-width: 900px) {
+  .tabela-animais {
+    display: table;
+  }
+
+  .cartoes-animais {
+    display: none;
+  }
+}
+
+.tabela-animais th,
+.tabela-animais td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--grade);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.tabela-animais tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.tabela-animais thead th {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--texto-suave);
+  white-space: nowrap;
+}
+
+.tabela-animais tbody tr:hover {
+  background: color-mix(in srgb, var(--fundo) 70%, var(--superficie));
+}
+
+.tabela-animais .col-numero {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabela-animais .col-nome {
+  overflow-wrap: anywhere;
+}
+
+.codigo-animal {
+  font-family: var(--fonte-dado);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.acoes-linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tabela-animais .acoes-linha {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+.cartao-animal {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.cartao-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.cartao-topo .codigo-animal {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 1.05rem;
+}
+
+.cartao-nome {
+  min-width: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.cartao-topo .etiqueta {
+  margin-left: auto;
+}
+
+.cartao-meta {
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+  overflow-wrap: anywhere;
+}
+
+.cartao-peso {
+  font-weight: 600;
+}
+
+.cartao-animal .acoes-linha {
+  margin-top: 6px;
+}
+
+.cartao-animal .acoes-linha .botao {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+
+/* Status: o texto sempre diz qual é; a cor só reforça. */
+.etiqueta-status,
+.etiqueta-neutra {
+  border: 1px solid var(--borda);
+  color: var(--texto-suave);
+}
+
+.etiqueta-status-ativo {
+  border-color: var(--folha);
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.etiqueta-status-vendido,
+.etiqueta-status-baixado {
+  border-color: var(--alerta);
+  background: var(--alerta-fundo);
+  color: var(--alerta-texto);
+}
+
+.etiqueta-status-morto {
+  border-color: var(--texto-suave);
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+.aviso-sucesso {
+  border-left-color: var(--destaque);
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+/* Ficha */
+.cabecalho-ficha {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.cabecalho-ficha > .botao {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+@container conteudo (min-width: 640px) {
+  .cabecalho-ficha {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .cabecalho-ficha > .botao {
+    grid-column: auto;
+  }
+}
+
+.selo-animal {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  width: 92px;
+  height: 92px;
+  border: 2px solid var(--folha);
+  border-radius: 18px;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+  text-align: center;
+}
+
+.selo-animal-especie {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.selo-animal-codigo {
+  font-family: var(--fonte-dado);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.cabecalho-ficha-texto {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cabecalho-ficha h1,
+.pagina-form h1 {
+  overflow-wrap: anywhere;
+}
+
+.ficha-nome {
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+.ficha-sub {
+  color: var(--texto-suave);
+  font-weight: 500;
+}
+
+.ficha-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Abas: links; no celular rolam para o lado dentro da barra, a página não. */
+.abas-ficha {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  border-bottom: 1px solid var(--borda);
+}
+
+.abas-ficha ul {
+  display: flex;
+  gap: 4px;
+  width: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* No conteúdo largo as 7 abas quebram linha em vez de esconder a última. */
+@container conteudo (min-width: 900px) {
+  .abas-ficha ul {
+    flex-wrap: wrap;
+    width: auto;
+  }
+}
+
+.aba {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 8px 8px 0 0;
+  color: var(--texto-suave);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.aba:hover {
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.aba[aria-current="page"] {
+  color: var(--destaque);
+  box-shadow: inset 0 -3px 0 var(--destaque);
+}
+
+.conteudo-aba,
+.resumo-ficha,
+.aba-pesagens,
+.aba-simples {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.aba-simples {
+  justify-items: start;
+}
+
+.aba-simples > * {
+  max-width: 100%;
+}
+
+.grade-ficha {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@container conteudo (min-width: 900px) {
+  .grade-ficha {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lista-dados {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+  gap: 10px 16px;
+  margin: 0;
+}
+
+.dado {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dado dt {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--texto-suave);
+}
+
+.dado dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.observacoes {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--fundo);
+}
+
+.observacoes h4 {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.observacoes p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.linha-do-tempo {
+  display: grid;
+  margin: 0;
+  padding: 0 0 0 6px;
+  list-style: none;
+}
+
+.evento {
+  position: relative;
+  display: grid;
+  grid-template-columns: 6.2rem minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0 8px 16px;
+  border-left: 2px solid var(--borda);
+}
+
+.evento::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 13px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--superficie);
+  border-radius: 50%;
+  background: var(--folha);
+}
+
+.evento-entrada::before,
+.evento-alteracao::before {
+  background: var(--destaque);
+}
+
+.evento-venda::before,
+.evento-morte::before,
+.evento-baixa::before {
+  background: var(--alerta);
+}
+
+.evento-data {
+  font-family: var(--fonte-dado);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+.evento-tipo {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--texto-suave);
+}
+
+.evento p {
+  overflow-wrap: anywhere;
+}
+
+@container conteudo (max-width: 379px) {
+  .evento {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+.historico .item-linha strong {
+  font-weight: 650;
+}
+
+.mudancas {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 0.9rem;
+}
+
+.mudancas li {
+  overflow-wrap: anywhere;
+}
+
+.mudanca-campo {
+  font-weight: 600;
+}
+
+.mudanca-antes {
+  color: var(--texto-suave);
+  text-decoration: line-through;
+}
+
+.mudanca-depois {
+  font-weight: 600;
+}
+
+.em-breve {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+/* Gráfico do peso do animal: a versão estreita até 559 px de bloco, a larga depois. */
+.grafico-animal {
+  max-width: 900px;
+}
+
+.grafico-animal .grafico-eixo-texto,
+.grafico-animal .grafico-valor {
+  font-size: 13px;
+}
+
+.grafico-animal-largo {
+  display: none;
+}
+
+@container grafico (min-width: 560px) {
+  .grafico-animal-estreito {
+    display: none;
+  }
+
+  .grafico-animal-largo {
+    display: block;
+    max-height: 340px;
+  }
+}
+
+.tabela-rolavel {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.tabela-pesagens td,
+.tabela-pesagens th {
+  white-space: nowrap;
+}
+
+.tabela-pesagens .col-texto {
+  font-family: var(--fonte-texto);
+  text-align: left;
+}
+
+/* Formulário: 1 coluna no celular, 2 no notebook. */
+.form-animal {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.form-legenda {
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+}
+
+.resumo-erros {
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px;
+  border: 1px solid var(--negativo);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--negativo) 6%, var(--superficie));
+  color: var(--negativo);
+}
+
+.resumo-erros[hidden] {
+  display: none;
+}
+
+.resumo-erros-titulo {
+  font-weight: 700;
+}
+
+.resumo-erros ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.resumo-erros li {
+  padding: 2px 0;
+}
+
+.resumo-erros a {
+  color: var(--negativo);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.grupo-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--superficie);
+}
+
+.grupo-form legend {
+  padding: 0 6px;
+  font-family: var(--fonte-titulo);
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.grade-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px 18px;
+}
+
+@container conteudo (min-width: 640px) {
+  .grade-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.campo {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.campo > label,
+.campo-rotulo {
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.campo textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.campo[data-erro] input:not([type="checkbox"]),
+.campo[data-erro] select,
+.campo[data-erro] textarea {
+  border: 2px solid var(--negativo);
+}
+
+.obrigatorio {
+  color: var(--negativo);
+}
+
+.campo-dica {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.campo-erro {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--negativo);
+}
+
+.campo-erro::before {
+  content: "⚠ ";
+}
+
+.campo-leitura {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--fundo);
+}
+
+.campo-valor {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.campo-marcar {
+  align-content: end;
+}
+
+.marcar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.marcar input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--destaque);
+}
+
+.acoes-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+@container conteudo (max-width: 479px) {
+  .acoes-form .botao {
+    flex: 1 1 100%;
+  }
+}

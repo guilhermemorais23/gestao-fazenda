@@ -157,3 +157,51 @@ export function descricaoDoPeso(meses: number): string {
   const quando = meses === 1 ? "do último mês" : `dos últimos ${numero(meses)} meses`;
   return `Evolução ${quando} (não muda com o filtro de período).`;
 }
+
+// ---------- Peso de um animal só (ficha, Parte 3) ----------
+
+export type PontoDoAnimal = { data: string; pesoKg: number; x: number; y: number };
+
+export type GraficoAnimal = {
+  escala: EscalaPainel;
+  pontos: PontoDoAnimal[];
+  /** Datas escritas no eixo x, sem se encostarem; a última sempre aparece. */
+  rotulosX: { data: string; x: number }[];
+  yDe: (kg: number) => number;
+};
+
+const diaDe = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
+
+/**
+ * Pesagens de um animal (da mais antiga para a mais nova) no mesmo desenho dos painéis do
+ * Dashboard: eixo de kg pela escalaDoPainel (não começa em 0) e x pela data, proporcional
+ * aos dias entre as pesagens. Uma pesagem só fica no meio. `distanciaMinima` = espaço
+ * mínimo (em unidades do viewBox) entre duas datas escritas no eixo.
+ */
+export function graficoDoAnimal(
+  pesagens: readonly { data: string; pesoKg: number }[],
+  a: Area,
+  distanciaMinima: number,
+): GraficoAnimal | null {
+  if (pesagens.length === 0) return null;
+  const escala = escalaDoPainel(pesagens.map((p) => p.pesoKg));
+  const baseY = a.altura - a.base;
+  const altura = baseY - a.topo;
+  const faixa = escala.maximo - escala.minimo;
+  const yDe = (v: number) => baseY - ((Math.min(escala.maximo, Math.max(escala.minimo, v)) - escala.minimo) / faixa) * altura;
+  const largura = a.largura - a.esquerda - a.direita;
+  const inicio = diaDe(pesagens[0].data);
+  const total = diaDe(pesagens[pesagens.length - 1].data) - inicio;
+  const xDe = (iso: string) => (total > 0 ? a.esquerda + ((diaDe(iso) - inicio) / total) * largura : a.esquerda + largura / 2);
+  const pontos = pesagens.map((p) => ({ data: p.data, pesoKg: p.pesoKg, x: xDe(p.data), y: yDe(p.pesoKg) }));
+
+  // Do último para o primeiro: cada data só entra se ficar longe da anterior escrita.
+  const rotulosX: { data: string; x: number }[] = [];
+  for (let i = pontos.length - 1; i >= 0; i--) {
+    const p = pontos[i];
+    const ultimoEscrito = rotulosX[0];
+    if (ultimoEscrito && ultimoEscrito.x - p.x < distanciaMinima) continue;
+    rotulosX.unshift({ data: p.data, x: p.x });
+  }
+  return { escala, pontos, rotulosX, yDe };
+}

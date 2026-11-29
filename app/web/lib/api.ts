@@ -3,10 +3,30 @@
 import { urlDaApi } from "./config.ts";
 import { montarQuery } from "./filtros.ts";
 import type { Filtros } from "./filtros.ts";
-import type { Dashboard, OpcoesFiltro } from "./tipos.ts";
+import { queryDosFiltros, FILTROS_ANIMAIS_PADRAO } from "./animais.ts";
+import type { FiltrosAnimais } from "./animais.ts";
+import type { Dashboard, FichaAnimal, ListaAnimais, OpcoesAnimais, OpcoesFiltro } from "./tipos.ts";
 
 const API = urlDaApi(process.env.API_URL);
 const ESPERA_MS = 5000;
+
+type Resultado<T> = { dados: T } | { naoEncontrado: true } | null;
+
+/** GET na API. null se ela estiver desligada, demorar ou responder erro; 404 vem separado. */
+async function buscarComStatus<T>(caminho: string): Promise<Resultado<T>> {
+  try {
+    const resposta = await fetch(`${API}${caminho}`, { cache: "no-store", signal: AbortSignal.timeout(ESPERA_MS) });
+    if (resposta.status === 404) return { naoEncontrado: true };
+    if (!resposta.ok) {
+      console.error(`[web] API respondeu ${resposta.status} em ${caminho}`);
+      return null;
+    }
+    return { dados: (await resposta.json()) as T };
+  } catch (erro) {
+    console.error(`[web] API não respondeu em ${caminho}: ${(erro as Error).message}`);
+    return null;
+  }
+}
 
 /** GET na API; null se ela estiver desligada, demorar ou responder erro. */
 async function buscar<T>(caminho: string): Promise<T | null> {
@@ -30,4 +50,24 @@ export function buscarFiltros(): Promise<OpcoesFiltro | null> {
 export function buscarDashboard(filtros: Filtros): Promise<Dashboard | null> {
   // Mesmos parâmetros da URL da tela: "/?periodo=90" -> "/api/dashboard?periodo=90".
   return buscar<Dashboard>(`/api/dashboard${montarQuery(filtros).slice(1)}`);
+}
+
+// ---------- Animais (Parte 3) ----------
+
+export function buscarOpcoesAnimais(): Promise<OpcoesAnimais | null> {
+  return buscar<OpcoesAnimais>("/api/animais/opcoes");
+}
+
+export function buscarAnimais(filtros: FiltrosAnimais): Promise<ListaAnimais | null> {
+  return buscar<ListaAnimais>(`/api/animais${queryDosFiltros(filtros)}`);
+}
+
+/** Todos os animais (inclusive vendidos e mortos), para escolher pai e mãe no formulário. */
+export function buscarTodosAnimais(): Promise<ListaAnimais | null> {
+  return buscarAnimais({ ...FILTROS_ANIMAIS_PADRAO, status: "todos" });
+}
+
+/** Ficha do animal: { dados }, { naoEncontrado } ou null (API fora do ar). */
+export function buscarFicha(codigo: string): Promise<Resultado<FichaAnimal>> {
+  return buscarComStatus<FichaAnimal>(`/api/animais/${encodeURIComponent(codigo)}`);
 }

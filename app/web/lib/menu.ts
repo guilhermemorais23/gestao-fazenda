@@ -41,16 +41,19 @@ export const MENU: ItemMenu[] = [
   { rotulo: "Configurações / Integrações", href: "/configuracoes", parte: 9, resumo: "Dados da fazenda e integrações com balança, RFID e uso offline." },
 ];
 
+/** Páginas que já têm tela própria (não passam pela página "Em construção"). */
+export const PAGINAS_PRONTAS: readonly string[] = ["/", "/animais"];
+
 export type RotaEmConstrucao = { slug: string[]; rotulo: string; parte: number; resumo: string };
 
 function folhas(itens: ItemMenu[]): ItemMenu[] {
   return itens.flatMap((item) => (item.filhos ? folhas(item.filhos) : [item]));
 }
 
-/** Todas as páginas do menu que ainda não têm tela própria (tudo menos o Dashboard). */
+/** Todas as páginas do menu que ainda não têm tela própria (tudo menos as PAGINAS_PRONTAS). */
 export function rotasEmConstrucao(): RotaEmConstrucao[] {
   return folhas(MENU)
-    .filter((item) => item.href !== "/")
+    .filter((item) => !PAGINAS_PRONTAS.includes(item.href))
     .map(({ href, rotulo, parte, resumo }) => ({ slug: href.slice(1).split("/"), rotulo, parte, resumo }));
 }
 

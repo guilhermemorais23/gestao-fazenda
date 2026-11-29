@@ -1,0 +1,479 @@
+"use client";
+
+import { useRef, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import { flushSync } from "react-dom";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  CAMPOS_FORM,
+  ROTULO_ESPECIE,
+  ROTULO_STATUS,
+  corpoDaEdicao,
+  corpoDoCadastro,
+  ordenarErros,
+  valoresIniciais,
+} from "../../lib/animais.ts";
+import type { Candidato, ErroDeCampo, ValoresForm } from "../../lib/animais.ts";
+import { data } from "../../lib/formato.ts";
+import type { AnimalDaFicha, Especie, OpcoesAnimais, Sexo } from "../../lib/tipos.ts";
+
+type Props = {
+  modo: "criar" | "editar";
+  opcoes: OpcoesAnimais;
+  candidatos: Candidato[];
+  /** Na edição, o animal como está na API. */
+  animal: AnimalDaFicha | null;
+};
+
+type CampoTexto = Exclude<keyof ValoresForm, "nascimentoEstimado">;
+
+const ROTULOS: Record<string, string> = {
+  codigo: "Código",
+  especie: "Espécie",
+  brinco: "Brinco/RFID",
+  nome: "Nome",
+  raca: "Raça",
+  sexo: "Sexo",
+  categoria: "Categoria",
+  origem: "Origem",
+  dataEntrada: "Data de entrada",
+  nascimento: "Nascimento",
+  nascimentoEstimado: "Data estimada",
+  pesoEntradaKg: "Peso de entrada",
+  loteId: "Lote",
+  localId: "Local",
+  paiCodigo: "Pai",
+  maeCodigo: "Mãe",
+  status: "Status",
+  dataSaida: "Data da saída",
+  motivoSaida: "Motivo",
+  observacoes: "Observações",
+};
+
+const idCampo = (campo: string) => `campo-${campo}`;
+const idErro = (campo: string) => `erro-${campo}`;
+const idDica = (campo: string) => `dica-${campo}`;
+
+const SEM_RESPOSTA = "Não foi possível salvar agora. A API está ligada? Tente de novo.";
+
+export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) {
+  const router = useRouter();
+  const criar = modo === "criar";
+  const [valores, setValores] = useState<ValoresForm>(() => valoresIniciais(animal));
+  const [erros, setErros] = useState<ErroDeCampo[]>([]);
+  const [erroGeral, setErroGeral] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const resumoRef = useRef<HTMLDivElement>(null);
+
+  const especie = (valores.especie || null) as Especie | null;
+  const statusAtual = animal?.status ?? "ativo";
+  // Vendido não muda de status aqui (só pela Venda, Parte 7); morto não volta a ativo.
+  const statusEditavel = statusAtual !== "vendido";
+  const statusEscolhivel = statusAtual === "ativo" || statusAtual === "baixado";
+  const comSaida = valores.status === "morto" || valores.status === "baixado";
+
+  const categorias = especie ? opcoes.categoriasPorEspecie[especie].filter((c) => !valores.sexo || c.sexo === valores.sexo) : [];
+  const lotes = especie ? opcoes.lotes.filter((l) => l.especie === especie) : [];
+  const parentes = (sexo: Sexo) =>
+    especie ? candidatos.filter((c) => c.especie === especie && c.sexo === sexo && c.codigo !== animal?.codigo) : [];
+  const erroDe = (campo: string) => erros.find((e) => e.campo === campo)?.mensagem ?? null;
+
+  /** Muda um campo e limpa o que deixou de fazer sentido (categoria, lote, pai e mãe dependem da espécie). */
+  function mudar(campo: keyof ValoresForm, valor: string | boolean) {
+    setValores((atual) => {
+      const novo = { ...atual, [campo]: valor } as ValoresForm;
+      const esp = (novo.especie || null) as Especie | null;
+      const cat = esp ? opcoes.categoriasPorEspecie[esp].find((c) => c.valor === novo.categoria) : undefined;
+      if (novo.categoria && (!cat || (novo.sexo && cat.sexo !== novo.sexo))) novo.categoria = "";
+      if (campo === "especie") {
+        if (novo.loteId && !opcoes.lotes.some((l) => String(l.id) === novo.loteId && l.especie === esp)) novo.loteId = "";
+        for (const k of ["paiCodigo", "maeCodigo"] as const) {
+          if (novo[k] && !candidatos.some((c) => c.codigo === novo[k] && c.especie === esp)) novo[k] = "";
+        }
+      }
+      return novo;
+    });
+    // O erro do campo some quando a pessoa mexe nele (a API confere tudo de novo ao salvar).
+    setErros((lista) => (lista.some((e) => e.campo === campo) ? lista.filter((e) => e.campo !== campo) : lista));
+  }
+
+  function mostrarErros(lista: ErroDeCampo[], geral: string | null) {
+    flushSync(() => {
+      setErros(lista);
+      setErroGeral(geral);
+      setEnviando(false);
+    });
+    // Foco no primeiro campo com erro; se o campo não está na tela, no resumo.
+    const primeiro = lista.length ? document.getElementById(idCampo(lista[0].campo)) : null;
+    if (primeiro) primeiro.focus();
+    else resumoRef.current?.focus();
+  }
+
+  async function salvar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (enviando) return;
+    setEnviando(true);
+    setErroGeral(null);
+    const corpo = criar ? corpoDoCadastro(valores) : corpoDaEdicao(valores, { statusEditavel });
+    const url = criar ? "/api/animais" : `/api/animais/${encodeURIComponent(animal?.codigo ?? "")}`;
+    let resposta: Response;
+    try {
+      resposta = await fetch(url, {
+        method: criar ? "POST" : "PUT",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(corpo),
+      });
+    } catch {
+      mostrarErros([], SEM_RESPOSTA);
+      return;
+    }
+    const json = (await resposta.json().catch(() => null)) as { codigo?: string; erro?: string; campos?: Record<string, string> } | null;
+    if (resposta.ok && typeof json?.codigo === "string") {
+      // O botão continua desligado até a ficha abrir.
+      router.push(`/animais/${encodeURIComponent(json.codigo)}?salvo=${criar ? "criado" : "editado"}`);
+      return;
+    }
+    if (resposta.status === 400 && json?.campos && typeof json.campos === "object") {
+      mostrarErros(ordenarErros(json.campos, CAMPOS_FORM), json.erro ?? "Confira os campos marcados.");
+      return;
+    }
+    if (resposta.status === 404) {
+      mostrarErros([], "Este animal não foi encontrado. Volte para a lista e abra de novo.");
+      return;
+    }
+    mostrarErros([], resposta.status === 400 && json?.erro ? json.erro : SEM_RESPOSTA);
+  }
+
+  /** Props comuns de um controle: id, erro e dica ligados para o leitor de tela. */
+  const ligar = (campo: string, dica?: boolean) => {
+    const erro = erroDe(campo);
+    const descricao = [erro ? idErro(campo) : null, dica ? idDica(campo) : null].filter(Boolean).join(" ");
+    return { id: idCampo(campo), "aria-invalid": erro ? true : undefined, "aria-describedby": descricao || undefined };
+  };
+
+  const texto = (campo: CampoTexto) => ({
+    ...ligar(campo),
+    value: valores[campo],
+    onChange: (e: { target: { value: string } }) => mudar(campo, e.target.value),
+  });
+
+  const temErro = erros.length > 0 || erroGeral !== null;
+  const codigoMostrado = criar ? (especie ? opcoes.proximoCodigo[especie] : null) : (animal?.codigo ?? null);
+
+  return (
+    <form className="form-animal" noValidate onSubmit={salvar} aria-busy={enviando || undefined}>
+      <div ref={resumoRef} tabIndex={-1} className="resumo-erros" role={temErro ? "alert" : undefined} hidden={!temErro}>
+        {temErro ? (
+          <>
+            <p className="resumo-erros-titulo">{erroGeral ?? "Confira os campos marcados."}</p>
+            {erros.length ? (
+              <ul>
+                {erros.map((e) => (
+                  <li key={e.campo}>
+                    <a href={`#${idCampo(e.campo)}`}>
+                      {ROTULOS[e.campo] ?? e.campo}: {e.mensagem}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+
+      <p className="form-legenda">
+        Campos com <span aria-hidden="true">*</span>
+        <span className="sr-only">asterisco</span> são obrigatórios. A API confere todos os dados ao salvar.
+      </p>
+
+      <fieldset className="grupo-form">
+        <legend>Identificação</legend>
+        <div className="grade-form">
+          {criar ? (
+            <Campo campo="especie" rotulo="Espécie" obrigatorio erro={erroDe("especie")}>
+              <select {...texto("especie")} aria-required="true">
+                <option value="">Escolha</option>
+                {opcoes.especies.map((e) => (
+                  <option key={e.valor} value={e.valor}>
+                    {ROTULO_ESPECIE[e.valor]}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          ) : (
+            <Leitura rotulo="Espécie" valor={ROTULO_ESPECIE[animal!.especie]} motivo="Definida no cadastro; não muda." />
+          )}
+          <Leitura
+            rotulo="Código"
+            valor={codigoMostrado ?? "Escolha a espécie"}
+            motivo={criar ? "Gerado automaticamente pela espécie, ao salvar." : "Gerado no cadastro; não muda."}
+            dado
+          />
+          <Campo campo="brinco" rotulo="Brinco/RFID" erro={erroDe("brinco")} dica="Letras, números e hífen. Não pode repetir.">
+            <input {...texto("brinco")} {...ligar("brinco", true)} type="text" autoCapitalize="characters" autoComplete="off" maxLength={opcoes.limites.brinco} />
+          </Campo>
+          <Campo campo="nome" rotulo="Nome" erro={erroDe("nome")}>
+            <input {...texto("nome")} type="text" autoComplete="off" maxLength={opcoes.limites.nome} />
+          </Campo>
+          <Campo campo="raca" rotulo="Raça" erro={erroDe("raca")}>
+            <input {...texto("raca")} type="text" autoComplete="off" maxLength={opcoes.limites.raca} />
+          </Campo>
+          <Campo campo="sexo" rotulo="Sexo" obrigatorio erro={erroDe("sexo")}>
+            <select {...texto("sexo")} aria-required="true">
+              <option value="">Escolha</option>
+              {opcoes.sexos.map((s) => (
+                <option key={s.valor} value={s.valor}>
+                  {s.rotulo}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo
+            campo="categoria"
+            rotulo="Categoria"
+            obrigatorio
+            erro={erroDe("categoria")}
+            dica={especie ? "Depende da espécie e do sexo." : "Escolha a espécie primeiro."}
+          >
+            <select {...texto("categoria")} {...ligar("categoria", true)} aria-required="true" disabled={!especie}>
+              <option value="">Escolha</option>
+              {categorias.map((c) => (
+                <option key={c.valor} value={c.valor}>
+                  {c.rotulo}
+                </option>
+              ))}
+            </select>
+          </Campo>
+        </div>
+      </fieldset>
+
+      <fieldset className="grupo-form">
+        <legend>Entrada na fazenda</legend>
+        <div className="grade-form">
+          {criar ? (
+            <>
+              <Campo campo="origem" rotulo="Origem" obrigatorio erro={erroDe("origem")} dica="Compra entra pela Entrada de animal (Parte 5).">
+                <select {...texto("origem")} {...ligar("origem", true)} aria-required="true">
+                  <option value="">Escolha</option>
+                  {opcoes.origens.map((o) => (
+                    <option key={o.valor} value={o.valor}>
+                      {o.rotulo}
+                    </option>
+                  ))}
+                </select>
+              </Campo>
+              <Campo campo="dataEntrada" rotulo="Data de entrada" obrigatorio erro={erroDe("dataEntrada")}>
+                <input {...texto("dataEntrada")} type="date" aria-required="true" />
+              </Campo>
+            </>
+          ) : (
+            <>
+              <Leitura rotulo="Origem" valor={animal!.origemRotulo} motivo="Definida na entrada; não muda." />
+              <Leitura rotulo="Data de entrada" valor={data(animal!.dataEntrada)} motivo="Definida na entrada; não muda." dado />
+            </>
+          )}
+          <Campo
+            campo="nascimento"
+            rotulo="Nascimento"
+            erro={erroDe("nascimento")}
+            dica={valores.origem === "nascimento" ? "Nascido na fazenda: é a mesma data da entrada." : undefined}
+          >
+            <input {...texto("nascimento")} {...ligar("nascimento", valores.origem === "nascimento")} type="date" />
+          </Campo>
+          <div className="campo campo-marcar">
+            <label htmlFor={idCampo("nascimentoEstimado")} className="marcar">
+              <input
+                {...ligar("nascimentoEstimado")}
+                type="checkbox"
+                checked={valores.nascimentoEstimado}
+                onChange={(e) => mudar("nascimentoEstimado", e.target.checked)}
+              />
+              <span>Data de nascimento estimada</span>
+            </label>
+            <MensagemErro campo="nascimentoEstimado" erro={erroDe("nascimentoEstimado")} />
+          </div>
+          {criar ? (
+            <Campo campo="pesoEntradaKg" rotulo="Peso de entrada (kg)" erro={erroDe("pesoEntradaKg")} dica="Vira a primeira pesagem. Ex.: 412,5">
+              <input
+                {...texto("pesoEntradaKg")}
+                {...ligar("pesoEntradaKg", true)}
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                enterKeyHint="next"
+              />
+            </Campo>
+          ) : (
+            <Leitura rotulo="Pesagens" valor="Ver na aba Pesagens da ficha" motivo="Registrar pesagem nova: Parte 5." />
+          )}
+          {criar ? (
+            <>
+              <Campo campo="loteId" rotulo="Lote" erro={erroDe("loteId")} dica={especie ? "Só lotes da espécie escolhida." : "Escolha a espécie primeiro."}>
+                <select {...texto("loteId")} {...ligar("loteId", true)} disabled={!especie}>
+                  <option value="">Sem lote</option>
+                  {lotes.map((l) => (
+                    <option key={l.id} value={String(l.id)}>
+                      {l.nome}
+                    </option>
+                  ))}
+                </select>
+              </Campo>
+              <Campo campo="localId" rotulo="Local" obrigatorio erro={erroDe("localId")}>
+                <select {...texto("localId")} aria-required="true">
+                  <option value="">Escolha</option>
+                  {opcoes.locais.map((l) => (
+                    <option key={l.id} value={String(l.id)}>
+                      {l.nome}
+                    </option>
+                  ))}
+                </select>
+              </Campo>
+            </>
+          ) : (
+            <>
+              <Leitura rotulo="Lote" valor={animal!.loteNome ?? "Sem lote"} motivo="Mudança de lote/local: Parte 4." />
+              <Leitura rotulo="Local" valor={animal!.localNome ?? "—"} motivo="Mudança de lote/local: Parte 4." />
+            </>
+          )}
+        </div>
+      </fieldset>
+
+      <fieldset className="grupo-form">
+        <legend>Genealogia</legend>
+        <div className="grade-form">
+          {(
+            [
+              ["paiCodigo", "Pai", "M", "Só machos da mesma espécie."],
+              ["maeCodigo", "Mãe", "F", "Só fêmeas da mesma espécie."],
+            ] as const
+          ).map(([campo, rotulo, sexo, dica]) => (
+            <Campo key={campo} campo={campo} rotulo={rotulo} erro={erroDe(campo)} dica={especie ? dica : "Escolha a espécie primeiro."}>
+              <select {...texto(campo)} {...ligar(campo, true)} disabled={!especie}>
+                <option value="">Não informado</option>
+                {parentes(sexo).map((c) => (
+                  <option key={c.codigo} value={c.codigo}>
+                    {c.codigo}
+                    {c.nome ? ` — ${c.nome}` : ""}
+                    {c.status !== "ativo" ? ` (${ROTULO_STATUS[c.status].toLowerCase()})` : ""}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          ))}
+        </div>
+      </fieldset>
+
+      {criar ? null : (
+        <fieldset className="grupo-form">
+          <legend>Situação</legend>
+          <div className="grade-form">
+            {statusEscolhivel ? (
+              <Campo campo="status" rotulo="Status" erro={erroDe("status")} dica="Morto ou baixado pede data e motivo. O animal nunca é apagado.">
+                <select {...texto("status")} {...ligar("status", true)}>
+                  {opcoes.status
+                    .filter((s) => s.editavel)
+                    .map((s) => (
+                      <option key={s.valor} value={s.valor}>
+                        {s.rotulo}
+                      </option>
+                    ))}
+                </select>
+              </Campo>
+            ) : (
+              <Leitura
+                rotulo="Status"
+                valor={ROTULO_STATUS[statusAtual]}
+                motivo={statusAtual === "vendido" ? "Venda só pela tela de Venda (Parte 7)." : "Animal morto não muda de status."}
+              />
+            )}
+            {statusEditavel && comSaida ? (
+              <>
+                <Campo campo="dataSaida" rotulo={valores.status === "morto" ? "Data da morte" : "Data da baixa"} obrigatorio erro={erroDe("dataSaida")}>
+                  <input {...texto("dataSaida")} type="date" aria-required="true" />
+                </Campo>
+                <Campo campo="motivoSaida" rotulo="Motivo" obrigatorio erro={erroDe("motivoSaida")}>
+                  <input {...texto("motivoSaida")} type="text" autoComplete="off" maxLength={opcoes.limites.motivoSaida} aria-required="true" />
+                </Campo>
+              </>
+            ) : null}
+            {statusAtual === "vendido" && animal?.dataSaida ? <Leitura rotulo="Data da venda" valor={data(animal.dataSaida)} motivo="Lançada pela Venda." dado /> : null}
+          </div>
+        </fieldset>
+      )}
+
+      <fieldset className="grupo-form">
+        <legend>Observações</legend>
+        <Campo
+          campo="observacoes"
+          rotulo="Observações"
+          erro={erroDe("observacoes")}
+          dica={`${valores.observacoes.length} de ${opcoes.limites.observacoes} caracteres.`}
+          rotuloOculto
+        >
+          <textarea {...texto("observacoes")} {...ligar("observacoes", true)} rows={4} maxLength={opcoes.limites.observacoes} />
+        </Campo>
+      </fieldset>
+
+      <div className="acoes-form">
+        <button type="submit" className="botao botao-principal" disabled={enviando}>
+          {enviando ? "Salvando…" : criar ? "Cadastrar animal" : "Salvar alterações"}
+        </button>
+        <Link href={criar ? "/animais" : `/animais/${encodeURIComponent(animal?.codigo ?? "")}`} className="botao botao-secundario">
+          Cancelar
+        </Link>
+        <p className="filtros-status" aria-live="polite">
+          {enviando ? "Enviando para a API…" : ""}
+        </p>
+      </div>
+    </form>
+  );
+}
+
+type PropsCampo = {
+  campo: string;
+  rotulo: string;
+  obrigatorio?: boolean;
+  erro: string | null;
+  dica?: string;
+  rotuloOculto?: boolean;
+  children: ReactNode;
+};
+
+function Campo({ campo, rotulo, obrigatorio, erro, dica, rotuloOculto, children }: PropsCampo) {
+  return (
+    <div className="campo" data-erro={erro ? true : undefined}>
+      <label htmlFor={idCampo(campo)} className={rotuloOculto ? "sr-only" : undefined}>
+        {rotulo}
+        {obrigatorio ? <span className="obrigatorio"> *</span> : null}
+      </label>
+      {children}
+      {dica ? (
+        <p id={idDica(campo)} className="campo-dica">
+          {dica}
+        </p>
+      ) : null}
+      <MensagemErro campo={campo} erro={erro} />
+    </div>
+  );
+}
+
+function MensagemErro({ campo, erro }: { campo: string; erro: string | null }) {
+  if (!erro) return null;
+  return (
+    <p id={idErro(campo)} className="campo-erro">
+      {erro}
+    </p>
+  );
+}
+
+/** Campo que não muda nesta tela: o valor e o motivo, sem controle. */
+function Leitura({ rotulo, valor, motivo, dado }: { rotulo: string; valor: string; motivo: string; dado?: boolean }) {
+  return (
+    <div className="campo campo-leitura">
+      <span className="campo-rotulo">{rotulo}</span>
+      <p className={dado ? "campo-valor valor-dado" : "campo-valor"}>{valor}</p>
+      <p className="campo-dica">{motivo}</p>
+    </div>
+  );
+}
