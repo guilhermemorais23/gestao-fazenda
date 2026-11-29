@@ -9,20 +9,32 @@ const RE_CODIGO = /^[A-Z]{3}-\d{3,6}$/;
 
 /**
  * ?animais=BOI-001,BOI-002 (ou repetido) -> códigos válidos, em maiúsculas e sem repetir.
- * O que não tem o formato vai em `invalidos` (cortado em 20 letras), só para avisar na tela.
+ * Lê no máximo LIMITE_ANIMAIS itens; o que não tem o formato e o que passa do limite só são
+ * contados em `ignorados` (o texto não volta para a tela).
  */
-export function lerCodigos(v: string | string[] | undefined): { codigos: string[]; invalidos: string[] } {
+export function lerCodigos(v: string | string[] | undefined): { codigos: string[]; ignorados: number } {
   const partes = (Array.isArray(v) ? v : v === undefined ? [] : [v]).flatMap((x) => x.split(","));
   const codigos: string[] = [];
-  const invalidos: string[] = [];
+  let lidos = 0;
+  let ignorados = 0;
   for (const p of partes) {
-    const c = p.trim().toUpperCase().slice(0, 20);
+    const c = p.trim().toUpperCase();
     if (c === "") continue;
-    if (!RE_CODIGO.test(c)) {
-      if (!invalidos.includes(c)) invalidos.push(c);
-    } else if (!codigos.includes(c) && codigos.length < LIMITE_ANIMAIS) codigos.push(c);
+    if (lidos >= LIMITE_ANIMAIS) {
+      ignorados++;
+      continue;
+    }
+    lidos++;
+    if (!RE_CODIGO.test(c)) ignorados++;
+    else if (!codigos.includes(c)) codigos.push(c);
   }
-  return { codigos, invalidos };
+  return { codigos, ignorados };
+}
+
+/** Aviso dos códigos ignorados: só a quantidade. */
+export function textoIgnorados(n: number): string | null {
+  if (n <= 0) return null;
+  return `${n} ${n === 1 ? "código ignorado" : "códigos ignorados"} (fora do formato BOI-001).`;
 }
 
 /** Endereço da tela de transferência; `lote` = o lote de onde a pessoa veio (para voltar). */

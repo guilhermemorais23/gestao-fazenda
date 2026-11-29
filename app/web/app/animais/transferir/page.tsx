@@ -4,7 +4,7 @@ import { buscarLocais, buscarLotes, buscarTodosAnimais } from "../../../lib/api.
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import { hojeLocal } from "../../../lib/formato.ts";
 import { hrefLote, idValido } from "../../../lib/lotes.ts";
-import { lerCodigos } from "../../../lib/transferencia.ts";
+import { lerCodigos, textoIgnorados } from "../../../lib/transferencia.ts";
 import FormTransferencia from "../../../components/animais/FormTransferencia";
 import type { AnimalParaTransferir, LocalDestino, LoteDestino } from "../../../components/animais/FormTransferencia";
 
@@ -15,7 +15,8 @@ export const metadata: Metadata = { title: "Transferir animais — Fazenda Horiz
 // recebem animal; o formulário envia JSON para /api/movimentacoes, que grava tudo ou nada.
 export default async function Transferir({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   const busca = await searchParams;
-  const { codigos, invalidos } = lerCodigos(busca.animais);
+  const { codigos, ignorados } = lerCodigos(busca.animais);
+  const avisoIgnorados = textoIgnorados(ignorados);
   const loteOrigem = typeof busca.lote === "string" ? idValido(busca.lote) : null;
   const [todos, lotes, locais] = await Promise.all([buscarTodosAnimais(), buscarLotes(), buscarLocais()]);
 
@@ -49,9 +50,9 @@ export default async function Transferir({ searchParams }: { searchParams: Promi
         <p className="texto-suave">Muda o lote e/ou o local e guarda no histórico de cada animal. Se um animal não puder ir, nada é gravado.</p>
       </header>
 
-      {invalidos.length ? (
+      {avisoIgnorados ? (
         <p className="aviso aviso-suave" role="status">
-          Ignorados (código fora do formato BOI-001): {invalidos.join(", ")}
+          {avisoIgnorados}
         </p>
       ) : null}
 

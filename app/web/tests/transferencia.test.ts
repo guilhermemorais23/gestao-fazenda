@@ -7,6 +7,7 @@ import {
   errosDosAnimais,
   hrefTransferir,
   lerCodigos,
+  textoIgnorados,
   textoDestino,
   textoTransferidos,
 } from "../lib/transferencia.ts";
@@ -14,22 +15,30 @@ import {
 const BASE = { lote: "", local: "", data: "2026-11-29", motivo: "" };
 
 test("lerCodigos: lista com vírgula, repetida na URL, em maiúsculas e sem repetir", () => {
-  assert.deepEqual(lerCodigos("BOI-001,boi-002, BOI-001"), { codigos: ["BOI-001", "BOI-002"], invalidos: [] });
-  assert.deepEqual(lerCodigos(["BOI-003", "OVI-010,EQU-001"]), { codigos: ["BOI-003", "OVI-010", "EQU-001"], invalidos: [] });
-  assert.deepEqual(lerCodigos(undefined), { codigos: [], invalidos: [] });
-  assert.deepEqual(lerCodigos(",,"), { codigos: [], invalidos: [] });
+  assert.deepEqual(lerCodigos("BOI-001,boi-002, BOI-001"), { codigos: ["BOI-001", "BOI-002"], ignorados: 0 });
+  assert.deepEqual(lerCodigos(["BOI-003", "OVI-010,EQU-001"]), { codigos: ["BOI-003", "OVI-010", "EQU-001"], ignorados: 0 });
+  assert.deepEqual(lerCodigos(undefined), { codigos: [], ignorados: 0 });
+  assert.deepEqual(lerCodigos(",,"), { codigos: [], ignorados: 0 });
 });
 
-test("lerCodigos: o que não é código vai para os inválidos (curto, sem HTML)", () => {
-  const r = lerCodigos("BOI-001,<script>,X");
-  assert.deepEqual(r.codigos, ["BOI-001"]);
-  assert.deepEqual(r.invalidos, ["<SCRIPT>", "X"]);
-  assert.equal(lerCodigos("A".repeat(100)).invalidos[0].length, 20);
+test("lerCodigos: o que não é código só é contado, o texto não volta", () => {
+  const r = lerCodigos("BOI-001,<script>,X,<script>");
+  assert.deepEqual(r, { codigos: ["BOI-001"], ignorados: 3 });
+  assert.ok(!JSON.stringify(r).includes("SCRIPT"), "nada do texto inválido sai da função");
 });
 
-test("lerCodigos: no máximo o limite da API", () => {
+test("lerCodigos: lê no máximo o limite da API; o resto conta como ignorado", () => {
   const muitos = Array.from({ length: LIMITE_ANIMAIS + 5 }, (_, i) => `BOI-${String(i + 1).padStart(3, "0")}`);
-  assert.equal(lerCodigos(muitos.join(",")).codigos.length, LIMITE_ANIMAIS);
+  assert.deepEqual(lerCodigos(muitos.join(",")), { codigos: muitos.slice(0, LIMITE_ANIMAIS), ignorados: 5 });
+  // Lixo antes dos códigos também gasta o limite: a lista lida nunca passa de LIMITE_ANIMAIS.
+  const lixo = Array.from({ length: 10_000 }, () => "x").join(",");
+  assert.deepEqual(lerCodigos(`${lixo},BOI-001`), { codigos: [], ignorados: 10_001 });
+});
+
+test("textoIgnorados: só a quantidade", () => {
+  assert.equal(textoIgnorados(0), null);
+  assert.equal(textoIgnorados(1), "1 código ignorado (fora do formato BOI-001).");
+  assert.equal(textoIgnorados(3), "3 códigos ignorados (fora do formato BOI-001).");
 });
 
 test("hrefTransferir: códigos e o lote de onde veio, codificados", () => {

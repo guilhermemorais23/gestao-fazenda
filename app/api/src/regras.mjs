@@ -178,6 +178,10 @@ const MSG_IMUTAVEL = {
   dataEntrada: "A data de entrada não pode ser alterada.",
 };
 const CONTROLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+// Só observações aceitam quebra de linha; nos outros textos \r e \n são recusados.
+const QUEBRA = /[\r\n]/;
+const MSG_QUEBRA = "Use uma linha só, sem quebra de linha.";
+const ACEITA_QUEBRA = new Set(["observacoes"]);
 const semValor = (x) => x === null || x === undefined || x === "";
 const nomeSexo = (s) => (s === "M" ? "macho" : "fêmea");
 
@@ -236,6 +240,7 @@ export function validarAnimal(entrada, ctx) {
     const t = x.trim();
     if (t === "") return (v[k] = null);
     if (CONTROLE.test(t)) return erro(k, "Tem caracteres inválidos.");
+    if (!ACEITA_QUEBRA.has(k) && QUEBRA.test(t)) return erro(k, MSG_QUEBRA);
     if (t.length > max) return erro(k, `Pode ter no máximo ${max} caracteres (tem ${t.length}).`);
     v[k] = t;
   };
@@ -531,6 +536,7 @@ function conferencia(entrada, aceitos) {
     const t = x.trim();
     if (t === "") return null;
     if (CONTROLE.test(t)) return erro(k, "Tem caracteres inválidos.");
+    if (!ACEITA_QUEBRA.has(k) && QUEBRA.test(t)) return erro(k, MSG_QUEBRA);
     if (t.length > max) return erro(k, `Pode ter no máximo ${max} caracteres (tem ${t.length}).`);
     return t;
   };
