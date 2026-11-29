@@ -1,31 +1,84 @@
 // Cards e blocos do Dashboard "Visão geral" (spec seção 4).
-// Parte 1: só títulos e o que cada um vai mostrar; nenhum número.
+// Os títulos ficam aqui; os números vêm da API (GET /api/dashboard) e só são formatados.
+import { kg, moeda, numero } from "./formato.ts";
+import type { Dashboard } from "./tipos.ts";
 
-export type Card = { titulo: string; dica: string };
+export type ChaveCard =
+  | "animaisAtivos"
+  | "especies"
+  | "confinamento"
+  | "pesoMedio"
+  | "estoque"
+  | "despesas"
+  | "receitas"
+  | "resultado";
+
+export type Card = { chave: ChaveCard; titulo: string; dica: string };
 export type Bloco = { titulo: string; descricao: string };
 
 export const CARDS: Card[] = [
-  { titulo: "Animais ativos", dica: "Total de animais ativos na fazenda." },
-  { titulo: "Bovinos · Ovinos · Equinos", dica: "Quantidade de animais de cada espécie." },
-  { titulo: "Em confinamento", dica: "Animais que estão no confinamento agora." },
-  { titulo: "Peso médio atual", dica: "Média da última pesagem de cada animal." },
-  { titulo: "Estoque de ração", dica: "Quantidade de ração e suplemento e o valor estimado." },
-  { titulo: "Despesas do período", dica: "Soma das despesas lançadas no período." },
-  { titulo: "Receitas do período", dica: "Soma das receitas lançadas no período." },
-  { titulo: "Resultado simplificado", dica: "Receitas menos despesas do período (resultado simplificado)." },
+  { chave: "animaisAtivos", titulo: "Animais ativos", dica: "Total de animais ativos na fazenda." },
+  { chave: "especies", titulo: "Bovinos · Ovinos · Equinos", dica: "Quantidade de animais de cada espécie." },
+  { chave: "confinamento", titulo: "Em confinamento", dica: "Animais que estão no confinamento agora." },
+  { chave: "pesoMedio", titulo: "Peso médio atual", dica: "Média da última pesagem de cada animal." },
+  { chave: "estoque", titulo: "Estoque de ração", dica: "Quantidade de ração e suplemento e o valor estimado." },
+  { chave: "despesas", titulo: "Despesas do período", dica: "Soma das despesas lançadas no período." },
+  { chave: "receitas", titulo: "Receitas do período", dica: "Soma das receitas lançadas no período." },
+  { chave: "resultado", titulo: "Resultado simplificado", dica: "Receitas menos despesas do período." },
 ];
 
 export const BLOCOS: Bloco[] = [
-  { titulo: "Rebanho por espécie", descricao: "Gráfico com a distribuição do rebanho entre bovinos, ovinos e equinos." },
-  { titulo: "Peso e evolução", descricao: "Gráfico da evolução de peso com as pesagens da demo." },
-  { titulo: "Movimentação financeira", descricao: "Entradas e saídas de dinheiro lado a lado no período." },
+  { titulo: "Rebanho por espécie", descricao: "Animais ativos de cada espécie." },
+  { titulo: "Peso e evolução", descricao: "Peso médio das pesagens feitas em cada mês." },
+  { titulo: "Movimentação financeira", descricao: "Receitas e despesas lado a lado no período." },
   { titulo: "Estoque crítico", descricao: "Produtos abaixo do estoque mínimo." },
-  {
-    titulo: "Agenda e alertas",
-    descricao: "Vacinação, vermifugação, manejo, pesagem pendente e previsão de parto.",
-  },
-  {
-    titulo: "Atividades recentes",
-    descricao: "Últimas movimentações de animais, pesagens, manejos e lançamentos financeiros.",
-  },
+  { titulo: "Agenda e alertas", descricao: "Vacinação, vermifugação, pesagem pendente, estoque e previsão de parto." },
+  { titulo: "Atividades recentes", descricao: "Últimas movimentações de animais, pesagens, estoque e lançamentos." },
 ];
+
+export type ValorCard = {
+  /** null = sem dado (API fora do ar ou nenhum animal pesado): a tela mostra o traço. */
+  valor: string | null;
+  aux?: string;
+  negativo?: boolean;
+  /** O número é da fazenda toda: não muda com o filtro de espécie/lote que está ligado. */
+  fazendaToda: boolean;
+};
+
+const plural = (n: number, um: string, varios: string) => `${numero(n)} ${n === 1 ? um : varios}`;
+
+/** Texto de cada card a partir da resposta da API (null = API fora do ar). */
+export function valoresDosCards(d: Dashboard | null): Record<ChaveCard, ValorCard> {
+  if (!d) {
+    const vazio: ValorCard = { valor: null, fazendaToda: false };
+    return Object.fromEntries(CARDS.map((c) => [c.chave, vazio])) as Record<ChaveCard, ValorCard>;
+  }
+  const c = d.cards;
+  const r = c.resultado.valorCentavos;
+  return {
+    animaisAtivos: { valor: numero(c.animaisAtivos.total), fazendaToda: false },
+    especies: {
+      valor: [c.especies.bovinos, c.especies.ovinos, c.especies.equinos].map(numero).join(" · "),
+      fazendaToda: false,
+    },
+    confinamento: { valor: numero(c.confinamento.total), fazendaToda: false },
+    pesoMedio: {
+      valor: c.pesoMedio.kg === null ? null : kg(c.pesoMedio.kg),
+      aux: c.pesoMedio.kg === null ? "Nenhum animal pesado" : plural(c.pesoMedio.animaisPesados, "animal pesado", "animais pesados"),
+      fazendaToda: false,
+    },
+    estoque: {
+      valor: kg(c.estoque.saldoKg),
+      aux: `Valor estimado ${moeda(c.estoque.valorEstimadoCentavos)}`,
+      fazendaToda: c.estoque.fazendaToda,
+    },
+    despesas: { valor: moeda(c.despesas.valorCentavos), fazendaToda: c.despesas.fazendaToda },
+    receitas: { valor: moeda(c.receitas.valorCentavos), fazendaToda: c.receitas.fazendaToda },
+    resultado: {
+      valor: r > 0 ? `+${moeda(r)}` : moeda(r),
+      aux: c.resultado.rotulo,
+      negativo: c.resultado.negativo,
+      fazendaToda: c.resultado.fazendaToda,
+    },
+  };
+}

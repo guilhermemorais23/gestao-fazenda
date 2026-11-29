@@ -1,23 +1,90 @@
-// Filtros do Dashboard: já no lugar e no formato finais, mas desligados até a Parte 2.
-const FILTROS = [
-  { id: "filtro-periodo", rotulo: "Período", valor: "Últimos 30 dias" },
-  { id: "filtro-especie", rotulo: "Espécie", valor: "Todas" },
-  { id: "filtro-lote", rotulo: "Lote", valor: "Todos" },
-];
+"use client";
 
-export default function Filtros() {
+import { useOptimistic, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { lotesDaEspecie, montarQuery, trocarFiltro } from "../lib/filtros.ts";
+import type { CampoFiltro, Filtros as ValoresFiltro } from "../lib/filtros.ts";
+import type { OpcoesFiltro } from "../lib/tipos.ts";
+
+type Props = {
+  /** Opções vindas de /api/filtros; null = API fora do ar (selects desligados). */
+  opcoes: OpcoesFiltro | null;
+  /** Filtros que a página leu da URL. */
+  atuais: ValoresFiltro;
+};
+
+// Trocar um select muda a URL na hora (sem botão "Aplicar"); a página do servidor
+// lê a URL nova e busca os números. Enquanto isso o select já mostra a escolha nova.
+export default function Filtros({ opcoes, atuais }: Props) {
+  const router = useRouter();
+  const [pendente, iniciar] = useTransition();
+  const [mostrado, mostrar] = useOptimistic(atuais);
+
+  function trocar(campo: CampoFiltro, valor: string) {
+    const novo = trocarFiltro(mostrado, campo, valor);
+    iniciar(() => {
+      mostrar(novo);
+      router.push(montarQuery(novo), { scroll: false });
+    });
+  }
+
+  const desligado = opcoes === null;
+  const lotes = opcoes ? lotesDaEspecie(opcoes.lotes, mostrado.especie) : [];
+  // Lote incompatível vindo da URL (ex.: Ovinos + Confinamento): continua visível no select.
+  const loteFora = opcoes?.lotes.find((l) => l.id === mostrado.lote && !lotes.includes(l));
+  if (loteFora) lotes.push(loteFora);
+
   return (
-    <div className="filtros" role="group" aria-label="Filtros">
-      {FILTROS.map((f) => (
-        <div className="filtro" key={f.id}>
-          <label htmlFor={f.id}>{f.rotulo}</label>
-          <select id={f.id} disabled defaultValue={f.valor} aria-describedby="aviso-filtros">
-            <option value={f.valor}>{f.valor}</option>
-          </select>
-        </div>
-      ))}
-      <p className="filtros-aviso" id="aviso-filtros">
-        Filtros funcionam a partir da Parte 2
+    <div className="filtros" role="group" aria-label="Filtros" data-pendente={pendente || undefined}>
+      <div className="filtro">
+        <label htmlFor="filtro-periodo">Período</label>
+        <select
+          id="filtro-periodo"
+          value={String(mostrado.periodo)}
+          disabled={desligado}
+          onChange={(e) => trocar("periodo", e.target.value)}
+        >
+          {(opcoes?.periodos ?? [{ valor: 30, rotulo: "Últimos 30 dias" }]).map((p) => (
+            <option key={p.valor} value={String(p.valor)}>
+              {p.rotulo}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="filtro">
+        <label htmlFor="filtro-especie">Espécie</label>
+        <select
+          id="filtro-especie"
+          value={mostrado.especie ?? ""}
+          disabled={desligado}
+          onChange={(e) => trocar("especie", e.target.value)}
+        >
+          <option value="">Todas</option>
+          {opcoes?.especies.map((e) => (
+            <option key={e.valor} value={e.valor}>
+              {e.rotulo}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="filtro">
+        <label htmlFor="filtro-lote">Lote</label>
+        <select
+          id="filtro-lote"
+          value={mostrado.lote === null ? "" : String(mostrado.lote)}
+          disabled={desligado}
+          onChange={(e) => trocar("lote", e.target.value)}
+        >
+          <option value="">Todos</option>
+          {lotes.map((l) => (
+            <option key={l.id} value={String(l.id)}>
+              {l.nome}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="filtros-status" aria-live="polite">
+        {pendente ? "Atualizando…" : ""}
       </p>
     </div>
   );

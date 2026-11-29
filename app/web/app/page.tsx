@@ -1,9 +1,34 @@
-import { BLOCOS, CARDS } from "../lib/dashboard.ts";
-import BlocoReservado from "../components/BlocoReservado";
+import { BLOCOS, CARDS, valoresDosCards } from "../lib/dashboard.ts";
+import { buscarDashboard, buscarFiltros } from "../lib/api.ts";
+import { lerFiltros } from "../lib/filtros.ts";
+import type { ParametrosUrl } from "../lib/filtros.ts";
+import { data, numero } from "../lib/formato.ts";
+import Bloco, { SemDados } from "../components/Bloco";
 import CardIndicador from "../components/CardIndicador";
 import Filtros from "../components/Filtros";
+import Barras from "../components/graficos/Barras";
+import Linha from "../components/graficos/Linha";
+import BarrasDuplas from "../components/graficos/BarrasDuplas";
+import ListaEstoque from "../components/listas/ListaEstoque";
+import ListaAlertas from "../components/listas/ListaAlertas";
+import ListaAtividades from "../components/listas/ListaAtividades";
 
-export default function VisaoGeral() {
+const SEM_API = "Sem dados — a API não respondeu.";
+const AVISO_FAZENDA_TODA = "Fazenda toda — não filtra por espécie/lote";
+
+// Página de servidor: ler searchParams (assíncrono no Next 16) já a torna dinâmica,
+// e as buscas na API são sem cache. O navegador nunca chama a API direto.
+export default async function VisaoGeral({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
+  const params = await searchParams;
+  const opcoes = await buscarFiltros();
+  const filtros = lerFiltros(
+    params,
+    (opcoes?.lotes ?? []).map((l) => l.id),
+  );
+  const d = opcoes ? await buscarDashboard(filtros) : null;
+  const valores = valoresDosCards(d);
+  const [rebanho, peso, financeiro, estoque, alertas, atividades] = BLOCOS;
+
   return (
     <div className="dashboard">
       <header className="cabecalho">
@@ -11,7 +36,25 @@ export default function VisaoGeral() {
           <h1>Visão geral</h1>
           <span className="selo">DADOS FICTÍCIOS</span>
         </div>
-        <Filtros />
+        {d?.fazenda ? (
+          <p className="cabecalho-fazenda">
+            {d.fazenda.nome} · {d.fazenda.municipio}/{d.fazenda.uf} · {numero(d.fazenda.areaHa)} ha
+          </p>
+        ) : null}
+        <Filtros opcoes={opcoes} atuais={filtros} />
+        {d === null ? (
+          <p className="aviso aviso-erro" role="alert">
+            Não foi possível carregar os dados da demo. A API está ligada?
+          </p>
+        ) : null}
+        {d?.semResultado ? (
+          <p className="aviso" role="status">
+            Nenhum animal com esses filtros.
+          </p>
+        ) : null}
+        {d?.cards.despesas.fazendaToda ? (
+          <p className="aviso-suave">Financeiro e estoque mostram a fazenda toda — não filtram por espécie/lote.</p>
+        ) : null}
       </header>
 
       <section aria-labelledby="titulo-indicadores">
@@ -20,7 +63,7 @@ export default function VisaoGeral() {
         </h2>
         <div className="grade-cards">
           {CARDS.map((card) => (
-            <CardIndicador key={card.titulo} titulo={card.titulo} valor={null} dica={card.dica} />
+            <CardIndicador key={card.chave} titulo={card.titulo} dica={card.dica} valor={valores[card.chave]} />
           ))}
         </div>
       </section>
@@ -30,11 +73,52 @@ export default function VisaoGeral() {
           Painéis
         </h2>
         <div className="grade-blocos">
-          {BLOCOS.map((bloco) => (
-            <BlocoReservado key={bloco.titulo} titulo={bloco.titulo} descricao={bloco.descricao} />
-          ))}
+          <Bloco {...rebanho}>
+            {d ? (
+              <Barras unidade="animais" itens={d.blocos.rebanho.map((r) => ({ rotulo: r.rotulo, valor: r.quantidade }))} />
+            ) : (
+              <SemDados texto={SEM_API} />
+            )}
+          </Bloco>
+
+          <Bloco
+            {...peso}
+            nota={d && d.filtros.especie === null ? "Média de todas as espécies — use o filtro Espécie para comparar." : undefined}
+          >
+            {!d ? (
+              <SemDados texto={SEM_API} />
+            ) : d.blocos.peso.pontos.length ? (
+              <Linha pontos={d.blocos.peso.pontos} />
+            ) : (
+              <SemDados texto="Nenhuma pesagem no período com esses filtros." />
+            )}
+          </Bloco>
+
+          <Bloco {...financeiro} nota={d?.blocos.financeiro.fazendaToda ? AVISO_FAZENDA_TODA : undefined}>
+            {d ? (
+              <BarrasDuplas barras={d.blocos.financeiro.barras} agrupamento={d.blocos.financeiro.agrupamento} />
+            ) : (
+              <SemDados texto={SEM_API} />
+            )}
+          </Bloco>
+
+          <Bloco {...estoque} nota={d?.cards.estoque.fazendaToda ? AVISO_FAZENDA_TODA : undefined}>
+            {d ? <ListaEstoque itens={d.blocos.estoqueCritico} /> : <SemDados texto={SEM_API} />}
+          </Bloco>
+
+          <Bloco {...alertas}>{d ? <ListaAlertas itens={d.blocos.alertas} /> : <SemDados texto={SEM_API} />}</Bloco>
+
+          <Bloco {...atividades}>
+            {d ? <ListaAtividades itens={d.blocos.atividades} /> : <SemDados texto={SEM_API} />}
+          </Bloco>
         </div>
       </section>
+
+      <footer className="rodape-dados">
+        {d?.dataReferencia
+          ? `Dados fictícios gerados em ${data(d.dataReferencia)} · período de ${data(d.periodo.inicio)} a ${data(d.periodo.fim)}`
+          : "Dados fictícios"}
+      </footer>
     </div>
   );
 }

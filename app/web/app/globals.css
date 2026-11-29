@@ -19,6 +19,14 @@
   --alerta-fundo: color-mix(in srgb, var(--alerta) 12%, var(--superficie));
   --destaque-fundo: color-mix(in srgb, var(--folha) 22%, var(--superficie));
 
+  /* Gráficos: série 1 = verde do destaque; série 2 = azul-ardósia (par conferido com o
+     validador da skill dataviz sobre o branco: CVD ΔE 18, visão normal ΔE 20, contraste >= 3:1). */
+  --serie-1: var(--destaque);
+  --serie-2: #4a6fb5;
+  --grade: color-mix(in srgb, var(--borda) 70%, var(--superficie));
+  /* Resultado negativo: vermelho escuro (~6,5:1 sobre o branco), sempre junto do sinal "−". */
+  --negativo: #b42318;
+
   --fonte-titulo: "Bricolage Grotesque Variable", system-ui, sans-serif;
   --fonte-texto: "Figtree Variable", system-ui, sans-serif;
   --fonte-dado: "JetBrains Mono Variable", ui-monospace, monospace;
@@ -372,27 +380,54 @@ a {
   padding: 8px 10px;
   border: 1px solid var(--borda);
   border-radius: 8px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  cursor: pointer;
+}
+
+.filtro select:disabled {
   background: var(--fundo);
   color: var(--texto-suave);
-  font: inherit;
   cursor: not-allowed;
 }
 
-.filtros-aviso {
-  flex-basis: 100%;
-  padding: 8px 12px;
+.filtros-status {
+  align-self: center;
+  min-height: 1.5em;
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+}
+
+/* Enquanto a página busca os números novos, o que está na tela fica mais fraco (sem pular). */
+.dashboard:has(.filtros[data-pendente]) :is(.grade-cards, .grade-blocos) {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.cabecalho-fazenda {
+  color: var(--texto-suave);
+  font-weight: 500;
+}
+
+.aviso {
+  padding: 10px 14px;
   border-left: 3px solid var(--alerta);
+  border-radius: 0 8px 8px 0;
   background: var(--alerta-fundo);
   color: var(--alerta-texto);
-  font-size: 0.9rem;
   font-weight: 600;
 }
 
-@media (min-width: 900px) {
-  .filtros-aviso {
-    flex-basis: auto;
-    align-self: center;
-  }
+.aviso-erro {
+  border-left-color: var(--negativo);
+  background: color-mix(in srgb, var(--negativo) 8%, var(--superficie));
+  color: var(--negativo);
+}
+
+.aviso-suave {
+  font-size: 0.9rem;
+  color: var(--texto-suave);
 }
 
 @media (max-width: 639px) {
@@ -425,9 +460,9 @@ a {
 }
 
 .card-aux {
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 600;
-  color: var(--destaque);
+  color: var(--texto);
 }
 
 .card-dica {
@@ -444,18 +479,312 @@ a {
   border-radius: var(--raio);
 }
 
-.bloco-area {
+/* Com 4 cards por linha, o valor diminui para "−R$ 62.410,44" caber numa linha só. */
+@media (min-width: 1200px) {
+  .card-valor {
+    font-size: 1.5rem;
+  }
+}
+
+.card-valor {
+  white-space: nowrap;
+}
+
+.card-valor[data-negativo] {
+  color: var(--negativo);
+}
+
+.etiqueta-fazenda-toda {
+  justify-self: start;
+  padding: 2px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--texto-suave);
+}
+
+.bloco {
+  align-content: start;
+}
+
+.bloco-cabecalho {
+  display: grid;
+  gap: 2px;
+}
+
+.bloco-descricao,
+.bloco-nota {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.bloco-nota {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--fundo);
+  font-weight: 600;
+}
+
+.bloco-vazio {
   display: grid;
   place-items: center;
-  min-height: 180px;
+  min-height: 160px;
   padding: 16px;
-  border: 2px dashed var(--borda);
+  border: 1px solid var(--borda);
   border-radius: 10px;
   background: var(--fundo);
   text-align: center;
   color: var(--texto-suave);
 }
 
-.bloco-area p {
-  max-width: 36ch;
+.rodape-dados {
+  padding-top: 12px;
+  border-top: 1px solid var(--borda);
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+/* ---------- Gráficos (SVG próprio) ---------- */
+.grafico {
+  display: grid;
+  gap: 10px;
+}
+
+.grafico-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 260px;
+  overflow: visible;
+  font-family: var(--fonte-texto);
+}
+
+.grafico-grade {
+  stroke: var(--grade);
+  stroke-width: 1;
+}
+
+.grafico-eixo {
+  stroke: var(--borda);
+  stroke-width: 1;
+}
+
+.grafico-eixo-texto {
+  fill: var(--texto-suave);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grafico-valor {
+  fill: var(--texto);
+  font-family: var(--fonte-dado);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Alvo de passar o mouse/tocar, maior que a marca e invisível. */
+.grafico-alvo {
+  fill: transparent;
+}
+
+.marca-serie-1 {
+  fill: var(--serie-1);
+  background: var(--serie-1);
+}
+
+.marca-serie-2 {
+  fill: var(--serie-2);
+  background: var(--serie-2);
+}
+
+.linha-serie-1 {
+  fill: none;
+  stroke: var(--serie-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.ponto-serie-1 {
+  fill: var(--serie-1);
+  stroke: var(--superficie);
+  stroke-width: 2;
+}
+
+.grafico-barras {
+  display: grid;
+  gap: 6px;
+}
+
+.barra-linha {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.barra-rotulo {
+  font-weight: 600;
+}
+
+.barra-trilha {
+  display: block;
+  overflow: visible;
+}
+
+.legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.legenda li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legenda strong {
+  font-family: var(--fonte-dado);
+  font-weight: 600;
+}
+
+.legenda-marca {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.tabela-dados {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.tabela-dados th,
+.tabela-dados td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--grade);
+  text-align: left;
+}
+
+.tabela-dados thead th {
+  color: var(--texto-suave);
+  font-weight: 600;
+}
+
+.tabela-dados td {
+  font-family: var(--fonte-dado);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.tabela-dados tbody th {
+  font-weight: 500;
+}
+
+.detalhes-dados summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--destaque);
+  cursor: pointer;
+}
+
+/* ---------- Listas dos blocos ---------- */
+.lista {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista > li {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--grade);
+  border-radius: 10px;
+}
+
+.lista-vazia {
+  color: var(--texto-suave);
+}
+
+.item-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.item-meta {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.etiqueta {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.etiqueta-alerta,
+.etiqueta-novo {
+  border: 1px solid var(--alerta);
+  background: var(--alerta-fundo);
+  color: var(--alerta-texto);
+}
+
+.etiqueta-visto {
+  border: 1px solid var(--borda);
+  color: var(--texto-suave);
+}
+
+.prazo-urgente {
+  color: var(--alerta-texto);
+  font-weight: 700;
+}
+
+.item-estoque {
+  border-left: 3px solid var(--alerta);
+  background: var(--alerta-fundo);
+}
+
+.medidor {
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--alerta) 22%, var(--superficie));
+  overflow: hidden;
+}
+
+.medidor-cheio {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--alerta);
+}
+
+.item-atividade {
+  grid-template-columns: 3.2rem 1fr;
+  align-items: start;
+  gap: 10px;
+}
+
+.item-atividade .item-data {
+  font-family: var(--fonte-dado);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--texto-suave);
 }
