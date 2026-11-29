@@ -136,6 +136,10 @@ export function gerarDadosDemo(dataReferencia) {
   }
 
   // ---- Animais ----
+  // Pesagem mensal (a cada 28 dias) por grupo, com o grupo inteiro pesado no mesmo dia: assim a
+  // média do mês no gráfico só muda porque os animais ganharam peso, não porque mudou quem subiu
+  // na balança. 28 dias é menor que qualquer mês, então nenhum mês fica sem pesagem, qualquer que
+  // seja o dia do reset; os dados cobrem ~120 dias, logo cada grupo tem pesagem em 3 ou mais meses.
   const animais = [];
   const pesagens = [];
   const pesar = (animal_id, d, peso_kg) => pesagens.push({ animal_id, data: dia(d), peso_kg });
@@ -169,7 +173,7 @@ export function gerarDadosDemo(dataReferencia) {
   for (let n = 1; n <= 25; n++) {
     bovino(n, {
       lote: LOTE.recria, local: LOCAL.pasto1, entradaDia: -120, origem: "inicial",
-      faixaPeso: [220, 300], faixaGmd: [0.5, 0.7], idadeDias: [420, 600], datasPesagem: [-120, -60, -10],
+      faixaPeso: [220, 300], faixaGmd: [0.5, 0.7], idadeDias: [420, 600], datasPesagem: [-120, -92, -64, -36, -8],
     });
   }
   for (let n = 26; n <= 40; n++) {
@@ -178,7 +182,8 @@ export function gerarDadosDemo(dataReferencia) {
       lote: LOTE.confinamento, local: LOCAL.confinamento,
       entradaDia: comprado ? -75 : -100, origem: comprado ? "compra" : "inicial",
       faixaPeso: [360, 420], faixaGmd: [1.15, 1.45], idadeDias: [640, 800],
-      datasPesagem: comprado ? [-75, -45, -5] : [-100, -45, -5],
+      // Os garrotes comprados entram no dia da pesagem do lote e seguem o mesmo calendário.
+      datasPesagem: comprado ? [-75, -47, -19] : [-100, -75, -47, -19],
     });
   }
 
@@ -202,12 +207,11 @@ export function gerarDadosDemo(dataReferencia) {
     const peso0 = umaCasa(entre(25, 40));
     const ganho = entre(0.12, 0.18);
     pesar(id, -110, peso0);
-    pesar(id, -55, umaCasa(peso0 + ganho * 55 + entre(-0.5, 0.5)));
-    pesar(id, -8, umaCasa(peso0 + ganho * 102 + entre(-0.5, 0.5)));
+    for (const d of [-84, -58, -33, -8]) pesar(id, d, umaCasa(peso0 + ganho * (d + 110) + entre(-0.5, 0.5)));
   }
 
-  // Equinos: individuais, sem lote, com 1 pesagem. EQU-003 está há 75 dias sem pesar.
-  const ultimaPesagemEquino = [-20, -35, -75, -28, -40, -15, -22, -33];
+  // Equinos: individuais, sem lote, adultos com peso estável (sobe pouco: 0,04 a 0,09 kg/dia).
+  // Pesados juntos uma vez por mês; o EQU-003 perdeu as duas últimas e está há 77 dias sem pesar.
   for (let n = 1; n <= 8; n++) {
     const id = animais.length + 1;
     animais.push({
@@ -225,7 +229,12 @@ export function gerarDadosDemo(dataReferencia) {
       local_id: LOCAL.pasto2,
       compra_lancamento_id: null,
     });
-    pesar(id, ultimaPesagemEquino[n - 1], umaCasa(entre(380, 450)));
+    const peso0 = umaCasa(entre(380, 450));
+    const ganho = entre(0.04, 0.09);
+    pesar(id, -105, peso0);
+    for (const d of n === 3 ? [-77] : [-77, -49, -21]) {
+      pesar(id, d, umaCasa(peso0 + ganho * (d + 105) + entre(-0.4, 0.4)));
+    }
   }
 
   // Venda do BOI-040: muda o status (a ficha fica) e gera UMA receita ligada ao animal.

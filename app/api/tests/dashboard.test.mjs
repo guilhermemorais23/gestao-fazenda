@@ -4,6 +4,7 @@ import { createApp } from "../src/app.mjs";
 import { abrirBanco } from "../src/db/abrir.mjs";
 import { gerarDadosDemo } from "../src/seed/gerar.mjs";
 import { aplicarSeed } from "../src/seed/aplicar.mjs";
+import { montarDashboard } from "../src/dashboard.mjs";
 
 const HOJE = "2026-12-02";
 let server;
@@ -210,14 +211,22 @@ test("bloco rebanho: contagem por espécie igual ao card", async () => {
   ]);
 });
 
-// Conta independente do gráfico de peso: uma série por lote (ordem do id) e depois uma por
-// espécie dos ativos sem lote; ponto só com 3+ pesagens no mês.
-function esperadoPeso({ dias, especie = null, lote = null }) {
-  const inicio = new Date(Date.parse(`${HOJE}T00:00:00Z`) - (dias - 1) * 86_400_000).toISOString().slice(0, 10);
+// Conta independente do gráfico de peso: SEMPRE o mês de hoje e os 5 anteriores (não segue o
+// filtro Período); uma série por lote (ordem do id) e depois uma por espécie dos ativos sem lote;
+// ponto só com 3+ pesagens no mês.
+function janelaEsperada(hoje) {
+  const [a, m] = hoje.split("-").map(Number);
+  const total = a * 12 + (m - 1) - 5;
+  const inicio = `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
+  return { meses: 6, inicio, fim: hoje.slice(0, 7) };
+}
+
+function esperadoPeso({ hoje = HOJE, d = dados, especie = null, lote = null } = {}) {
+  const janela = janelaEsperada(hoje);
   const rotulos = { bovino: "Bovinos", ovino: "Ovinos", equino: "Equinos" };
-  const animal = new Map(dados.animais.map((a) => [a.id, a]));
+  const animal = new Map(d.animais.map((a) => [a.id, a]));
   const grupos = [
-    ...[...dados.lotes].sort((a, b) => a.id - b.id).map((l) => ({
+    ...[...d.lotes].sort((a, b) => a.id - b.id).map((l) => ({
       chave: `lote-${l.id}`, rotulo: l.nome, especie: l.especie, loteId: l.id,
       pertence: (a) => a.lote_id === l.id,
     })),
@@ -229,39 +238,46 @@ function esperadoPeso({ dias, especie = null, lote = null }) {
   const series = [];
   for (const g of grupos) {
     const porMes = new Map();
-    for (const x of dados.pesagens) {
+    for (const x of d.pesagens) {
       const a = animal.get(x.animal_id);
       if (a.status !== "ativo" || !g.pertence(a)) continue;
       if ((especie && a.especie !== especie) || (lote && a.lote_id !== lote)) continue;
-      if (x.data < inicio || x.data > HOJE) continue;
       const m = x.data.slice(0, 7);
+      if (m < janela.inicio || x.data > hoje) continue;
       porMes.set(m, [...(porMes.get(m) ?? []), x.peso_kg]);
     }
     const pontos = [...porMes.entries()]
       .filter(([, pesos]) => pesos.length >= 3)
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([mes, pesos]) => ({ mes, pesoMedioKg: Math.round((pesos.reduce((s, v) => s + v, 0) / pesos.length) * 10) / 10, pesagens: pesos.length }));
+      // Soma em décimos de kg inteiros: 42,65 exato arredonda para 42,7 (em float daria 42,6).
+      .map(([mes, pesos]) => ({ mes, pesoMedioKg: Math.round(pesos.reduce((s, v) => s + Math.round(v * 10), 0) / pesos.length) / 10, pesagens: pesos.length }));
     if (pontos.length) series.push({ chave: g.chave, rotulo: g.rotulo, especie: g.especie, loteId: g.loteId, pontos });
   }
-  return { agrupamento: "mes", minimoPesagens: 3, series };
+  return { agrupamento: "mes", minimoPesagens: 3, janela, independeDoPeriodo: true, series };
 }
 
-test("bloco peso: uma série por lote e uma para equinos sem lote; nenhum mês com menos de 3 pesagens", async () => {
-  for (const periodo of [30, 90, 365]) {
-    const p = (await pegar(`?periodo=${periodo}`)).corpo.blocos.peso;
-    assert.deepEqual(p, esperadoPeso({ dias: periodo }), `período ${periodo}`);
-    assert.equal(p.minimoPesagens, 3);
-    assert.equal("pontos" in p, false, "campo antigo pontos saiu");
-    const chaves = p.series.map((s) => s.chave);
-    assert.equal(new Set(chaves).size, chaves.length, "uma série por grupo");
-    for (const s of p.series) {
-      assert.ok(s.pontos.length > 0);
-      assert.ok(s.pontos.every((pt) => pt.pesagens >= 3), `ponto com menos de 3 pesagens em ${s.chave}`);
-    }
+const CHAVES_PESO = ["lote-1", "lote-2", "lote-3", "sem-lote-equino"];
+
+test("bloco peso: sempre os últimos 6 meses (o mês de hoje e os 5 anteriores), igual em 30, 90 e 365 dias", async () => {
+  const d30 = (await pegar("?periodo=30")).corpo.blocos.peso;
+  assert.deepEqual(d30.janela, { meses: 6, inicio: "2026-07", fim: "2026-12" });
+  assert.equal(d30.independeDoPeriodo, true);
+  assert.equal(d30.agrupamento, "mes");
+  assert.equal(d30.minimoPesagens, 3);
+  assert.deepEqual(d30, esperadoPeso());
+  for (const periodo of [90, 365]) {
+    assert.deepEqual((await pegar(`?periodo=${periodo}`)).corpo.blocos.peso, d30, `período ${periodo}`);
   }
-  const d365 = (await pegar("?periodo=365")).corpo.blocos.peso;
+  // Com 30 dias, o gráfico ainda mostra meses bem antes do início do período.
+  const inicio30 = (await pegar("?periodo=30")).corpo.periodo.inicio;
+  assert.ok(d30.series.every((s) => s.pontos[0].mes < inicio30.slice(0, 7)), "pontos anteriores ao período de 30 dias");
+});
+
+test("bloco peso: uma série por lote e uma para equinos sem lote; nenhum mês com menos de 3 pesagens", async () => {
+  const p = (await pegar()).corpo.blocos.peso;
+  assert.equal("pontos" in p, false, "campo antigo pontos saiu");
   assert.deepEqual(
-    d365.series.map((s) => [s.chave, s.rotulo, s.especie, s.loteId]),
+    p.series.map((s) => [s.chave, s.rotulo, s.especie, s.loteId]),
     [
       [`lote-${loteId("Recria bovinos")}`, "Recria bovinos", "bovino", loteId("Recria bovinos")],
       [`lote-${loteId("Confinamento bovinos")}`, "Confinamento bovinos", "bovino", loteId("Confinamento bovinos")],
@@ -269,35 +285,55 @@ test("bloco peso: uma série por lote e uma para equinos sem lote; nenhum mês c
       ["sem-lote-equino", "Equinos (sem lote)", "equino", null],
     ],
   );
+  for (const s of p.series) {
+    assert.ok(s.pontos.every((pt) => pt.pesagens >= 3), `ponto com menos de 3 pesagens em ${s.chave}`);
+    assert.ok(s.pontos.every((pt) => pt.mes >= p.janela.inicio && pt.mes <= p.janela.fim), `ponto fora da janela em ${s.chave}`);
+  }
 });
 
-test("bloco peso: em cada série de lote o peso médio nunca cai de um mês para o seguinte", async () => {
-  for (const periodo of [30, 90, 365]) {
-    const p = (await pegar(`?periodo=${periodo}`)).corpo.blocos.peso;
-    for (const s of p.series.filter((x) => x.loteId !== null)) {
-      for (let i = 1; i < s.pontos.length; i++) {
-        assert.ok(
-          s.pontos[i].pesoMedioKg >= s.pontos[i - 1].pesoMedioKg,
-          `${s.rotulo} ${periodo}d: ${s.pontos[i - 1].mes} ${s.pontos[i - 1].pesoMedioKg} -> ${s.pontos[i].mes} ${s.pontos[i].pesoMedioKg}`,
-        );
+// Data do reset muda o dia do mês em que cada pesagem cai; o gráfico tem de aguentar todas.
+const DATAS_DE_RESET = ["2026-12-02", "2026-11-28", "2026-11-01", "2026-12-31", "2027-03-15", "2027-02-28", "2027-01-01"];
+
+test("bloco peso em várias datas de reset: 4 séries com 3+ meses e peso médio que nunca cai de um mês para o seguinte", () => {
+  for (const hoje of DATAS_DE_RESET) {
+    const d = gerarDadosDemo(hoje);
+    const banco = abrirBanco(":memory:");
+    try {
+      aplicarSeed(banco, d);
+      for (const periodo of [30, 90, 365]) {
+        const p = montarDashboard(banco, { periodo, especie: null, lote: null }, hoje).blocos.peso;
+        assert.deepEqual(p, esperadoPeso({ hoje, d }), `${hoje} ${periodo}d`);
+        assert.deepEqual(p.series.map((s) => s.chave), CHAVES_PESO, `${hoje}: séries`);
+        for (const s of p.series) {
+          assert.ok(s.pontos.length >= 3, `${hoje} ${s.chave}: só ${s.pontos.length} meses`);
+          for (let i = 1; i < s.pontos.length; i++) {
+            assert.ok(
+              s.pontos[i].pesoMedioKg >= s.pontos[i - 1].pesoMedioKg,
+              `${hoje} ${s.rotulo}: ${s.pontos[i - 1].mes} ${s.pontos[i - 1].pesoMedioKg} -> ${s.pontos[i].mes} ${s.pontos[i].pesoMedioKg}`,
+            );
+          }
+        }
       }
+    } finally {
+      banco.close();
     }
   }
 });
 
-test("bloco peso com filtro: espécie = ovino só o lote Ovinos; lote = Confinamento só ele", async () => {
+test("bloco peso com filtro: espécie e lote continuam valendo dentro da janela de 6 meses", async () => {
   const ov = (await pegar("?periodo=90&especie=ovino")).corpo.blocos.peso;
-  assert.deepEqual(ov, esperadoPeso({ dias: 90, especie: "ovino" }));
+  assert.deepEqual(ov, esperadoPeso({ especie: "ovino" }));
   assert.deepEqual(ov.series.map((s) => s.loteId), [loteId("Ovinos")]);
-  assert.ok(ov.series[0].pontos.length >= 2);
+  assert.ok(ov.series[0].pontos.length >= 3);
 
-  const eq = (await pegar("?periodo=90&especie=equino")).corpo.blocos.peso;
-  assert.deepEqual(eq, esperadoPeso({ dias: 90, especie: "equino" }));
+  const eq = (await pegar("?periodo=30&especie=equino")).corpo.blocos.peso;
+  assert.deepEqual(eq, esperadoPeso({ especie: "equino" }));
   assert.deepEqual(eq.series.map((s) => s.chave), ["sem-lote-equino"]);
+  assert.ok(eq.series[0].pontos.length >= 3);
 
   const lote = loteId("Confinamento bovinos");
-  const conf = (await pegar(`?periodo=365&lote=${lote}`)).corpo.blocos.peso;
-  assert.deepEqual(conf, esperadoPeso({ dias: 365, lote }));
+  const conf = (await pegar(`?periodo=365&especie=bovino&lote=${lote}`)).corpo.blocos.peso;
+  assert.deepEqual(conf, esperadoPeso({ especie: "bovino", lote }));
   assert.deepEqual(conf.series.map((s) => s.chave), [`lote-${lote}`]);
 });
 
@@ -363,7 +399,7 @@ test("espécie e lote incompatíveis: 200 com zero e semResultado", async () => 
   assert.deepEqual(corpo.cards.especies, { bovinos: 0, ovinos: 0, equinos: 0 });
   assert.equal(corpo.cards.pesoMedio.kg, null);
   assert.equal(corpo.cards.pesoMedio.animaisPesados, 0);
-  assert.deepEqual(corpo.blocos.peso, { agrupamento: "mes", minimoPesagens: 3, series: [] });
+  assert.deepEqual(corpo.blocos.peso, { agrupamento: "mes", minimoPesagens: 3, janela: { meses: 6, inicio: "2026-07", fim: "2026-12" }, independeDoPeriodo: true, series: [] });
   assert.ok(corpo.blocos.rebanho.every((r) => r.quantidade === 0));
 });
 

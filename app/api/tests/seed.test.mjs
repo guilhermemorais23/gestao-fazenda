@@ -90,19 +90,86 @@ test("rebanho: BOI-040 vendido, com a ficha ainda no banco; 67 ativos (39/20/8)"
   assert.deepEqual(comprados, codigos("BOI", 40).slice(30));
 });
 
-test("pesagens: pesos > 0, datas não futuras e nunca antes da entrada; bovinos e ovinos com 3", () => {
+test("pesagens: pesos > 0, datas não futuras e nunca antes da entrada; pesagem mensal de todos os grupos", () => {
   assert.equal(um("SELECT COUNT(*) n FROM pesagens WHERE peso_kg <= 0").n, 0);
   assert.equal(um("SELECT COUNT(*) n FROM pesagens WHERE data > ?", DATA).n, 0);
   assert.equal(um("SELECT COUNT(*) n FROM pesagens p JOIN animais a ON a.id = p.animal_id WHERE p.data < a.data_entrada").n, 0);
   assert.equal(um("SELECT COUNT(*) n FROM pesagens p JOIN animais a ON a.id = p.animal_id WHERE a.data_saida IS NOT NULL AND p.data > a.data_saida").n, 0);
-  const porAnimal = todos(
-    "SELECT a.codigo, a.especie, COUNT(p.id) n FROM animais a LEFT JOIN pesagens p ON p.animal_id = a.id GROUP BY a.id",
+  const porAnimal = Object.fromEntries(
+    todos("SELECT a.codigo, COUNT(p.id) n FROM animais a LEFT JOIN pesagens p ON p.animal_id = a.id GROUP BY a.id").map((r) => [r.codigo, r.n]),
   );
-  for (const r of porAnimal) {
-    assert.equal(r.n, r.especie === "equino" ? 1 : 3, r.codigo);
-  }
+  const esperado = {};
+  for (const c of codigos("BOI", 25)) esperado[c] = 5; // recria: a cada 28 dias desde a entrada
+  for (const c of codigos("BOI", 30).slice(25)) esperado[c] = 4; // confinamento inicial
+  for (const c of codigos("BOI", 40).slice(30)) esperado[c] = 3; // garrotes comprados
+  for (const c of codigos("OVI", 20)) esperado[c] = 5;
+  for (const c of codigos("EQU", 8)) esperado[c] = c === "EQU-003" ? 2 : 4; // EQU-003 ficou sem pesar
+  assert.deepEqual(porAnimal, esperado);
+  assert.equal(um("SELECT COUNT(*) n FROM pesagens").n, 305);
   // Peso com no máximo uma casa decimal.
   for (const p of dados.pesagens) assert.equal(Math.round(p.peso_kg * 10) / 10, p.peso_kg);
+});
+
+test("pesagens: GMD plausível entre pesagens seguidas; nenhum animal perde peso; equino adulto quase estável", () => {
+  const faixa = {
+    "Recria bovinos": [0.4, 0.8],
+    "Confinamento bovinos": [1.0, 1.6],
+    Ovinos: [0.08, 0.22],
+    equino: [0.01, 0.15],
+  };
+  for (const a of dados.animais) {
+    const ps = dados.pesagens.filter((p) => p.animal_id === a.id).sort((x, y) => x.data.localeCompare(y.data));
+    assert.ok(ps.length >= 2, `${a.codigo}: precisa de 2 pesagens para ter GMD`);
+    const [min, max] = faixa[a.lote_id ? dados.lotes.find((l) => l.id === a.lote_id).nome : a.especie];
+    for (let i = 1; i < ps.length; i++) {
+      const dias = diasEntre(ps[i - 1].data, ps[i].data);
+      assert.ok(dias >= 20 && dias <= 35, `${a.codigo}: ${dias} dias entre pesagens`);
+      const g = (ps[i].peso_kg - ps[i - 1].peso_kg) / dias;
+      assert.ok(ps[i].peso_kg > ps[i - 1].peso_kg, `${a.codigo} perdeu peso em ${ps[i].data}`);
+      assert.ok(g >= min && g <= max, `${a.codigo}: GMD ${g.toFixed(3)} fora de ${min}-${max}`);
+    }
+  }
+});
+
+// Conta só com o gerador (sem banco nem dashboard): média do mês por grupo de manejo, nos
+// 6 meses de calendário que terminam no mês da data, só ativos, mês com 3+ pesagens.
+function mesesDoGrafico(d, hoje) {
+  const [a, m] = hoje.split("-").map(Number);
+  const t = a * 12 + (m - 1) - 5;
+  const inicio = `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`;
+  const animal = new Map(d.animais.map((x) => [x.id, x]));
+  const grupos = new Map();
+  for (const p of d.pesagens) {
+    const an = animal.get(p.animal_id);
+    if (an.status !== "ativo" || p.data.slice(0, 7) < inicio || p.data > hoje) continue;
+    const g = an.lote_id ? `lote-${an.lote_id}` : `sem-lote-${an.especie}`;
+    const meses = grupos.get(g) ?? new Map();
+    const mes = meses.get(p.data.slice(0, 7)) ?? [];
+    mes.push(p.peso_kg);
+    meses.set(p.data.slice(0, 7), mes);
+    grupos.set(g, meses);
+  }
+  const saida = {};
+  for (const [g, meses] of grupos) {
+    saida[g] = [...meses.entries()]
+      .filter(([, v]) => v.length >= 3)
+      .sort(([x], [y]) => x.localeCompare(y))
+      .map(([mes, v]) => [mes, Math.round(v.reduce((s, x) => s + Math.round(x * 10), 0) / v.length) / 10]);
+  }
+  return saida;
+}
+
+test("gráfico de peso para qualquer dia de reset (2 anos): 4 grupos com 3+ meses e média que nunca cai", () => {
+  for (let hoje = "2026-01-01"; hoje <= "2027-12-31"; hoje = new Date(Date.parse(`${hoje}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)) {
+    const g = mesesDoGrafico(gerarDadosDemo(hoje), hoje);
+    assert.deepEqual(Object.keys(g).sort(), ["lote-1", "lote-2", "lote-3", "sem-lote-equino"], hoje);
+    for (const [chave, pontos] of Object.entries(g)) {
+      assert.ok(pontos.length >= 3, `${hoje} ${chave}: ${pontos.length} meses`);
+      for (let i = 1; i < pontos.length; i++) {
+        assert.ok(pontos[i][1] >= pontos[i - 1][1], `${hoje} ${chave}: ${pontos[i - 1].join(" ")} -> ${pontos[i].join(" ")}`);
+      }
+    }
+  }
 });
 
 test("pesagens: faixas plausíveis de peso de entrada", () => {

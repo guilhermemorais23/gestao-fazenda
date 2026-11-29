@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gmd, validarFiltros, intervaloPeriodo, somarDias, diasEntre } from "../src/regras.mjs";
+import { gmd, validarFiltros, intervaloPeriodo, janelaDeMeses, somarDias, diasEntre } from "../src/regras.mjs";
 
 test("gmd: (peso atual - peso anterior) / dias entre pesagens", () => {
   assert.equal(gmd(300, "2026-10-01", 330, "2026-10-31"), 1);
@@ -35,6 +35,17 @@ test("intervaloPeriodo: últimos N dias contando o dia de hoje", () => {
   assert.deepEqual(intervaloPeriodo("2026-12-02", 30), { inicio: "2026-11-03", fim: "2026-12-02" });
   assert.deepEqual(intervaloPeriodo("2026-12-02", 90), { inicio: "2026-09-04", fim: "2026-12-02" });
   assert.deepEqual(intervaloPeriodo("2026-12-02", 365), { inicio: "2025-12-03", fim: "2026-12-02" });
+});
+
+test("janelaDeMeses: o mês de hoje e os 5 anteriores, por mês de calendário", () => {
+  assert.deepEqual(janelaDeMeses("2026-12-02", 6), { meses: 6, inicio: "2026-07", fim: "2026-12", primeiroDia: "2026-07-01", ultimoDia: "2026-12-02" });
+  assert.deepEqual(janelaDeMeses("2026-12-31", 6).inicio, "2026-07");
+  assert.deepEqual(janelaDeMeses("2026-11-01", 6), { meses: 6, inicio: "2026-06", fim: "2026-11", primeiroDia: "2026-06-01", ultimoDia: "2026-11-01" });
+  // Virada de ano.
+  assert.deepEqual(janelaDeMeses("2027-03-15", 6), { meses: 6, inicio: "2026-10", fim: "2027-03", primeiroDia: "2026-10-01", ultimoDia: "2027-03-15" });
+  assert.deepEqual(janelaDeMeses("2027-05-31", 6).inicio, "2026-12");
+  assert.deepEqual(janelaDeMeses("2027-06-01", 6).inicio, "2027-01");
+  assert.deepEqual(janelaDeMeses("2027-01-10", 1), { meses: 1, inicio: "2027-01", fim: "2027-01", primeiroDia: "2027-01-01", ultimoDia: "2027-01-10" });
 });
 
 const LOTES = [1, 2, 3];

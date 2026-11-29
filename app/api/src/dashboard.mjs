@@ -1,6 +1,6 @@
 // Consultas do Dashboard "Visão geral" e de /api/filtros.
 // Toda consulta é parametrizada; os filtros chegam aqui já validados (regras.mjs).
-import { ESPECIES, PERIODOS, PERIODO_PADRAO, intervaloPeriodo, somarDias, diasEntre } from "./regras.mjs";
+import { ESPECIES, PERIODOS, PERIODO_PADRAO, intervaloPeriodo, janelaDeMeses, somarDias, diasEntre } from "./regras.mjs";
 
 const umaCasa = (n) => Math.round(n * 10) / 10;
 const ROTULO_RESULTADO = "Resultado simplificado (receitas − despesas)";
@@ -122,9 +122,14 @@ function barrasFinanceiras(db, periodo, agrupamento) {
 // Mês com poucas pesagens dá média enganosa (ex.: 1 equino puxando a média para cima).
 const MINIMO_PESAGENS = 3;
 
+// O gráfico mostra sempre os últimos 6 meses de calendário, qualquer que seja o filtro Período:
+// com 30 dias haveria só 1 ou 2 meses e nenhuma linha de evolução.
+const MESES_DO_GRAFICO = 6;
+
 // Uma série por grupo de manejo: cada lote (ordem do id) e, para ativos sem lote, uma por
 // espécie (hoje só equinos). Misturar grupos parece perda de peso quando muda quem foi pesado no mês.
-function pesoPorGrupo(db, pa, periodo) {
+function pesoPorGrupo(db, pa, hoje) {
+  const janela = janelaDeMeses(hoje, MESES_DO_GRAFICO);
   const linhas = db
     .prepare(
       `SELECT a.lote_id, a.especie, substr(p.data, 1, 7) AS mes, COUNT(*) AS n,
@@ -135,7 +140,7 @@ function pesoPorGrupo(db, pa, periodo) {
        HAVING COUNT(*) >= :minimo
         ORDER BY mes`,
     )
-    .all({ ...pa, inicio: periodo.inicio, fim: periodo.fim, minimo: MINIMO_PESAGENS });
+    .all({ ...pa, inicio: janela.primeiroDia, fim: janela.ultimoDia, minimo: MINIMO_PESAGENS });
   const grupos = [
     ...listarLotes(db).map((l) => ({ chave: `lote-${l.id}`, rotulo: l.nome, especie: l.especie, loteId: l.id })),
     ...ESPECIES.map((e) => ({ chave: `sem-lote-${e.valor}`, rotulo: `${e.rotulo} (sem lote)`, especie: e.valor, loteId: null })),
@@ -149,7 +154,13 @@ function pesoPorGrupo(db, pa, periodo) {
         .map((r) => ({ mes: r.mes, pesoMedioKg: Math.round(r.decimos / r.n) / 10, pesagens: r.n })),
     }))
     .filter((s) => s.pontos.length > 0);
-  return { agrupamento: "mes", minimoPesagens: MINIMO_PESAGENS, series };
+  return {
+    agrupamento: "mes",
+    minimoPesagens: MINIMO_PESAGENS,
+    janela: { meses: janela.meses, inicio: janela.inicio, fim: janela.fim },
+    independeDoPeriodo: true,
+    series,
+  };
 }
 
 function alertas(db, hoje) {
@@ -306,7 +317,7 @@ export function montarDashboard(db, filtros, hoje) {
     },
     blocos: {
       rebanho: ESPECIES.map((e) => ({ especie: e.valor, rotulo: e.rotulo, quantidade: rebanho.especies[PLURAL[e.valor]] })),
-      peso: pesoPorGrupo(db, pa, periodo),
+      peso: pesoPorGrupo(db, pa, hoje),
       financeiro: { agrupamento, fazendaToda, barras: barrasFinanceiras(db, periodo, agrupamento) },
       estoqueCritico: produtos
         .filter((p) => p.abaixoMinimo)

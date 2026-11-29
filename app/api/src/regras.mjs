@@ -45,6 +45,15 @@ export function intervaloPeriodo(hoje, dias) {
   return { inicio: somarDias(hoje, -(dias - 1)), fim: hoje };
 }
 
+// Janela do gráfico de peso: o mês de hoje e os (meses - 1) anteriores, por mês de calendário.
+// Ex.: hoje 2026-12-02, 6 meses -> 2026-07 a 2026-12 (de 2026-07-01 até hoje).
+export function janelaDeMeses(hoje, meses) {
+  const [a, m] = hoje.split("-").map(Number);
+  const t = a * 12 + (m - 1) - (meses - 1);
+  const inicio = `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`;
+  return { meses, inicio, fim: hoje.slice(0, 7), primeiroDia: `${inicio}-01`, ultimoDia: hoje };
+}
+
 export const PERIODOS = [
   { valor: 30, rotulo: "Últimos 30 dias" },
   { valor: 90, rotulo: "Últimos 90 dias" },
