@@ -2889,3 +2889,11 @@ tr[data-anulada] th {
 .linha-voltar {
   margin: 0;
 }
+
+/* Coluna de texto logo depois de uma de número (ex.: Valor -> Situação no Estoque):
+   folga para o número não ficar colado na etiqueta. */
+.tabela-animais .col-numero + :not(.col-numero),
+.tabela-dados .col-num + :not(.col-num),
+.tabela-dados td:not(.col-texto) + .col-texto {
+  padding-left: 28px;
+}
