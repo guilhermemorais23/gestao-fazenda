@@ -4,10 +4,11 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { ReactNode } from "react";
 import { buscarLocais, buscarLote } from "../../../lib/api.ts";
-import { ROTULO_ESPECIE, contagemAnimais } from "../../../lib/animais.ts";
+import { ROTULO_ESPECIE, contagemAnimais, gmdTexto } from "../../../lib/animais.ts";
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import { data, kg, moeda } from "../../../lib/formato.ts";
 import { ocupacao } from "../../../lib/locais.ts";
+import { hrefPesarLote } from "../../../lib/pesagens.ts";
 import { avisoLoteSalvo, hrefLote, idValido, lerMovidos, pesoMedioTexto, rotuloObjetivo, valorAuditoriaLote } from "../../../lib/lotes.ts";
 import HistoricoAlteracoes from "../../../components/HistoricoAlteracoes";
 import { EtiquetaCapacidade, EtiquetaLote } from "../../../components/lotes/EtiquetaLote";
@@ -99,6 +100,11 @@ export default async function DetalheDoLote({ params, searchParams }: Props) {
           </div>
         </div>
         <div className="acoes-cabecalho">
+          {ativo && animais.length > 0 ? (
+            <Link href={hrefPesarLote(lote.id)} className="botao botao-secundario">
+              Pesar lote
+            </Link>
+          ) : null}
           <Link href={`${hrefLote(lote.id)}/editar`} className="botao botao-principal">
             Editar
           </Link>
@@ -135,6 +141,26 @@ export default async function DetalheDoLote({ params, searchParams }: Props) {
             <Dado rotulo="Peso médio">
               <span className="valor-dado">{pesoMedioTexto(resumo.pesoMedioKg, resumo.animaisPesados)}</span>
               {resumo.animaisPesados > 0 ? <span className="texto-suave"> de {contagemAnimais(resumo.animaisPesados).toLowerCase()} pesados</span> : null}
+            </Dado>
+            <Dado rotulo="GMD médio">
+              {resumo.gmdMedioKgDia !== null && resumo.gmdMedioKgDia !== undefined ? (
+                <>
+                  <span className="valor-dado">{gmdTexto(resumo.gmdMedioKgDia)}</span>
+                  <span className="texto-suave"> de {contagemAnimais(resumo.animaisComGmd ?? 0).toLowerCase()} com duas pesagens</span>
+                </>
+              ) : (
+                <span className="texto-suave">Precisa de animais com duas pesagens válidas</span>
+              )}
+            </Dado>
+            <Dado rotulo="Última pesagem">
+              {resumo.ultimaPesagem ? (
+                <>
+                  {data(resumo.ultimaPesagem.data)}
+                  <span className="texto-suave"> · {contagemAnimais(resumo.ultimaPesagem.animais).toLowerCase()}</span>
+                </>
+              ) : (
+                <span className="texto-suave">Sem pesagem</span>
+              )}
             </Dado>
             <Dado rotulo="Consumo de ração">
               <span className="valor-dado">{kg(consumo.totalKg)}</span>

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Lote } from "../lib/tipos.ts";
-import { FILTROS_PADRAO, lerFiltros, montarQuery, trocarFiltro, lotesDaEspecie, opcoesSemApi } from "../lib/filtros.ts";
+import { FILTROS_PADRAO, lerFiltros, montarQuery, montarQueryEm, trocarFiltro, lotesDaEspecie, opcoesSemApi } from "../lib/filtros.ts";
 
 const LOTES: Lote[] = [
   { id: 1, nome: "Recria bovinos", especie: "bovino" },
@@ -93,4 +93,10 @@ test("opções dos selects desligados mostram o filtro da URL", () => {
   assert.equal(o.especies.find((e) => e.valor === "ovino")?.rotulo, "Ovinos");
   assert.deepEqual(o.lotes, []);
   assert.deepEqual(opcoesSemApi({ periodo: 30, especie: null, lote: 7 }).lotes, [{ id: 7, nome: "Lote 7" }]);
+});
+
+test("montarQueryEm: mesma query em outra página (Pesagens)", () => {
+  assert.equal(montarQueryEm("/", { periodo: 90, especie: null, lote: null }), "/?periodo=90");
+  assert.equal(montarQueryEm("/pesagens", FILTROS_PADRAO), "/pesagens");
+  assert.equal(montarQueryEm("/pesagens", { periodo: 365, especie: "ovino", lote: 3 }), "/pesagens?periodo=365&especie=ovino&lote=3");
 });

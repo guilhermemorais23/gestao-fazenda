@@ -47,6 +47,12 @@ export function montarQuery(f: Filtros): string {
   return q ? `/?${q}` : "/";
 }
 
+/** A mesma query em outra página: "/pesagens?periodo=90". */
+export function montarQueryEm(base: string, f: Filtros): string {
+  const q = montarQuery(f);
+  return base === "/" ? q : base + q.slice(1);
+}
+
 /** Novo conjunto de filtros depois de trocar um select. Trocar a espécie limpa o lote. */
 export function trocarFiltro(atual: Filtros, campo: CampoFiltro, valor: string): Filtros {
   if (campo === "periodo") return { ...atual, periodo: lerPeriodo(valor) };

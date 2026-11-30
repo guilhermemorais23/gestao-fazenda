@@ -2,7 +2,7 @@
 
 import { useOptimistic, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { lotesDaEspecie, montarQuery, opcoesSemApi, trocarFiltro } from "../lib/filtros.ts";
+import { lotesDaEspecie, montarQueryEm, opcoesSemApi, trocarFiltro } from "../lib/filtros.ts";
 import type { CampoFiltro, Filtros as ValoresFiltro } from "../lib/filtros.ts";
 import type { OpcoesFiltro } from "../lib/tipos.ts";
 
@@ -11,11 +11,13 @@ type Props = {
   opcoes: OpcoesFiltro | null;
   /** Filtros que a página leu da URL. */
   atuais: ValoresFiltro;
+  /** Página que recebe os filtros (padrão: o Dashboard, "/"). */
+  base?: string;
 };
 
 // Trocar um select muda a URL na hora (sem botão "Aplicar"); a página do servidor
 // lê a URL nova e busca os números. Enquanto isso o select já mostra a escolha nova.
-export default function Filtros({ opcoes, atuais }: Props) {
+export default function Filtros({ opcoes, atuais, base = "/" }: Props) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
   const [mostrado, mostrar] = useOptimistic(atuais);
@@ -24,7 +26,7 @@ export default function Filtros({ opcoes, atuais }: Props) {
     const novo = trocarFiltro(mostrado, campo, valor);
     iniciar(() => {
       mostrar(novo);
-      router.push(montarQuery(novo), { scroll: false });
+      router.push(montarQueryEm(base, novo), { scroll: false });
     });
   }
 

@@ -42,7 +42,7 @@ export const MENU: ItemMenu[] = [
 ];
 
 /** Páginas que já têm tela própria (não passam pela página "Em construção"). */
-export const PAGINAS_PRONTAS: readonly string[] = ["/", "/animais", "/lotes", "/locais"];
+export const PAGINAS_PRONTAS: readonly string[] = ["/", "/animais", "/lotes", "/pesagens", "/locais"];
 
 export type RotaEmConstrucao = { slug: string[]; rotulo: string; parte: number; resumo: string };
 

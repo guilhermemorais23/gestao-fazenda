@@ -27,3 +27,16 @@ test("404 e os outros erros", () => {
   assert.deepEqual(interpretarResposta(413, { erro: "Dados grandes demais (máximo 16 KB)." }), { tipo: "erro", erro: "Dados grandes demais (máximo 16 KB)." });
   assert.deepEqual(interpretarResposta(415, null), { tipo: "erro", erro: null });
 });
+
+test("409 da pesagem (D2): pede confirmação com os avisos, só textos", () => {
+  const r = interpretarResposta(409, { erro: "Peso muito diferente do esperado.", avisos: { "BOI-001": "GMD alto.", x: 2 }, precisaConfirmar: true });
+  assert.equal(r.tipo, "confirmar");
+  if (r.tipo !== "confirmar") return;
+  assert.equal(r.erro, "Peso muito diferente do esperado.");
+  assert.deepEqual({ ...r.avisos }, { "BOI-001": "GMD alto." });
+});
+
+test("409 sem pedido de confirmação: a mensagem do conflito", () => {
+  assert.deepEqual(interpretarResposta(409, { erro: "Esta pesagem já foi anulada." }), { tipo: "erro", erro: "Esta pesagem já foi anulada." });
+  assert.deepEqual(interpretarResposta(409, { avisos: { a: "b" } }), { tipo: "erro", erro: null });
+});

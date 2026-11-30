@@ -284,6 +284,7 @@ test("textos de apoio", () => {
   assert.equal(contagemAnimais(0), "Nenhum animal");
   assert.equal(avisoSalvo("criado"), "Animal cadastrado.");
   assert.equal(avisoSalvo("editado"), "Alterações salvas.");
+  assert.equal(avisoSalvo("pesagem"), "Pesagem registrada.");
   assert.equal(avisoSalvo("x"), null);
   assert.equal(avisoSalvo(undefined), null);
   assert.equal(rotuloCategoria("egua"), "Égua");

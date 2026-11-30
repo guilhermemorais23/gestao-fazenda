@@ -24,8 +24,11 @@ export default async function NovoAnimal() {
       <header className="cabecalho">
         <h1>Novo animal</h1>
         <p className="texto-suave">
-          Cadastro direto de um animal que já está na fazenda (nascimento, transferência ou outro). Compra entra pela Entrada de animal
-          (Parte 5).
+          Cadastro direto de um animal que já está na fazenda (nascimento, transferência ou outro). Compra entra pela{" "}
+          <Link href="/animais/entrada" className="link-acao">
+            Nova entrada
+          </Link>
+          , que lança a despesa no financeiro.
         </p>
       </header>
       {opcoes && todos ? (
