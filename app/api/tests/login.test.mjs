@@ -102,3 +102,35 @@ test("permissões em função pura: admin tudo; campo lê lotes mas não cria", 
   assert.equal(podeAcessar(campo, "POST", "/api/movimentacoes"), true);
   assert.equal(podeAcessar(campo, "POST", "/api/estoque/consumos"), true);
 });
+
+test("campo: maiúscula, barra no fim e %XX não furam a permissão (revisão de segurança)", async () => {
+  const s = await subir({ auth: true });
+  const c = await entrarComo(s, "campo", "fazenda-campo");
+  for (const rota of ["/api/FINANCEIRO", "/api/Financeiro/opcoes", "/api/Vendas", "/api/Equipe", "/api/relatorios/financeiro/", "/api/relatorios/financeiro.csv/", "/api/relatorios/financeiro%2Ecsv", "/api/relatorios/financeir%6F", "/api/relatorios/custos/", "/api/relatorios/%E0%A4%A"]) {
+    assert.equal((await get(s, rota, c)).status, 403, rota);
+  }
+  for (const rota of ["/api/animais/", "/api/Animais", "/api/LOTES", "/api/lotes/", "/api/Locais", "/api/estoque/Produtos", "/api/Entradas", "/api/Equipe/ponto"]) {
+    assert.equal((await enviar(s, "POST", rota, {}, "application/json", c)).status, 403, rota);
+  }
+});
+
+test("permissões em função pura: caminho é normalizado antes de comparar", () => {
+  const campo = { perfil: "campo" };
+  assert.equal(podeAcessar(campo, "GET", "/api/FINANCEIRO/"), false);
+  assert.equal(podeAcessar(campo, "GET", "/api/relatorios/custos%2ecsv"), false);
+  assert.equal(podeAcessar(campo, "GET", "/api/%zz"), false);
+  assert.equal(podeAcessar(campo, "POST", "/api/Lotes//"), false);
+  assert.equal(podeAcessar(campo, "GET", "/api/Lotes/"), true);
+});
+
+test("freio do login conta por login: erro de um não trava o outro, e o login certo zera", async () => {
+  const s = await subir({ auth: true });
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await enviar(s, "POST", "/api/login", { login: "admin", senha: "errada" })).status, 401);
+  }
+  assert.equal((await enviar(s, "POST", "/api/login", { login: "admin", senha: "fazenda-admin" })).status, 429);
+  assert.equal((await enviar(s, "POST", "/api/login", { login: "campo", senha: "fazenda-campo" })).status, 200);
+  for (let i = 0; i < 9; i++) await enviar(s, "POST", "/api/login", { login: "campo", senha: "errada" });
+  assert.equal((await enviar(s, "POST", "/api/login", { login: "campo", senha: "fazenda-campo" })).status, 200);
+  assert.equal((await enviar(s, "POST", "/api/login", { login: "campo", senha: "errada" })).status, 401, "a conta zerou com o login certo");
+});

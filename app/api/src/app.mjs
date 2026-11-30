@@ -70,7 +70,8 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
 
   // ---------- Login (Parte 8) ----------
 
-  // Tentativas erradas por IP: no máximo 10 a cada 5 minutos (freio simples contra chute de senha).
+  // Tentativas erradas por login + IP: no máximo 10 a cada 5 minutos (freio simples contra chute
+  // de senha). Por login porque tudo chega pelo Next com o mesmo IP; o login certo zera a conta.
   const falhas = new Map();
   const JANELA_MS = 5 * 60_000;
   const bloqueado = (ip) => {
@@ -87,18 +88,19 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
     }
     next();
   }, express.json({ limit: "2kb", type: "application/json" }), (req, res) => {
-    const ip = req.socket.remoteAddress ?? "?";
+    const b = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+    const ip = `${req.socket.remoteAddress ?? "?"}|${typeof b.login === "string" ? b.login.trim().toLowerCase().slice(0, 60) : ""}`;
     if (bloqueado(ip)) {
       res.status(429).json({ erro: "Muitas tentativas. Espere alguns minutos e tente de novo." });
       return;
     }
-    const b = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
     const r = entrar(db, b.login, b.senha, agora());
     if (!r.ok) {
       falhas.get(ip).push(Date.now());
       res.status(401).json({ erro: "Login ou senha incorretos." });
       return;
     }
+    falhas.delete(ip);
     console.log(`[api] login: ${r.usuario.login}`);
     res.set("set-cookie", cookieSessao(r.token)).set("cache-control", "no-store").json({ usuario: r.usuario });
   });
@@ -771,6 +773,10 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
     }
     if (!v.ok) {
       res.status(400).json({ erro: v.erro });
+      return;
+    }
+    if (v.relatorio.dinheiro && !ehAdmin(req)) {
+      res.status(403).json({ erro: "Seu perfil não tem acesso a esta função." });
       return;
     }
     const rel = gerarRelatorio(db, v.relatorio, v.periodo, hoje());

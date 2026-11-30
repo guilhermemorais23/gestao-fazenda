@@ -99,8 +99,23 @@ const SO_ADMIN = [
 // Campo não grava nestes (pode ler).
 const ESCRITA_ADMIN = [/^\/api\/animais$/, /^\/api\/animais\/[^/]+$/, /^\/api\/entradas(\/|$)/, /^\/api\/lotes$/, /^\/api\/lotes\/\d+$/, /^\/api\/locais(\/|$)/, /^\/api\/estoque\/(entradas|produtos)(\/|$)/];
 
-export function podeAcessar(usuario, metodo, caminho) {
+// O Express casa rota sem diferenciar maiúsculas, aceita barra no fim e decodifica %XX:
+// a checagem compara o caminho na mesma forma ("/api/Financeiro/" = "/api/financeiro").
+export function normalizarCaminho(caminho) {
+  let c;
+  try {
+    c = decodeURIComponent(String(caminho));
+  } catch {
+    return null;
+  }
+  c = c.toLowerCase().replace(/\/+$/, "");
+  return c === "" ? "/" : c;
+}
+
+export function podeAcessar(usuario, metodo, caminhoCru) {
   if (usuario.perfil === "administrador") return true;
+  const caminho = normalizarCaminho(caminhoCru);
+  if (caminho === null) return false;
   if (SO_ADMIN.some((r) => r.test(caminho))) return false;
   if (metodo !== "GET" && metodo !== "HEAD" && ESCRITA_ADMIN.some((r) => r.test(caminho))) return false;
   return true;
