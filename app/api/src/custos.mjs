@@ -3,7 +3,7 @@
 // não há dupla contagem com o caixa. "Outros" = despesas manuais não canceladas ligadas ao animal
 // (inteiras) ou ao lote (rateio por cabeça entre quem estava no lote naquele dia).
 import { ratear } from "./regras.mjs";
-import { custoAlimentacaoDoAnimal, custoAlimentacaoDoLote, presenca } from "./estoque.mjs";
+import { consumosEmOrdem, custoAlimentacaoDoAnimal, custoAlimentacaoDoLote, presenca } from "./estoque.mjs";
 
 export const NOTA_CUSTO =
   "Estimado: aquisição pelo rateio exato da compra; alimentação e custos do lote divididos pelos animais que estavam nele no dia. Despesas indiretas (salários, energia, estrutura) não entram.";
@@ -36,19 +36,32 @@ function parteNoLote(pres, animalId, loteId, data, custo) {
   return i < 0 ? 0 : ratear(custo, ids.length)[i];
 }
 
-export function custoDoAnimal(db, animalId) {
+/** Leituras que valem para todos os animais: o relatório de custos monta uma vez e reaproveita. */
+export function contextoDeCustos(db) {
+  return {
+    pres: presenca(db),
+    consumos: consumosEmOrdem(db),
+    sanitarios: eventosSanitarios(db),
+    outros: db.prepare(`${SQL_OUTROS} ORDER BY l.data_competencia, l.id`).all(),
+  };
+}
+
+export function custoDoAnimal(db, animalId, ctx = null) {
   const a = db.prepare("SELECT id, custo_aquisicao_centavos, status FROM animais WHERE id = ?").get(animalId);
   if (!a) return null;
-  const pres = presenca(db);
-  const alimentacao = custoAlimentacaoDoAnimal(db, animalId);
+  const pres = ctx?.pres ?? presenca(db);
+  const alimentacao = custoAlimentacaoDoAnimal(db, animalId, { pres, consumos: ctx?.consumos });
 
   const outros = [];
-  for (const l of db.prepare(`${SQL_OUTROS} AND (l.animal_id = ? OR l.lote_id IS NOT NULL) ORDER BY l.data_competencia, l.id`).all(animalId)) {
+  const candidatos = ctx
+    ? ctx.outros.filter((l) => l.animal_id === animalId || l.lote_id !== null)
+    : db.prepare(`${SQL_OUTROS} AND (l.animal_id = ? OR l.lote_id IS NOT NULL) ORDER BY l.data_competencia, l.id`).all(animalId);
+  for (const l of candidatos) {
     const valor = l.animal_id === animalId ? l.valor_centavos : l.lote_id !== null ? parteNoLote(pres, animalId, l.lote_id, l.data, l.valor_centavos) : 0;
     if (valor > 0) outros.push({ lancamentoId: l.id, data: l.data, categoria: l.categoria, descricao: l.descricao, valorCentavos: valor, rateado: l.animal_id !== animalId });
   }
   const sanidade = [];
-  for (const e of eventosSanitarios(db)) {
+  for (const e of ctx?.sanitarios ?? eventosSanitarios(db)) {
     const valor = e.animal_id === animalId ? e.custo : e.lote_id !== null ? parteNoLote(pres, animalId, e.lote_id, e.data, e.custo) : 0;
     if (valor > 0) sanidade.push({ eventoId: e.id, data: e.data, tipo: e.tipo, produto: e.produto, valorCentavos: valor, rateado: e.animal_id !== animalId });
   }

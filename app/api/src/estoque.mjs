@@ -118,9 +118,16 @@ export function presenca(db) {
     return { id: a.id, a: { data_entrada: a.data_entrada, data_saida: a.data_saida, lote_inicial: ms.length ? ms[0].lote_origem_id : a.lote_id }, ms };
   });
   const porId = new Map(lista.map((x) => [x.id, x]));
+  // Acerto de desempenho: a mesma pergunta (lote, dia) se repete para cada animal e cada consumo;
+  // guarda a resposta enquanto este objeto existir (ele é montado de novo a cada leitura do banco).
+  const memo = new Map();
   return {
     // Ids em ordem crescente: é a ordem do rateio exato (o primeiro recebe o centavo que sobra).
-    animaisNoLote: (loteId, data) => lista.filter((x) => loteNoDia(x.a, x.ms, data) === loteId).map((x) => x.id),
+    animaisNoLote: (loteId, data) => {
+      const chave = `${loteId}|${data}`;
+      if (!memo.has(chave)) memo.set(chave, Object.freeze(lista.filter((x) => loteNoDia(x.a, x.ms, data) === loteId).map((x) => x.id)));
+      return memo.get(chave);
+    },
     loteDoAnimal: (animalId, data) => {
       const x = porId.get(animalId);
       return x ? loteNoDia(x.a, x.ms, data) : null;
@@ -485,12 +492,19 @@ export function listarAlimentacao(db, filtros, hoje) {
 
 // D3: parte estimada do animal = soma, em cada consumo do lote em que ele estava naquele dia,
 // do custo dividido pelos animais do lote no dia (rateio exato: as partes somam o custo).
-export function custoAlimentacaoDoAnimal(db, animalId) {
-  const pres = presenca(db);
+/** Todos os consumos, do mais antigo para o mais novo (base do custo de alimentação por animal). */
+export function consumosEmOrdem(db) {
+  return db.prepare(`${SQL_CONSUMOS} ORDER BY m.data, m.id`).all();
+}
+
+// ctx (opcional) = { pres, consumos } já lidos: o relatório de custos passa os mesmos para todos os
+// animais em vez de reler o banco a cada um. O resultado é o mesmo.
+export function custoAlimentacaoDoAnimal(db, animalId, ctx = {}) {
+  const pres = ctx.pres ?? presenca(db);
   const porLote = new Map();
   let total = 0;
   let fornecimentos = 0;
-  for (const m of db.prepare(`${SQL_CONSUMOS} ORDER BY m.data, m.id`).all()) {
+  for (const m of ctx.consumos ?? consumosEmOrdem(db)) {
     if (pres.loteDoAnimal(animalId, m.data) !== m.lote_id) continue;
     const ids = pres.animaisNoLote(m.lote_id, m.data);
     const parte = ratear(m.custo_centavos, ids.length)[ids.indexOf(animalId)];

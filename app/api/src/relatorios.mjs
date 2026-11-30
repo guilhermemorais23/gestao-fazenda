@@ -1,7 +1,7 @@
 // Relatórios (Parte 8, spec 19): 8 relatórios na tela e em CSV. Só leitura.
 // CSV com ";" e vírgula decimal (Excel em português), UTF-8 com BOM, e proteção contra fórmula:
 // célula que começa com = + - @ (ou tab/CR) ganha um apóstrofo na frente.
-import { custoDoAnimal, custosPorLote } from "./custos.mjs";
+import { contextoDeCustos, custoDoAnimal, custosPorLote } from "./custos.mjs";
 import { CATEGORIAS, ESPECIES, dataBR, somarDias } from "./regras.mjs";
 import { TIPOS_MANEJO } from "./regras-manejo.mjs";
 
@@ -159,11 +159,12 @@ const GERADORES = {
       outros: l.outrosCentavos,
       total: l.totalCentavos,
     }));
+    const ctx = contextoDeCustos(db);
     const animais = db
       .prepare("SELECT a.id, a.codigo, l.nome AS lote FROM animais a LEFT JOIN lotes l ON l.id = a.lote_id WHERE a.status = 'ativo' ORDER BY a.codigo")
       .all()
       .map((a) => {
-        const c = custoDoAnimal(db, a.id);
+        const c = custoDoAnimal(db, a.id, ctx);
         return { nivel: "Animal", nome: a.codigo, lote: a.lote, aquisicao: c.aquisicaoCentavos, alimentacao: c.alimentacaoCentavos, sanidade: c.sanidadeCentavos, outros: c.outrosCentavos, total: c.totalCentavos };
       });
     return {
