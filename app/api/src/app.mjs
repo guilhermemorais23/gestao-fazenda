@@ -28,6 +28,7 @@ import { criarFuncionario, criarTarefa, detalheFuncionario, detalheTarefa, edita
 import { listarAlertas, mudarStatusAlerta } from "./alertas.mjs";
 import { validarFiltrosAlertas } from "./regras-manejo.mjs";
 import { RELATORIOS, gerarRelatorio, paraCsv, validarRelatorio } from "./relatorios.mjs";
+import { montarConfiguracoes } from "./configuracoes.mjs";
 
 const LIMITE_CORPO = "16kb";
 // Entrada em grupo: 200 linhas de animal com brinco e nome passam de 16 KB.
@@ -786,6 +787,11 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
     }
     const nome = `${v.relatorio.chave}-${hoje()}.csv`;
     res.set("content-type", "text/csv; charset=utf-8").set("content-disposition", `attachment; filename="${nome}"`).set("x-content-type-options", "nosniff").send(paraCsv(rel));
+  });
+
+  // Parte 9: Configurações e integrações, só leitura (o histórico só para o Administrador).
+  app.get("/api/configuracoes", (req, res) => {
+    res.json(montarConfiguracoes(db, { admin: ehAdmin(req) }));
   });
 
   app.use((_req, res) => {
