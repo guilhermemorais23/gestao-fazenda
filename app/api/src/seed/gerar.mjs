@@ -374,6 +374,40 @@ export function gerarDadosDemo(dataReferencia) {
     usuario: "demo",
     registrado_em: `${l.data_competencia}T12:00:00.000Z`,
   }));
+  // Acerto da demo (30/11, pedido do usuário): sem outras receitas, o resultado de 30 dias
+  // abria negativo e passava a ideia de prejuízo. Entram receitas manuais comuns numa fazenda
+  // (arrendamento de pasto e venda de esterco), com ids NO FIM da lista: nenhum id antigo muda.
+  // O teste parte2-igual tira exatamente estas linhas e confere que o resto ficou igual.
+  const receitasExtras = [
+    [-100, "Outras receitas", "Arrendamento de pasto (vizinho, fictício)", 450_000, "Sítio Boa Vista (fictício)"],
+    [-70, "Outras receitas", "Arrendamento de pasto (vizinho, fictício)", 450_000, "Sítio Boa Vista (fictício)"],
+    [-40, "Outras receitas", "Arrendamento de pasto (vizinho, fictício)", 450_000, "Sítio Boa Vista (fictício)"],
+    [-18, "Venda de produtos", "Venda de esterco curtido", 135_000, "Horta Campo Verde (fictícia)"],
+    [-10, "Outras receitas", "Arrendamento de pasto (vizinho, fictício)", 450_000, "Sítio Boa Vista (fictício)"],
+  ];
+  for (const [d, categoria, descricao, valor, contraparte] of receitasExtras) {
+    lancamentos.push({
+      id: lancamentos.length + 1,
+      tipo: "receita",
+      categoria,
+      descricao,
+      valor_centavos: valor,
+      data_competencia: dia(d),
+      origem: "manual",
+      movimentacao_id: null,
+      animal_id: null,
+      lote_id: null,
+      entrada_id: null,
+      status: "pago",
+      data_pagamento: dia(d),
+      forma_pagamento: "pix",
+      contraparte,
+      observacao: null,
+      venda_id: null,
+      usuario: "demo",
+      registrado_em: `${dia(d)}T12:00:00.000Z`,
+    });
+  }
   const compraGarrotes = lancamentos.find((l) => l.origem === "compra_animais");
   const garrotes = animais.filter((a) => a.origem_entrada === "compra");
   // Parte 5: a compra que já existia vira UMA entrada, ligada à mesma despesa. Rateio exato

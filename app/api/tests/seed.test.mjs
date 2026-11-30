@@ -250,7 +250,9 @@ test("sem dupla contagem: 1 receita de venda ligada ao BOI-040 e 1 despesa da co
   assert.equal(vendas.length, 1);
   assert.equal(vendas[0].codigo, "BOI-040");
   assert.equal(vendas[0].tipo, "receita");
-  assert.equal(um("SELECT COUNT(*) n FROM lancamentos WHERE tipo = 'receita'").n, 1);
+  // Receita de venda de animal é só uma; as outras 5 são manuais (arrendamento e esterco, acerto da demo).
+  assert.equal(um("SELECT COUNT(*) n FROM lancamentos WHERE tipo = 'receita' AND origem <> 'manual'").n, 1);
+  assert.equal(um("SELECT COUNT(*) n FROM lancamentos WHERE tipo = 'receita' AND origem = 'manual'").n, 5);
   assert.equal(vendas[0].data_competencia, um("SELECT data_saida d FROM animais WHERE codigo = 'BOI-040'").d);
 
   const compras = todos("SELECT l.*, lo.nome lote FROM lancamentos l LEFT JOIN lotes lo ON lo.id = l.lote_id WHERE l.origem = 'compra_animais'");

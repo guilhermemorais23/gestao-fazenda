@@ -14,7 +14,13 @@ let db;
 
 before(() => {
   db = abrirBanco(":memory:");
-  aplicarSeed(db, gerarDadosDemo(HOJE));
+  // Acerto da demo (30/11, autorizado pelo usuário: "o resultado dos filtros negativo 30 dias,
+  // arrume"): o seed ganhou receitas manuais (arrendamento e esterco), com ids no fim da lista.
+  // Aqui elas saem, e o resto do Dashboard tem que continuar idêntico. Os números novos são
+  // conferidos em dashboard.test.mjs ("resultado de 30 dias positivo").
+  const dados = gerarDadosDemo(HOJE);
+  dados.lancamentos = dados.lancamentos.filter((l) => !(l.tipo === "receita" && l.origem === "manual"));
+  aplicarSeed(db, dados);
 });
 
 const painel = (periodo, especie = null, lote = null) => montarDashboard(db, { periodo, especie, lote }, HOJE);

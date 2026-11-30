@@ -431,6 +431,7 @@ a {
   gap: 4px;
   flex: 1 1 150px;
   max-width: 220px;
+  min-width: 0;
 }
 
 .filtro label {
@@ -440,6 +441,9 @@ a {
 }
 
 .filtro select {
+  /* Opção longa ("Em aberto (previsto ou pendente)") não alarga o campo por cima do vizinho. */
+  width: 100%;
+  min-width: 0;
   min-height: 44px;
   padding: 8px 10px;
   border: 1px solid var(--borda);
