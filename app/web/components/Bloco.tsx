@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Recolhivel from "./Recolhivel";
 
 type Props = { titulo: string; descricao: string; nota?: string; recolhivel?: boolean; children: ReactNode };
 
@@ -6,14 +7,18 @@ export default function Bloco({ titulo, descricao, nota, recolhivel = false, chi
   // Recolhível (Dashboard simples): fechado, vira um botão com o título; abre ao tocar.
   if (recolhivel) {
     return (
-      <details className="bloco bloco-recolhivel bloco-botao">
-        <summary>
-          <h3>{titulo}</h3>
-          <span className="bloco-descricao">{descricao}</span>
-        </summary>
+      <Recolhivel
+        className="bloco bloco-recolhivel bloco-botao"
+        resumo={
+          <>
+            <h3>{titulo}</h3>
+            <span className="bloco-descricao">{descricao}</span>
+          </>
+        }
+      >
         {nota ? <p className="bloco-nota">{nota}</p> : null}
         {children}
-      </details>
+      </Recolhivel>
     );
   }
   return (

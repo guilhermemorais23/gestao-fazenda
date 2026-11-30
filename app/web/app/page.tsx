@@ -5,6 +5,7 @@ import type { ParametrosUrl } from "../lib/filtros.ts";
 import { data, numero } from "../lib/formato.ts";
 import { descricaoDoPeso, notaDoPeso } from "../lib/peso.ts";
 import Bloco, { SemDados } from "../components/Bloco";
+import Recolhivel from "../components/Recolhivel";
 import CardIndicador from "../components/CardIndicador";
 import Filtros from "../components/Filtros";
 import Linha from "../components/graficos/Linha";
@@ -73,14 +74,13 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
           ))}
         </div>
         {/* Dashboard simples: o resto dos números fica a um toque, sem encher a tela. */}
-        <details className="mais-numeros">
-          <summary>Ver mais números ({CARDS.length - CARDS_PRINCIPAIS.length})</summary>
+        <Recolhivel className="mais-numeros" resumo={`Ver mais números (${CARDS.length - CARDS_PRINCIPAIS.length})`}>
           <div className="grade-cards">
             {CARDS.filter((c) => !CARDS_PRINCIPAIS.includes(c.chave)).map((card) => (
               <CardIndicador key={card.chave} titulo={card.titulo} dica={dicaDoCard(card, filtros)} valor={valores[card.chave]} />
             ))}
           </div>
-        </details>
+        </Recolhivel>
       </section>
 
       <section aria-labelledby="titulo-blocos">

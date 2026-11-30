@@ -8,6 +8,7 @@ import { data, kg, numero } from "../../lib/formato.ts";
 import { hrefPesarLote, hrefRegistrarPesagem, rotuloTipoPesagem } from "../../lib/pesagens.ts";
 import Filtros from "../../components/Filtros";
 import Paginacao from "../../components/Paginacao";
+import Recolhivel from "../../components/Recolhivel";
 import { lerPaginaUrl } from "../../lib/paginacao.ts";
 import BotaoVoltar from "../../components/BotaoVoltar";
 
@@ -89,10 +90,7 @@ export default async function Pesagens({ searchParams }: { searchParams: Promise
             </div>
           </section>
 
-          <details className="bloco bloco-recolhivel" open>
-            <summary>
-              <h2 id="t-lista">Pesagens do período ({numero(lista.total)})</h2>
-            </summary>
+          <Recolhivel className="bloco bloco-recolhivel" aberto resumo={<h2 id="t-lista">Pesagens do período ({numero(lista.total)})</h2>}>
             {lista.itens.length === 0 ? (
               <p className="lista-vazia">Nenhuma pesagem com esses filtros.</p>
             ) : (
@@ -142,7 +140,7 @@ export default async function Pesagens({ searchParams }: { searchParams: Promise
             )}
             {pagina ? <Paginacao p={pagina} base="/pesagens" params={params} /> : null}
             <p className="bloco-descricao">GMD = (peso − peso anterior válido) ÷ dias entre as pesagens. A pesagem anulada não entra no GMD nem no peso médio.</p>
-          </details>
+          </Recolhivel>
 
           <section className="bloco" aria-labelledby="pesar-lote" id="pesar-lote-bloco">
             <h2 id="pesar-lote" tabIndex={-1}>
