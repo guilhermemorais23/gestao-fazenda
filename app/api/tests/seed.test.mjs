@@ -453,10 +453,10 @@ test("seed: genealogia (6 ovinos jovens + EQU-008) válida pelas regras do cadas
   assert.deepEqual(filhos.filter((f) => f.especie === "ovino").map((f) => f.codigo), jovens);
 });
 
-test("seed: pesagem no dia da entrada é do tipo 'entrada'; as outras são 'rotina'", () => {
+test("seed: pesagem no dia da entrada é do tipo 'entrada'; as outras são 'acompanhamento'", () => {
   const r = todos(`SELECT p.tipo, (p.data = a.data_entrada) no_dia, COUNT(*) n FROM pesagens p JOIN animais a ON a.id = p.animal_id
                     GROUP BY p.tipo, no_dia ORDER BY p.tipo`);
-  assert.deepEqual(r.map((x) => [x.tipo, x.no_dia, x.n]), [["entrada", 1, 60], ["rotina", 0, 245]]);
+  assert.deepEqual(r.map((x) => [x.tipo, x.no_dia, x.n]), [["acompanhamento", 0, 245], ["entrada", 1, 60]]);
 });
 
 test("seed: o sorteio não mudou — só a data de nascimento do EQU-008 foi acertada para depois dos pais", () => {
@@ -482,7 +482,7 @@ test("banco da Parte 2 (esquema v1) é recriado vazio no esquema atual e recebe 
 // ---------- Parte 4: lotes, locais e movimentações de animal (esquema v3) ----------
 
 test("esquema v3: campos de lote e local da spec 6 e tabela movimentacoes_animal", () => {
-  assert.equal(VERSAO_ESQUEMA, 3);
+  assert.ok(VERSAO_ESQUEMA >= 3);
   const col = (t) => todos(`PRAGMA table_info(${t})`).map((c) => c.name);
   assert.deepEqual(col("lotes"), ["id", "nome", "especie", "objetivo", "data_formacao", "local_id", "responsavel", "observacoes", "status"]);
   assert.deepEqual(col("locais"), ["id", "nome", "tipo", "capacidade", "area_ha", "status", "observacoes"]);
@@ -525,8 +525,65 @@ test("banco da Parte 3 (esquema v2) é recriado no v3 e recebe o seed com as mov
   aplicarSeed(v2, dados);
   v2.exec("PRAGMA user_version = 2");
   assert.equal(prepararEsquema(v2), true);
-  assert.equal(v2.prepare("PRAGMA user_version").get().user_version, 3);
+  assert.equal(v2.prepare("PRAGMA user_version").get().user_version, VERSAO_ESQUEMA);
   assert.equal(prepararDemo(v2, DATA), true);
   assert.equal(v2.prepare("SELECT COUNT(*) n FROM movimentacoes_animal").get().n, 10);
   v2.close();
+});
+
+// ---------- Parte 5: entradas e pesagem manual (esquema v4) ----------
+
+test("esquema v4: tabela entradas, ligação da compra e campos novos da pesagem", () => {
+  assert.equal(VERSAO_ESQUEMA, 4);
+  const col = (t) => todos(`PRAGMA table_info(${t})`).map((c) => c.name);
+  assert.deepEqual(col("entradas"), [
+    "id", "tipo", "data", "especie", "lote_id", "local_id", "fornecedor", "responsavel", "documento", "observacoes", "valor_total_centavos", "usuario", "registrado_em",
+  ]);
+  assert.ok(col("lancamentos").includes("entrada_id"));
+  for (const c of ["entrada_id", "custo_aquisicao_centavos"]) assert.ok(col("animais").includes(c), c);
+  for (const c of ["equipamento", "responsavel", "observacao", "origem_dado", "usuario", "registrado_em", "discrepancia_confirmada", "anulada_em", "anulada_motivo", "anulada_por"]) {
+    assert.ok(col("pesagens").includes(c), c);
+  }
+  // Compra precisa de valor; nascimento não tem valor; tipo de pesagem antigo é recusado.
+  const ent = (o) =>
+    db.prepare("INSERT INTO entradas (tipo, data, especie, local_id, valor_total_centavos, usuario, registrado_em) VALUES (:tipo, :data, 'bovino', 1, :valor, 'demo', 'x')")
+      .run({ tipo: "compra", data: DATA, valor: null, ...o });
+  assert.throws(() => ent({}), /CHECK/);
+  assert.throws(() => ent({ valor: 0 }), /CHECK/);
+  assert.throws(() => ent({ tipo: "nascimento", valor: 100 }), /CHECK/);
+  assert.throws(() => ent({ valor: 1.5 }), /CHECK/);
+  assert.throws(() => db.prepare("INSERT INTO pesagens (animal_id, data, peso_kg, tipo) VALUES (1, ?, 10, 'rotina')").run(DATA), /CHECK/);
+  // Uma pesagem válida por animal por dia.
+  const dia = um("SELECT data FROM pesagens WHERE animal_id = 1 LIMIT 1").data;
+  assert.throws(() => db.prepare("INSERT INTO pesagens (animal_id, data, peso_kg) VALUES (1, ?, 10)").run(dia), /UNIQUE/);
+  // Compra sem entrada é recusada; uma entrada tem no máximo uma despesa.
+  const lanc = (entrada) =>
+    db.prepare("INSERT INTO lancamentos (tipo, categoria, descricao, valor_centavos, data_competencia, origem, entrada_id) VALUES ('despesa', 'Compra de animais', 'x', 1, ?, 'compra_animais', ?)").run(DATA, entrada);
+  assert.throws(() => lanc(null), /CHECK/);
+  assert.throws(() => lanc(1), /UNIQUE/);
+  assert.equal(um("SELECT COUNT(*) n FROM entradas").n, 1);
+});
+
+test("seed v4: entrada dos garrotes ligada à despesa existente; custo de aquisição 3.200,00 cada; nada mais mudou", () => {
+  const e = todos("SELECT * FROM entradas");
+  assert.equal(e.length, 1);
+  const compra = um("SELECT * FROM lancamentos WHERE origem = 'compra_animais'");
+  assert.equal(compra.entrada_id, e[0].id);
+  assert.equal(compra.valor_centavos, 3_200_000);
+  assert.equal(compra.lote_id, 2);
+  assert.deepEqual([e[0].tipo, e[0].data, e[0].especie, e[0].lote_id, e[0].local_id, e[0].valor_total_centavos], ["compra", compra.data_competencia, "bovino", 2, 5, 3_200_000]);
+  assert.equal(um("SELECT COUNT(*) n FROM animais WHERE entrada_id = ? AND compra_lancamento_id = ? AND custo_aquisicao_centavos = 320000", e[0].id, compra.id).n, 10);
+  assert.equal(um("SELECT COUNT(*) n FROM animais WHERE entrada_id IS NULL AND custo_aquisicao_centavos IS NULL").n, 58);
+  assert.equal(um("SELECT COUNT(*) n FROM pesagens WHERE anulada_em IS NOT NULL OR discrepancia_confirmada <> 0 OR origem_dado <> 'manual'").n, 0);
+});
+
+test("banco da Parte 4 (esquema v3) é recriado no v4 e recebe o seed com a entrada", () => {
+  const v3 = abrirBanco(":memory:");
+  aplicarSeed(v3, dados);
+  v3.exec("PRAGMA user_version = 3");
+  assert.equal(prepararEsquema(v3), true);
+  assert.equal(v3.prepare("PRAGMA user_version").get().user_version, 4);
+  assert.equal(prepararDemo(v3, DATA), true);
+  assert.equal(v3.prepare("SELECT COUNT(*) n FROM entradas").get().n, 1);
+  v3.close();
 });

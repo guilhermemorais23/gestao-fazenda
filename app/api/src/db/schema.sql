@@ -1,4 +1,4 @@
--- Esquema da demo (versão 3, Parte 4). Só dados fictícios: o banco é descartável.
+-- Esquema da demo (versão 4, Parte 5). Só dados fictícios: o banco é descartável.
 -- Dinheiro em centavos inteiros; peso em kg (uma casa decimal); datas "AAAA-MM-DD".
 -- Nada de saldo ou peso "pronto": tudo é calculado das movimentações e pesagens.
 
@@ -37,6 +37,26 @@ CREATE TABLE lotes (
   status        TEXT NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'encerrado'))
 );
 
+-- Entrada de animal (Parte 5, spec 12.1): um registro por evento (compra, nascimento ou
+-- transferência de outra fazenda), de um ou de vários animais. Cada animal aponta para a sua
+-- entrada. A compra tem valor total e exatamente UMA despesa (lancamentos.entrada_id).
+CREATE TABLE entradas (
+  id                   INTEGER PRIMARY KEY,
+  tipo                 TEXT    NOT NULL CHECK (tipo IN ('compra', 'nascimento', 'transferencia')),
+  data                 TEXT    NOT NULL CHECK (date(data) = data),
+  especie              TEXT    NOT NULL CHECK (especie IN ('bovino', 'ovino', 'equino')),
+  lote_id              INTEGER REFERENCES lotes (id),
+  local_id             INTEGER NOT NULL REFERENCES locais (id),
+  fornecedor           TEXT    CHECK (fornecedor IS NULL OR length(fornecedor) BETWEEN 1 AND 100),
+  responsavel          TEXT    CHECK (responsavel IS NULL OR length(responsavel) BETWEEN 1 AND 60),
+  documento            TEXT    CHECK (documento IS NULL OR length(documento) BETWEEN 1 AND 40),
+  observacoes          TEXT    CHECK (observacoes IS NULL OR length(observacoes) <= 500),
+  valor_total_centavos INTEGER CHECK (valor_total_centavos IS NULL OR (typeof(valor_total_centavos) = 'integer' AND valor_total_centavos > 0)),
+  usuario              TEXT    NOT NULL,
+  registrado_em        TEXT    NOT NULL,
+  CHECK ((tipo = 'compra') = (valor_total_centavos IS NOT NULL))
+);
+
 CREATE TABLE lancamentos (
   id               INTEGER PRIMARY KEY,
   tipo             TEXT    NOT NULL CHECK (tipo IN ('receita', 'despesa')),
@@ -49,14 +69,19 @@ CREATE TABLE lancamentos (
   movimentacao_id  INTEGER REFERENCES movimentacoes_estoque (id),
   animal_id        INTEGER REFERENCES animais (id),
   lote_id          INTEGER REFERENCES lotes (id),
+  -- Compra de animal: a despesa aponta a entrada (o lote é opcional desde a Parte 5).
+  entrada_id       INTEGER REFERENCES entradas (id),
   CHECK (origem <> 'compra_estoque' OR (tipo = 'despesa' AND movimentacao_id IS NOT NULL)),
   CHECK (origem <> 'venda_animal'   OR (tipo = 'receita' AND animal_id IS NOT NULL)),
-  CHECK (origem <> 'compra_animais' OR (tipo = 'despesa' AND lote_id IS NOT NULL))
+  CHECK (origem <> 'compra_animais' OR (tipo = 'despesa' AND entrada_id IS NOT NULL)),
+  CHECK (entrada_id IS NULL OR origem = 'compra_animais')
 );
 -- Sem dupla contagem (spec 13.4): uma entrada de estoque tem no máximo uma despesa,
 -- e um animal tem no máximo uma receita de venda.
 CREATE UNIQUE INDEX lancamentos_uma_despesa_por_entrada ON lancamentos (movimentacao_id) WHERE movimentacao_id IS NOT NULL;
 CREATE UNIQUE INDEX lancamentos_uma_venda_por_animal ON lancamentos (animal_id) WHERE origem = 'venda_animal';
+-- Uma compra (entrada) tem no máximo uma despesa (spec 29.9).
+CREATE UNIQUE INDEX lancamentos_uma_despesa_por_compra ON lancamentos (entrada_id) WHERE entrada_id IS NOT NULL;
 CREATE INDEX lancamentos_data ON lancamentos (data_competencia);
 
 CREATE TABLE animais (
@@ -85,9 +110,14 @@ CREATE TABLE animais (
   mae_id               INTEGER REFERENCES animais (id),
   observacoes          TEXT CHECK (observacoes IS NULL OR length(observacoes) <= 500),
   compra_lancamento_id INTEGER REFERENCES lancamentos (id),
+  -- Parte 5: a entrada de onde veio (null = cadastro direto ou já estava na fazenda) e a parte
+  -- dele no valor da compra (rateio exato: a soma das partes é o total da despesa).
+  entrada_id           INTEGER REFERENCES entradas (id),
+  custo_aquisicao_centavos INTEGER CHECK (custo_aquisicao_centavos IS NULL OR (typeof(custo_aquisicao_centavos) = 'integer' AND custo_aquisicao_centavos >= 0)),
   CHECK ((status = 'ativo') = (data_saida IS NULL)),
   CHECK (status NOT IN ('morto', 'baixado') OR motivo_saida IS NOT NULL),
-  CHECK (origem_entrada <> 'compra' OR compra_lancamento_id IS NOT NULL),
+  CHECK (origem_entrada <> 'compra' OR (compra_lancamento_id IS NOT NULL AND entrada_id IS NOT NULL AND custo_aquisicao_centavos IS NOT NULL)),
+  CHECK (custo_aquisicao_centavos IS NULL OR origem_entrada = 'compra'),
   CHECK (nascimento IS NULL OR nascimento <= data_entrada),
   CHECK (pai_id IS NULL OR pai_id <> id),
   CHECK (mae_id IS NULL OR mae_id <> id)
@@ -95,16 +125,33 @@ CREATE TABLE animais (
 CREATE UNIQUE INDEX animais_brinco ON animais (brinco) WHERE brinco IS NOT NULL;
 CREATE INDEX animais_pai ON animais (pai_id);
 CREATE INDEX animais_mae ON animais (mae_id);
+CREATE INDEX animais_entrada ON animais (entrada_id);
 
+-- Pesagem (spec 7.1). Nunca é apagada: errada, é anulada com motivo (D3) e sai do GMD, do
+-- peso atual e do Dashboard, mas continua na ficha. discrepancia_confirmada = a pessoa
+-- confirmou um GMD fora da faixa da espécie (D2).
 CREATE TABLE pesagens (
-  id        INTEGER PRIMARY KEY,
-  animal_id INTEGER NOT NULL REFERENCES animais (id),
-  data      TEXT    NOT NULL CHECK (date(data) = data),
-  peso_kg   REAL    NOT NULL CHECK (peso_kg > 0),
-  -- 'entrada' = peso de entrada do cadastro; 'rotina' = pesagem do manejo.
-  tipo      TEXT    NOT NULL DEFAULT 'rotina' CHECK (tipo IN ('entrada', 'rotina'))
+  id                      INTEGER PRIMARY KEY,
+  animal_id               INTEGER NOT NULL REFERENCES animais (id),
+  data                    TEXT    NOT NULL CHECK (date(data) = data),
+  peso_kg                 REAL    NOT NULL CHECK (peso_kg > 0),
+  -- 'entrada' = peso de entrada; 'acompanhamento' = pesagem do manejo.
+  tipo                    TEXT    NOT NULL DEFAULT 'acompanhamento' CHECK (tipo IN ('entrada', 'acompanhamento', 'pre_venda', 'saida', 'outro')),
+  equipamento             TEXT    CHECK (equipamento IS NULL OR length(equipamento) BETWEEN 1 AND 60),
+  responsavel             TEXT    CHECK (responsavel IS NULL OR length(responsavel) BETWEEN 1 AND 60),
+  observacao              TEXT    CHECK (observacao IS NULL OR length(observacao) <= 500),
+  origem_dado             TEXT    NOT NULL DEFAULT 'manual' CHECK (origem_dado IN ('manual')),
+  usuario                 TEXT    NOT NULL DEFAULT 'demo',
+  registrado_em           TEXT,
+  discrepancia_confirmada INTEGER NOT NULL DEFAULT 0 CHECK (discrepancia_confirmada IN (0, 1)),
+  anulada_em              TEXT,
+  anulada_motivo          TEXT    CHECK (anulada_motivo IS NULL OR length(anulada_motivo) BETWEEN 1 AND 200),
+  anulada_por             TEXT,
+  CHECK ((anulada_em IS NULL) = (anulada_motivo IS NULL) AND (anulada_em IS NULL) = (anulada_por IS NULL))
 );
 CREATE INDEX pesagens_animal_data ON pesagens (animal_id, data);
+-- Uma pesagem válida por animal por dia (regra 29.4); a anulada libera o dia.
+CREATE UNIQUE INDEX pesagens_uma_por_dia ON pesagens (animal_id, data) WHERE anulada_em IS NULL;
 
 CREATE TABLE produtos (
   id             INTEGER PRIMARY KEY,
@@ -148,8 +195,8 @@ CREATE TABLE auditoria (
   id          INTEGER PRIMARY KEY,
   data_hora   TEXT    NOT NULL,
   usuario     TEXT    NOT NULL,
-  acao        TEXT    NOT NULL CHECK (acao IN ('criado', 'editado')),
-  entidade    TEXT    NOT NULL CHECK (entidade IN ('animal', 'lote', 'local')),
+  acao        TEXT    NOT NULL CHECK (acao IN ('criado', 'editado', 'anulado')),
+  entidade    TEXT    NOT NULL CHECK (entidade IN ('animal', 'lote', 'local', 'entrada', 'pesagem')),
   registro_id INTEGER NOT NULL,
   mudancas    TEXT    NOT NULL CHECK (json_valid(mudancas))
 );

@@ -227,7 +227,7 @@ export function validarAnimal(entrada, ctx) {
       else erro(k, MSG_IMUTAVEL[k]);
     }
     if (tem("pesoEntradaKg") && entrada.pesoEntradaKg !== null) {
-      erro("pesoEntradaKg", "O peso de entrada só é informado no cadastro; nova pesagem chega na Parte 5.");
+      erro("pesoEntradaKg", "O peso de entrada só é informado no cadastro; para pesar de novo, use Registrar pesagem.");
     }
     for (const k of CAMPOS_EDITAVEIS) if (tem(k)) v[k] = entrada[k];
   }
@@ -289,7 +289,7 @@ export function validarAnimal(entrada, ctx) {
   if (criar) {
     if (semValor(v.origem)) erro("origem", "Escolha a origem: nascimento, transferência ou outro.");
     else if (v.origem === "compra") {
-      erro("origem", "Compra não é cadastrada aqui: use a Entrada de animal (Parte 5), que também lança a despesa no financeiro.");
+      erro("origem", "Compra não é cadastrada aqui: use a Nova entrada, que também lança a despesa no financeiro.");
     } else if (!ORIGENS_CADASTRO.includes(v.origem)) erro("origem", "Origem inválida: use nascimento, transferência ou outro.");
   }
   if (v.origem === "nascimento" && entradaOk && v.nascimento !== v.dataEntrada && !("nascimento" in erros)) {
@@ -723,4 +723,304 @@ export function validarTransferencia(entrada, ctx) {
   const motivo = texto("motivo", entrada.motivo, LIMITES_TRANSFERENCIA.motivo, "o motivo");
   if (motivo !== undefined) v.motivo = motivo;
   return fim(v);
+}
+
+// ---------- Entrada de animal e pesagem manual (Parte 5) ----------
+
+// Peso máximo aceito por espécie (regra 29.4): recusa peso absurdo de digitação.
+export const PESO_MAX_KG = { bovino: 1500, ovino: 200, equino: 1200 };
+// D2: GMD fora desta faixa (kg/dia) pede confirmação. Faixas largas de propósito: avisam
+// erro de digitação ou de balança, não um animal que ganhou bem.
+export const FAIXA_GMD = {
+  bovino: { min: -2, max: 3 },
+  ovino: { min: -0.5, max: 0.6 },
+  equino: { min: -1.5, max: 1.5 },
+};
+export const TIPOS_PESAGEM = [
+  { valor: "entrada", rotulo: "Entrada" },
+  { valor: "acompanhamento", rotulo: "Acompanhamento" },
+  { valor: "pre_venda", rotulo: "Pré-venda" },
+  { valor: "saida", rotulo: "Saída" },
+  { valor: "outro", rotulo: "Outro" },
+];
+export const TIPOS_ENTRADA = [
+  { valor: "compra", rotulo: "Compra" },
+  { valor: "nascimento", rotulo: "Nascimento" },
+  { valor: "transferencia", rotulo: "Transferência de outra fazenda" },
+];
+export const LIMITES_ENTRADA = {
+  animais: 200,
+  fornecedor: 100,
+  responsavel: 60,
+  documento: 40,
+  observacoes: 500,
+  raca: 40,
+  nome: 60,
+  brinco: 30,
+  // R$ 1 bilhão: o total cabe com folga em inteiro seguro do JavaScript e do SQLite.
+  valorMaxCentavos: 100_000_000_000,
+};
+export const LIMITES_PESAGEM = { itens: 200, equipamento: 60, responsavel: 60, observacao: 500, motivoAnulacao: 200 };
+
+const kgBR = (n) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const gmdBR = (n) => n.toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const faixaBR = (n) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+
+// Rateio exato em centavos inteiros: a soma das partes é igual ao total. Os primeiros
+// (total % n) animais recebem 1 centavo a mais. Ex.: 1.000.001 / 3 -> 333.334, 333.334, 333.333.
+export function ratear(totalCentavos, n) {
+  if (!Number.isSafeInteger(totalCentavos) || totalCentavos < 0 || !Number.isInteger(n) || n < 1) {
+    throw new Error(`ratear: total ${totalCentavos} ou quantidade ${n} inválidos`);
+  }
+  const base = Math.floor(totalCentavos / n);
+  const resto = totalCentavos - base * n;
+  return Array.from({ length: n }, (_, i) => base + (i < resto ? 1 : 0));
+}
+
+// Peso em kg com uma casa; devolve { kg } ou { erro }.
+export function lerPeso(p, especie, oque = "O peso") {
+  if (typeof p !== "number" || !Number.isFinite(p)) return { erro: "Informe o peso em número (kg), por exemplo 412.5." };
+  const kg = Math.round(p * 10) / 10;
+  if (kg <= 0) return { erro: `${oque} precisa ser maior que 0 kg.` };
+  const max = PESO_MAX_KG[especie];
+  if (max !== undefined && kg > max) return { erro: `${oque} pode ser no máximo ${kgBR(max)} kg para ${especie}.` };
+  return { kg };
+}
+
+// D2: aviso quando o GMD contra a pesagem válida anterior (ou a seguinte, se a nova for
+// lançada no meio do histórico) sai da faixa da espécie. Devolve texto ou null.
+export function avisoDiscrepancia(especie, nova, anterior, seguinte) {
+  const faixa = FAIXA_GMD[especie];
+  if (!faixa) return null;
+  const fora = (g) => g !== null && (g < faixa.min || g > faixa.max);
+  const esperado = `o esperado para ${especie} é de ${faixaBR(faixa.min)} a ${faixaBR(faixa.max)} kg/dia`;
+  if (anterior) {
+    const g = gmd(anterior.peso, anterior.data, nova.peso, nova.data);
+    if (fora(g)) return `GMD de ${gmdBR(g)} kg/dia desde a pesagem de ${dataBR(anterior.data)} (${kgBR(anterior.peso)} kg); ${esperado}. Confira o peso.`;
+  }
+  if (seguinte) {
+    const g = gmd(nova.peso, nova.data, seguinte.peso, seguinte.data);
+    if (fora(g)) return `GMD de ${gmdBR(g)} kg/dia até a pesagem de ${dataBR(seguinte.data)} (${kgBR(seguinte.peso)} kg); ${esperado}. Confira o peso.`;
+  }
+  return null;
+}
+
+// Resumo de um erro de grupo: as 3 primeiras chaves e "(e mais N)". rotulo(chave) = "Linha 2" / "BOI-012".
+export function resumoDoGrupo(porChave, rotulo = (k) => k) {
+  const chaves = Object.keys(porChave);
+  const resumo = chaves.slice(0, 3).map((k) => `${rotulo(k)}: ${porChave[k]}`).join(" ");
+  return chaves.length > 3 ? `${resumo} (e mais ${chaves.length - 3})` : resumo;
+}
+
+const ACEITOS_ENTRADA = new Set([
+  "tipo", "data", "especie", "raca", "loteId", "localId", "fornecedor", "responsavel", "documento", "observacoes",
+  "valorTotalCentavos", "valorCabecaCentavos", "animais",
+]);
+const ACEITOS_LINHA = new Set(["sexo", "categoria", "brinco", "nome", "pesoKg", "nascimento"]);
+const ROTULO_TEXTO_LINHA = { brinco: "O brinco", nome: "O nome" };
+
+// Uma linha de animal da entrada. Devolve { a } ou { erro }.
+function validarLinha(linha, n, v, especieOk, brincos, ctx) {
+  if (linha === null || typeof linha !== "object" || Array.isArray(linha)) return { erro: "Envie os dados do animal (sexo, categoria...)." };
+  const desconhecido = Object.keys(linha).find((k) => !ACEITOS_LINHA.has(k));
+  if (desconhecido) return { erro: `Campo não reconhecido: ${desconhecido.slice(0, 40)}.` };
+  const a = { sexo: null, categoria: null, brinco: null, nome: null, pesoKg: null, nascimento: null };
+  if (linha.sexo !== "M" && linha.sexo !== "F") return { erro: "Escolha o sexo: M (macho) ou F (fêmea)." };
+  a.sexo = linha.sexo;
+  if (semValor(linha.categoria)) return { erro: "Escolha a categoria." };
+  if (especieOk) {
+    const c = typeof linha.categoria === "string" ? CATEGORIAS[v.especie].find((x) => x.valor === linha.categoria) : undefined;
+    if (!c) return { erro: `Categoria inválida para ${v.especie}: use ${CATEGORIAS[v.especie].map((x) => x.valor).join(", ")}.` };
+    if (c.sexo !== a.sexo) return { erro: `${c.rotulo} é categoria de ${nomeSexo(c.sexo)}; o animal é ${nomeSexo(a.sexo)}.` };
+    a.categoria = c.valor;
+  }
+  for (const k of ["brinco", "nome"]) {
+    const x = linha[k];
+    if (semValor(x)) continue;
+    if (typeof x !== "string") return { erro: `${ROTULO_TEXTO_LINHA[k]} precisa ser texto.` };
+    const t = x.trim();
+    if (t === "") continue;
+    if (CONTROLE.test(t)) return { erro: `${ROTULO_TEXTO_LINHA[k]} tem caracteres inválidos.` };
+    if (QUEBRA.test(t)) return { erro: MSG_QUEBRA };
+    if (t.length > LIMITES_ENTRADA[k]) return { erro: `${ROTULO_TEXTO_LINHA[k]} pode ter no máximo ${LIMITES_ENTRADA[k]} caracteres.` };
+    a[k] = t;
+  }
+  if (a.brinco !== null) {
+    a.brinco = a.brinco.toUpperCase();
+    if (!/^[A-Z0-9-]+$/.test(a.brinco)) return { erro: "Use só letras, números e hífen no brinco." };
+    if (brincos.has(a.brinco)) return { erro: `Brinco ${a.brinco} repetido (já está na linha ${brincos.get(a.brinco)}).` };
+    brincos.set(a.brinco, n);
+    const dono = ctx.brincoEmUso(a.brinco);
+    if (dono) return { erro: `O brinco ${a.brinco} já está em uso (${dono}).` };
+  }
+  if (!semValor(linha.pesoKg)) {
+    const p = lerPeso(linha.pesoKg, v.especie, "O peso de entrada");
+    if (p.erro) return { erro: p.erro };
+    a.pesoKg = p.kg;
+  }
+  if (v.tipo === "nascimento") {
+    if (!semValor(linha.nascimento) && linha.nascimento !== v.data) return { erro: "Nascido na fazenda: a data de nascimento é a data da entrada." };
+    a.nascimento = v.data;
+  } else if (!semValor(linha.nascimento)) {
+    if (!dataValida(linha.nascimento)) return { erro: "Data de nascimento inválida: use AAAA-MM-DD." };
+    if (v.data && linha.nascimento > v.data) return { erro: "A data de nascimento não pode ser depois da data de entrada." };
+    a.nascimento = linha.nascimento;
+  }
+  return { a };
+}
+
+// Formato e regras da entrada. ctx = { hoje, lotes [{id,nome,especie,status,local_id}],
+// locais [{id,nome,tipo,status}], brincoEmUso(brinco) -> codigo|null }.
+// Devolve { ok: true, valores } ou { ok: false, erros, animais? } (animais = { "1": msg }, 1 = primeira linha).
+export function validarEntrada(entrada, ctx) {
+  const { erro, tem, texto, fim } = conferencia(entrada, ACEITOS_ENTRADA);
+  const v = {
+    tipo: null, data: null, especie: null, raca: null, loteId: null, localId: null, fornecedor: null, responsavel: null,
+    documento: null, observacoes: null, valorTotalCentavos: null, animais: [],
+  };
+
+  if (!TIPOS_ENTRADA.some((t) => t.valor === entrada.tipo)) erro("tipo", "Escolha o tipo de entrada: compra, nascimento ou transferencia.");
+  else v.tipo = entrada.tipo;
+
+  if (semValor(entrada.data)) erro("data", "Informe a data da entrada.");
+  else if (!dataValida(entrada.data)) erro("data", "Data inválida: use AAAA-MM-DD.");
+  else if (entrada.data > ctx.hoje) erro("data", "A data da entrada não pode ser no futuro.");
+  else v.data = entrada.data;
+
+  const especieOk = typeof entrada.especie === "string" && Object.hasOwn(CATEGORIAS, entrada.especie);
+  if (!especieOk) erro("especie", "Escolha a espécie: bovino, ovino ou equino.");
+  else v.especie = entrada.especie;
+
+  for (const [k, artigo] of [["raca", "a raça"], ["fornecedor", "o fornecedor/origem"], ["responsavel", "o responsável"], ["documento", "o número do documento"], ["observacoes", "as observações"]]) {
+    const t = texto(k, entrada[k], LIMITES_ENTRADA[k], artigo);
+    if (t !== undefined) v[k] = t;
+  }
+
+  // Lote (opcional) e local (o do lote, se não vier).
+  let lote = null;
+  if (tem("loteId") && entrada.loteId !== null) {
+    lote = Number.isInteger(entrada.loteId) ? (ctx.lotes.find((l) => l.id === entrada.loteId) ?? null) : null;
+    if (!Number.isInteger(entrada.loteId)) erro("loteId", "Escolha um lote da lista (ou sem lote).");
+    else if (!lote) erro("loteId", "Esse lote não existe.");
+    else if (lote.status === "encerrado") erro("loteId", `O lote ${lote.nome} está encerrado e não recebe animais.`);
+    else if (especieOk && lote.especie !== v.especie) {
+      erro("loteId", `O lote ${lote.nome} é de ${PLURAL_ESPECIE[lote.especie]}; escolha um lote de ${PLURAL_ESPECIE[v.especie]} ou deixe sem lote.`);
+    } else v.loteId = lote.id;
+  }
+  const localPedido = tem("localId") && entrada.localId !== null ? entrada.localId : (lote?.local_id ?? null);
+  if (localPedido === null) erro("localId", "Escolha o local onde os animais ficam.");
+  else if (!Number.isInteger(localPedido)) erro("localId", "Escolha um local da lista.");
+  else {
+    const local = ctx.locais.find((l) => l.id === localPedido);
+    if (!local) erro("localId", "Esse local não existe.");
+    else if (local.tipo === "deposito") erro("localId", "O galpão/depósito não recebe animais: escolha pasto, piquete, curral, confinamento ou baia.");
+    else if (local.status === "inativo") erro("localId", `O local ${local.nome} está inativo.`);
+    else v.localId = local.id;
+  }
+
+  // Animais: 1 a 200 linhas; tudo ou nada.
+  const lista = entrada.animais;
+  const porLinha = {};
+  if (!Array.isArray(lista) || lista.length === 0) erro("animais", "Informe pelo menos um animal.");
+  else if (lista.length > LIMITES_ENTRADA.animais) erro("animais", `No máximo ${LIMITES_ENTRADA.animais} animais por entrada.`);
+  else {
+    const brincos = new Map();
+    lista.forEach((linha, i) => {
+      const n = String(i + 1);
+      const r = validarLinha(linha, n, v, especieOk, brincos, ctx);
+      if (r.erro) porLinha[n] = r.erro;
+      else v.animais.push(r.a);
+    });
+    if (Object.keys(porLinha).length) erro("animais", resumoDoGrupo(porLinha, (k) => `Linha ${k}`));
+  }
+
+  // Valor: só a compra tem, total OU por cabeça, sempre em centavos inteiros (D1).
+  const temTotal = tem("valorTotalCentavos") && entrada.valorTotalCentavos !== null;
+  const temCabeca = tem("valorCabecaCentavos") && entrada.valorCabecaCentavos !== null;
+  const centavos = (k) => {
+    const x = entrada[k];
+    if (!Number.isSafeInteger(x) || x <= 0) return erro(k, "Informe o valor em centavos (número inteiro maior que 0), por exemplo 320000 para R$ 3.200,00.");
+    return x;
+  };
+  const n = Array.isArray(lista) ? lista.length : 0;
+  if (v.tipo === "compra") {
+    if (temTotal && temCabeca) erro("valorCabecaCentavos", "Informe o valor total ou o valor por cabeça, não os dois.");
+    else if (!temTotal && !temCabeca) erro("valorTotalCentavos", "Informe o valor da compra (total ou por cabeça).");
+    else {
+      const k = temTotal ? "valorTotalCentavos" : "valorCabecaCentavos";
+      const x = centavos(k);
+      if (x !== undefined) {
+        const total = temTotal ? x : x * n;
+        if (total > LIMITES_ENTRADA.valorMaxCentavos) erro(k, "Valor acima do limite aceito (R$ 1 bilhão no total).");
+        else if (n > 0 && total < n) erro(k, "O valor total precisa ter pelo menos 1 centavo por animal.");
+        else v.valorTotalCentavos = total;
+      }
+    }
+  } else if (v.tipo) {
+    for (const [k, t] of [["valorTotalCentavos", temTotal], ["valorCabecaCentavos", temCabeca]]) {
+      if (t) erro(k, "Só a compra tem valor: nascimento e transferência não lançam despesa.");
+    }
+  }
+
+  const r = fim(v);
+  if (!r.ok && Object.keys(porLinha).length) r.animais = porLinha;
+  return r;
+}
+
+const ACEITOS_PESAGEM = new Set(["data", "tipo", "equipamento", "responsavel", "observacao", "confirmarDiscrepancia", "itens"]);
+const ARTIGO_PESAGEM = { equipamento: "o equipamento/local", responsavel: "o responsável", observacao: "a observação" };
+
+// Formato do pedido de pesagem; o que depende do banco (animal, espécie, datas) fica em pesagens.mjs.
+// Um item = pesagem individual; vários = pesagem do lote. pesoKg é conferido lá (limite por espécie).
+export function validarPesagem(entrada, ctx) {
+  const { erro, tem, texto, fim } = conferencia(entrada, ACEITOS_PESAGEM);
+  const v = { data: null, tipo: "acompanhamento", equipamento: null, responsavel: null, observacao: null, confirmar: false, itens: [] };
+
+  if (semValor(entrada.data)) erro("data", "Informe a data da pesagem.");
+  else if (!dataValida(entrada.data)) erro("data", "Data inválida: use AAAA-MM-DD.");
+  else if (entrada.data > ctx.hoje) erro("data", "A data da pesagem não pode ser no futuro.");
+  else v.data = entrada.data;
+
+  if (tem("tipo") && entrada.tipo !== null) {
+    if (!TIPOS_PESAGEM.some((t) => t.valor === entrada.tipo)) erro("tipo", `Tipo inválido: use ${TIPOS_PESAGEM.map((t) => t.valor).join(", ")}.`);
+    else v.tipo = entrada.tipo;
+  }
+  for (const k of ["equipamento", "responsavel", "observacao"]) {
+    const t = texto(k, entrada[k], LIMITES_PESAGEM[k], ARTIGO_PESAGEM[k]);
+    if (t !== undefined) v[k] = t;
+  }
+  if (tem("confirmarDiscrepancia") && entrada.confirmarDiscrepancia !== null) {
+    if (typeof entrada.confirmarDiscrepancia !== "boolean") erro("confirmarDiscrepancia", "Use verdadeiro ou falso.");
+    else v.confirmar = entrada.confirmarDiscrepancia;
+  }
+
+  const lista = entrada.itens;
+  if (!Array.isArray(lista) || lista.length === 0) erro("itens", "Informe pelo menos um animal com o peso.");
+  else if (lista.length > LIMITES_PESAGEM.itens) erro("itens", `No máximo ${LIMITES_PESAGEM.itens} animais por pesagem.`);
+  else {
+    const vistos = new Set();
+    for (const it of lista) {
+      const ok = it !== null && typeof it === "object" && !Array.isArray(it) && Object.keys(it).every((k) => k === "codigo" || k === "pesoKg");
+      const codigo = ok && typeof it.codigo === "string" && it.codigo.length <= 20 ? it.codigo.trim().toUpperCase() : null;
+      if (!codigo || !RE_CODIGO_ANIMAL.test(codigo)) {
+        erro("itens", "Cada item é { codigo, pesoKg } com o código no formato BOI-001.");
+        break;
+      }
+      if (vistos.has(codigo)) {
+        erro("itens", `${codigo} aparece mais de uma vez.`);
+        break;
+      }
+      vistos.add(codigo);
+      v.itens.push({ codigo, pesoKg: it.pesoKg });
+    }
+  }
+  return fim(v);
+}
+
+// Corpo da anulação: { motivo } obrigatório, uma linha.
+export function validarAnulacao(entrada) {
+  const { erro, texto, fim } = conferencia(entrada, new Set(["motivo"]));
+  const motivo = texto("motivo", entrada.motivo, LIMITES_PESAGEM.motivoAnulacao, "o motivo");
+  if (motivo === null) erro("motivo", "Informe o motivo da anulação.");
+  return fim({ motivo: motivo ?? null });
 }

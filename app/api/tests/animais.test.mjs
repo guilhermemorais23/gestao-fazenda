@@ -182,13 +182,18 @@ test("ficha do BOI-012: pesagens e GMD conferidos com conta independente", async
   const { status, corpo } = await get(L, "/api/animais/BOI-012");
   assert.equal(status, 200);
   const ps = pesagensDe("BOI-012");
+  const comum = (p) => ({
+    id: p.id, tipoRotulo: p.tipo === "entrada" ? "Entrada" : "Acompanhamento", equipamento: null, responsavel: null, observacao: null,
+    origemDado: "manual", usuario: "demo", registradoEm: `${p.data}T12:00:00.000Z`, discrepanciaConfirmada: false, anulada: false, anulacao: null,
+  });
   const esperado = ps.map((p, i) => {
-    if (i === 0) return { data: p.data, pesoKg: p.peso_kg, tipo: "entrada", diasDesdeAnterior: null, ganhoKg: null, gmdDesdeAnterior: null };
+    if (i === 0) return { ...comum(p), data: p.data, pesoKg: p.peso_kg, tipo: "entrada", diasDesdeAnterior: null, ganhoKg: null, gmdDesdeAnterior: null };
     const dias = (Date.parse(p.data) - Date.parse(ps[i - 1].data)) / 86_400_000;
     return {
+      ...comum(p),
       data: p.data,
       pesoKg: p.peso_kg,
-      tipo: "rotina",
+      tipo: "acompanhamento",
       diasDesdeAnterior: dias,
       ganhoKg: Math.round((p.peso_kg - ps[i - 1].peso_kg) * 10) / 10,
       gmdDesdeAnterior: Math.round(((p.peso_kg - ps[i - 1].peso_kg) / dias) * 1000) / 1000,
@@ -290,7 +295,15 @@ test("criar: gera o próximo código, cria a pesagem de entrada e grava a audito
   const f = (await get(s, "/api/animais/OVI-021")).corpo;
   assert.equal(f.animal.brinco, "BR-0100");
   assert.equal(f.animal.status, "ativo");
-  assert.deepEqual(f.pesagens, [{ data: "2026-11-20", pesoKg: 18.4, tipo: "entrada", diasDesdeAnterior: null, ganhoKg: null, gmdDesdeAnterior: null }]);
+  assert.deepEqual(
+    f.pesagens.map(({ id, ...p }) => p),
+    [{
+      data: "2026-11-20", pesoKg: 18.4, tipo: "entrada", tipoRotulo: "Entrada", diasDesdeAnterior: null, ganhoKg: null, gmdDesdeAnterior: null,
+      equipamento: null, responsavel: null, observacao: null, origemDado: "manual", usuario: "demo", registradoEm: AGORA,
+      discrepanciaConfirmada: false, anulada: false, anulacao: null,
+    }],
+  );
+  assert.equal(f.animal.entrada, null, "cadastro direto não é uma entrada");
   assert.equal(f.pesoAtualKg, 18.4);
   assert.equal(f.gmdUltimo, null);
   assert.equal(f.animal.pai.codigo, "OVI-018");
@@ -336,7 +349,7 @@ test("criar: dado inválido dá 400 com erro por campo e nada é gravado", async
     assert.deepEqual(Object.keys(r.corpo.campos).sort(), [...campos].sort(), JSON.stringify(r.corpo.campos));
   }
   const compra = await enviar(s, "POST", "/api/animais", { ...OVINO_NOVO, origem: "compra" });
-  assert.match(compra.corpo.campos.origem, /use a Entrada de animal \(Parte 5\)/);
+  assert.match(compra.corpo.campos.origem, /use a Nova entrada/);
   const depois = s.db.prepare("SELECT (SELECT COUNT(*) FROM animais) a, (SELECT COUNT(*) FROM pesagens) p, (SELECT COUNT(*) FROM auditoria) au").get();
   assert.deepEqual({ ...depois }, { ...antes });
 });

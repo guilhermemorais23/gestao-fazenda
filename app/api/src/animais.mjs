@@ -10,19 +10,19 @@ import {
   SEXOS,
   STATUS_ANIMAL,
   CAMPOS_EDITAVEIS,
-  diasEntre,
-  gmd,
+  TIPOS_ENTRADA,
   hojeLocal,
   validarAnimal,
 } from "./regras.mjs";
 import { USUARIO_DEMO, emTransacao, gravarAuditoria as gravar, lerAuditoria as ler, mudancasCriacao, mudancasEdicao } from "./auditoria.mjs";
 import { movimentacoesDoAnimal } from "./movimentacoes.mjs";
+import { SQL_ULTIMA_PESAGEM, historicoPesagens } from "./pesagens.mjs";
 
 export { USUARIO_DEMO };
 
 const PREFIXO = { bovino: "BOI", ovino: "OVI", equino: "EQU" };
 const RE_CODIGO = /^[A-Z]{3}-\d{3,6}$/;
-const umaCasa = (n) => Math.round(n * 10) / 10;
+const ROTULO_ENTRADA = Object.fromEntries(TIPOS_ENTRADA.map((t) => [t.valor, t.rotulo]));
 const kg = (n) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} kg`;
 const reais = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -63,7 +63,7 @@ export function listarAnimais(db, f) {
          FROM animais a
          LEFT JOIN lotes l ON l.id = a.lote_id
          LEFT JOIN locais lo ON lo.id = a.local_id
-         LEFT JOIN pesagens p ON p.id = (SELECT p2.id FROM pesagens p2 WHERE p2.animal_id = a.id ORDER BY p2.data DESC, p2.id DESC LIMIT 1)
+         LEFT JOIN pesagens p ON p.id = ${SQL_ULTIMA_PESAGEM}
         WHERE (:status IS NULL OR a.status = :status)
           AND (:especie IS NULL OR a.especie = :especie)
           AND (:sexo IS NULL OR a.sexo = :sexo)
@@ -108,7 +108,7 @@ export function listarAnimais(db, f) {
 
 // ---------- Opções do formulário ----------
 
-function proximoCodigo(db, especie) {
+export function proximoCodigo(db, especie) {
   const prefixo = PREFIXO[especie];
   const n = db
     .prepare("SELECT MAX(CAST(substr(codigo, 5) AS INTEGER)) AS n FROM animais WHERE codigo LIKE ? || '-%'")
@@ -173,31 +173,34 @@ export function fichaAnimal(db, codigo, hoje) {
     .all({ id: a.id })
     .map((f) => ({ codigo: f.codigo, nome: f.nome, sexo: f.sexo, nascimento: f.nascimento }));
 
-  const brutas = db.prepare("SELECT id, data, peso_kg, tipo FROM pesagens WHERE animal_id = ? ORDER BY data, id").all(a.id);
-  const pesagens = brutas.map((p, i) => {
-    const ant = brutas[i - 1];
-    return {
-      data: p.data,
-      pesoKg: p.peso_kg,
-      tipo: p.tipo,
-      diasDesdeAnterior: ant ? diasEntre(ant.data, p.data) : null,
-      ganhoKg: ant ? umaCasa(p.peso_kg - ant.peso_kg) : null,
-      // Spec 7.2: só com duas pesagens válidas e intervalo positivo.
-      gmdDesdeAnterior: ant ? gmd(ant.peso_kg, ant.data, p.peso_kg, p.data) : null,
-    };
-  });
-  const ultima = pesagens.at(-1) ?? null;
+  // Todas as pesagens (anuladas marcadas, D3); GMD e peso atual só das válidas (spec 7.2).
+  const pesagens = historicoPesagens(db, a.id);
+  const validas = pesagens.filter((p) => !p.anulada);
+  const ultima = validas.at(-1) ?? null;
 
-  // Custo de aquisição: a despesa da compra dividida pelos animais da mesma compra.
-  let custoAquisicaoCentavos = null;
-  if (a.compra_lancamento_id) {
-    const c = db
-      .prepare(
-        "SELECT l.valor_centavos AS valor, (SELECT COUNT(*) FROM animais x WHERE x.compra_lancamento_id = l.id) AS n FROM lancamentos l WHERE l.id = ?",
-      )
-      .get(a.compra_lancamento_id);
-    if (c && c.n > 0) custoAquisicaoCentavos = Math.round(c.valor / c.n);
-  }
+  // Custo de aquisição: a parte deste animal no rateio exato da compra (Parte 5).
+  const custoAquisicaoCentavos = a.custo_aquisicao_centavos ?? null;
+  const e = a.entrada_id
+    ? db
+        .prepare(
+          `SELECT e.*, (SELECT COUNT(*) FROM animais x WHERE x.entrada_id = e.id) AS n, (SELECT l.id FROM lancamentos l WHERE l.entrada_id = e.id) AS lancamento_id
+             FROM entradas e WHERE e.id = ?`,
+        )
+        .get(a.entrada_id)
+    : null;
+  const entrada = e
+    ? {
+        id: e.id,
+        tipo: e.tipo,
+        tipoRotulo: ROTULO_ENTRADA[e.tipo],
+        data: e.data,
+        quantidade: e.n,
+        fornecedor: e.fornecedor,
+        documento: e.documento,
+        lancamentoId: e.lancamento_id ?? null,
+        valorTotalCentavos: e.valor_total_centavos,
+      }
+    : null;
   const venda =
     a.status === "vendido"
       ? db.prepare("SELECT valor_centavos FROM lancamentos WHERE animal_id = ? AND origem = 'venda_animal'").get(a.id)
@@ -237,7 +240,7 @@ export function fichaAnimal(db, codigo, hoje) {
   const eventos = [
     { data: a.data_entrada, ordem: 4, seq: 0, tipo: "entrada", texto: movimentacoes[0].texto },
     ...transferencias.map((t, i) => ({ data: t.data, ordem: 2, seq: i, tipo: "transferencia", texto: t.texto })),
-    ...pesagens.map((p, i) => ({
+    ...validas.map((p, i) => ({
       data: p.data,
       ordem: 3,
       seq: i,
@@ -290,6 +293,7 @@ export function fichaAnimal(db, codigo, hoje) {
       pai: a.pai_codigo ? { codigo: a.pai_codigo, nome: a.pai_nome } : null,
       mae: a.mae_codigo ? { codigo: a.mae_codigo, nome: a.mae_nome } : null,
       filhos,
+      entrada,
     },
     pesagens,
     pesoAtualKg: ultima?.pesoKg ?? null,
@@ -322,7 +326,7 @@ function contexto(db, modo, hoje, atual = null) {
           .all({ id: atual.id })
           .map((f) => ({ ...f }))
       : [],
-    ultimaPesagem: atual ? db.prepare("SELECT MAX(data) AS d FROM pesagens WHERE animal_id = ?").get(atual.id).d : null,
+    ultimaPesagem: atual ? db.prepare("SELECT MAX(data) AS d FROM pesagens WHERE animal_id = ? AND anulada_em IS NULL").get(atual.id).d : null,
   };
 }
 
@@ -363,42 +367,58 @@ export function criarAnimal(db, entrada, { hoje, agora, usuario = USUARIO_DEMO }
   if (!r.ok) return r;
   const v = r.valores;
   return emTransacao(db, () => {
-    const codigo = proximoCodigo(db, v.especie);
-    const { lastInsertRowid } = db
-      .prepare(
-        `INSERT INTO animais (codigo, brinco, nome, especie, raca, sexo, categoria, nascimento, nascimento_estimado,
-                              data_entrada, origem_entrada, status, data_saida, motivo_saida, lote_id, local_id,
-                              pai_id, mae_id, observacoes, compra_lancamento_id)
-         VALUES (:codigo, :brinco, :nome, :especie, :raca, :sexo, :categoria, :nascimento, :estimado,
-                 :entrada, :origem, 'ativo', NULL, NULL, :lote, :local, :pai, :mae, :obs, NULL)`,
-      )
-      .run({
-        codigo,
-        brinco: v.brinco,
-        nome: v.nome,
-        especie: v.especie,
-        raca: v.raca,
-        sexo: v.sexo,
-        categoria: v.categoria,
-        nascimento: v.nascimento,
-        estimado: v.nascimentoEstimado ? 1 : 0,
-        entrada: v.dataEntrada,
-        origem: v.origem,
-        lote: v.loteId,
-        local: v.localId,
-        pai: r.pai?.id ?? null,
-        mae: r.mae?.id ?? null,
-        obs: v.observacoes,
-      });
-    const id = Number(lastInsertRowid);
-    // Peso de entrada é uma pesagem de verdade (spec 7 e 29), no dia da entrada.
-    if (v.pesoEntradaKg !== null) {
-      db.prepare("INSERT INTO pesagens (animal_id, data, peso_kg, tipo) VALUES (?, ?, ?, 'entrada')").run(id, v.dataEntrada, v.pesoEntradaKg);
-    }
-    const mudancas = mudancasCriacao(ORDEM_AUDITORIA, v);
-    gravarAuditoria(db, { acao: "criado", animalId: id, mudancas, agora, usuario });
+    const { codigo } = inserirAnimal(db, v, { paiId: r.pai?.id ?? null, maeId: r.mae?.id ?? null, agora, usuario });
     return { ok: true, codigo };
   });
+}
+
+// Grava um animal novo já conferido (cadastro direto ou Nova entrada), com a pesagem de
+// entrada e a auditoria "criado". v = forma do corpo (validarAnimal). Deve rodar numa transação.
+// extra = { paiId, maeId, entradaId, compraLancamentoId, custoAquisicaoCentavos, agora, usuario }.
+export function inserirAnimal(db, v, extra) {
+  const codigo = proximoCodigo(db, v.especie);
+  const { lastInsertRowid } = db
+    .prepare(
+      `INSERT INTO animais (codigo, brinco, nome, especie, raca, sexo, categoria, nascimento, nascimento_estimado,
+                            data_entrada, origem_entrada, status, data_saida, motivo_saida, lote_id, local_id,
+                            pai_id, mae_id, observacoes, compra_lancamento_id, entrada_id, custo_aquisicao_centavos)
+       VALUES (:codigo, :brinco, :nome, :especie, :raca, :sexo, :categoria, :nascimento, :estimado,
+               :entrada, :origem, 'ativo', NULL, NULL, :lote, :local, :pai, :mae, :obs, :compra, :entradaId, :custo)`,
+    )
+    .run({
+      codigo,
+      brinco: v.brinco,
+      nome: v.nome,
+      especie: v.especie,
+      raca: v.raca,
+      sexo: v.sexo,
+      categoria: v.categoria,
+      nascimento: v.nascimento,
+      estimado: v.nascimentoEstimado ? 1 : 0,
+      entrada: v.dataEntrada,
+      origem: v.origem,
+      lote: v.loteId,
+      local: v.localId,
+      pai: extra.paiId ?? null,
+      mae: extra.maeId ?? null,
+      obs: v.observacoes,
+      compra: extra.compraLancamentoId ?? null,
+      entradaId: extra.entradaId ?? null,
+      custo: extra.custoAquisicaoCentavos ?? null,
+    });
+  const id = Number(lastInsertRowid);
+  // Peso de entrada é uma pesagem de verdade (spec 7 e 29), no dia da entrada.
+  if (v.pesoEntradaKg !== null) {
+    db.prepare("INSERT INTO pesagens (animal_id, data, peso_kg, tipo, origem_dado, usuario, registrado_em) VALUES (?, ?, ?, 'entrada', 'manual', ?, ?)").run(
+      id,
+      v.dataEntrada,
+      v.pesoEntradaKg,
+      extra.usuario,
+      extra.agora,
+    );
+  }
+  gravarAuditoria(db, { acao: "criado", animalId: id, mudancas: mudancasCriacao(ORDEM_AUDITORIA, v), agora: extra.agora, usuario: extra.usuario });
+  return { id, codigo };
 }
 
 // Devolve null (não existe), { ok: true, codigo, alterado } ou { ok: false, erros }.

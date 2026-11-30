@@ -48,8 +48,19 @@ test("detalhe do lote 2: animais, resumo, lançamentos ligados e consumo de raç
   assert.equal(corpo.lote.nome, "Confinamento bovinos");
   assert.equal(corpo.animais.length, 14);
   assert.ok(!corpo.animais.some((a) => a.codigo === "BOI-040"), "vendido não aparece");
-  assert.deepEqual(Object.keys(corpo.animais[0]).sort(), ["brinco", "categoria", "codigo", "dataUltimaPesagem", "localId", "localNome", "nome", "pesoAtualKg", "sexo"]);
-  assert.deepEqual(corpo.resumo, { animais: 14, pesoMedioKg: (await cards(s, "?lote=2")).pesoMedio.kg, animaisPesados: 14 });
+  assert.deepEqual(Object.keys(corpo.animais[0]).sort(), ["brinco", "categoria", "codigo", "dataUltimaPesagem", "gmdUltimo", "localId", "localNome", "nome", "pesoAtualKg", "sexo"]);
+  const { gmdMedioKgDia, ...resumo } = corpo.resumo;
+  assert.deepEqual(resumo, {
+    animais: 14, pesoMedioKg: (await cards(s, "?lote=2")).pesoMedio.kg, animaisPesados: 14, animaisComGmd: 14, ultimaPesagem: { data: "2026-11-13", animais: 14 },
+  });
+  // GMD médio = média do último GMD de cada animal (conta independente, pelo seed).
+  const gmds = corpo.animais.map((a) => {
+    const ps = dados.pesagens.filter((p) => p.animal_id === dados.animais.find((x) => x.codigo === a.codigo).id).sort((x, y) => x.data.localeCompare(y.data));
+    const [p1, p2] = ps.slice(-2);
+    return (p2.peso_kg - p1.peso_kg) / ((Date.parse(p2.data) - Date.parse(p1.data)) / 86_400_000);
+  });
+  assert.equal(gmdMedioKgDia, Math.round((gmds.reduce((t, g) => t + g, 0) / gmds.length) * 1000) / 1000);
+  assert.ok(gmdMedioKgDia > 1 && gmdMedioKgDia < 1.6);
   const compra = dados.lancamentos.filter((l) => l.lote_id === 2);
   assert.deepEqual(corpo.lancamentos.map((l) => [l.id, l.valorCentavos]), compra.map((l) => [l.id, l.valor_centavos]));
   assert.equal(corpo.lancamentos[0].tipo, "despesa");

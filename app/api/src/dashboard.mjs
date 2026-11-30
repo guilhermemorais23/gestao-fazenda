@@ -1,6 +1,7 @@
 // Consultas do Dashboard "Visão geral" e de /api/filtros.
 // Toda consulta é parametrizada; os filtros chegam aqui já validados (regras.mjs).
 import { ESPECIES, PERIODOS, PERIODO_PADRAO, intervaloPeriodo, janelaDeMeses, somarDias, diasEntre } from "./regras.mjs";
+import { SQL_ULTIMA_PESAGEM } from "./pesagens.mjs";
 
 const umaCasa = (n) => Math.round(n * 10) / 10;
 const ROTULO_RESULTADO = "Resultado simplificado (receitas − despesas)";
@@ -43,7 +44,7 @@ function cardsDeRebanho(db, pa) {
     .prepare(
       `SELECT COUNT(*) AS n, SUM(CAST(ROUND(p.peso_kg * 10) AS INTEGER)) AS decimos
          FROM animais a
-         JOIN pesagens p ON p.id = (SELECT p2.id FROM pesagens p2 WHERE p2.animal_id = a.id ORDER BY p2.data DESC, p2.id DESC LIMIT 1)
+         JOIN pesagens p ON p.id = ${SQL_ULTIMA_PESAGEM}
         WHERE a.status = 'ativo' AND ${FILTRO_ANIMAL}`,
     )
     .get(pa);
@@ -135,7 +136,7 @@ function pesoPorGrupo(db, pa, hoje) {
       `SELECT a.lote_id, a.especie, substr(p.data, 1, 7) AS mes, COUNT(*) AS n,
               SUM(CAST(ROUND(p.peso_kg * 10) AS INTEGER)) AS decimos
          FROM pesagens p JOIN animais a ON a.id = p.animal_id
-        WHERE a.status = 'ativo' AND ${FILTRO_ANIMAL} AND p.data BETWEEN :inicio AND :fim
+        WHERE a.status = 'ativo' AND ${FILTRO_ANIMAL} AND p.data BETWEEN :inicio AND :fim AND p.anulada_em IS NULL
         GROUP BY a.lote_id, CASE WHEN a.lote_id IS NULL THEN a.especie END, mes
        HAVING COUNT(*) >= :minimo
         ORDER BY mes`,
@@ -214,7 +215,7 @@ function atividades(db, pa, hoje) {
          SELECT p.data, 'pesagem', 3, MIN(a.id), a.especie, a.lote_id, COUNT(*), MIN(a.codigo),
                 NULL, NULL, SUM(CAST(ROUND(p.peso_kg * 10) AS INTEGER))
            FROM pesagens p JOIN animais a ON a.id = p.animal_id
-          WHERE ${FILTRO_ANIMAL} AND p.data <= :hoje
+          WHERE ${FILTRO_ANIMAL} AND p.data <= :hoje AND p.anulada_em IS NULL
           GROUP BY p.data, a.especie, a.lote_id
          UNION ALL
          SELECT m.data, CASE m.tipo WHEN 'entrada' THEN 'estoque_entrada' ELSE 'estoque_consumo' END,
