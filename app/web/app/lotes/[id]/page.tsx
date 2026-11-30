@@ -9,6 +9,7 @@ import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import { data, kg, moeda } from "../../../lib/formato.ts";
 import { ocupacao } from "../../../lib/locais.ts";
 import { hrefPesarLote } from "../../../lib/pesagens.ts";
+import { hrefConsumo, qtd } from "../../../lib/estoque.ts";
 import { avisoLoteSalvo, hrefLote, idValido, lerMovidos, pesoMedioTexto, rotuloObjetivo, valorAuditoriaLote } from "../../../lib/lotes.ts";
 import HistoricoAlteracoes from "../../../components/HistoricoAlteracoes";
 import { EtiquetaCapacidade, EtiquetaLote } from "../../../components/lotes/EtiquetaLote";
@@ -61,7 +62,7 @@ export default async function DetalheDoLote({ params, searchParams }: Props) {
     );
   }
 
-  const { lote, animais, resumo, lancamentos, consumo, auditoria } = r.dados;
+  const { lote, animais, resumo, lancamentos, consumo, custoAlimentacao, auditoria } = r.dados;
   const salvo = avisoLoteSalvo(busca.salvo, lerMovidos(busca.movidos));
   // D3: a capacidade só avisa. O número vem da lista de locais (contagem atual da API).
   const local = locais?.itens.find((l) => l.id === lote.localId) ?? null;
@@ -165,8 +166,11 @@ export default async function DetalheDoLote({ params, searchParams }: Props) {
             <Dado rotulo="Consumo de ração">
               <span className="valor-dado">{kg(consumo.totalKg)}</span>
             </Dado>
+            <Dado rotulo="Custo de alimentação">
+              <span className="valor-dado">{moeda(custoAlimentacao.totalCentavos)}</span>
+            </Dado>
           </dl>
-          <p className="bloco-nota">Custo completo do lote: Partes 6 e 7.</p>
+          <p className="bloco-nota">Custo completo do lote (aquisição + alimentação + outros): Parte 7.</p>
         </section>
       </div>
 
@@ -209,23 +213,41 @@ export default async function DetalheDoLote({ params, searchParams }: Props) {
         </section>
 
         <section className="bloco" aria-labelledby="t-consumo">
-          <h2 id="t-consumo">Consumo de ração e suplemento</h2>
-          {consumo.produtos.length === 0 ? (
-            <p className="lista-vazia">Nenhum consumo registrado para este lote.</p>
+          <h2 id="t-consumo">Custo de alimentação</h2>
+          {custoAlimentacao.produtos.length === 0 ? (
+            <p className="lista-vazia">Nenhum fornecimento registrado para este lote.</p>
           ) : (
             <ul className="lista">
-              {consumo.produtos.map((p) => (
+              {custoAlimentacao.produtos.map((p) => (
                 <li key={p.produtoId} className="item-linha">
-                  <span>{p.nome}</span>
-                  <span className="valor-dado">{kg(p.kg)}</span>
+                  <span>
+                    {p.nome} <span className="texto-suave">· {qtd(p.quantidade, p.unidade)}</span>
+                  </span>
+                  <span className="valor-dado">{moeda(p.custoCentavos)}</span>
                 </li>
               ))}
               <li className="item-linha">
-                <strong>Total</strong>
-                <strong className="valor-dado">{kg(consumo.totalKg)}</strong>
+                <strong>
+                  Total{" "}
+                  <span className="texto-suave">
+                    · {custoAlimentacao.fornecimentos === 1 ? "1 fornecimento" : `${custoAlimentacao.fornecimentos} fornecimentos`}
+                  </span>
+                </strong>
+                <strong className="valor-dado">{moeda(custoAlimentacao.totalCentavos)}</strong>
               </li>
             </ul>
           )}
+          <p className="bloco-nota">Custo médio móvel de cada fornecimento. O consumo não lança despesa: ela entrou na compra do estoque.</p>
+          <div className="acoes-linha">
+            {ativo ? (
+              <Link href={hrefConsumo(null, lote.id)} className="botao botao-secundario botao-pequeno">
+                Registrar consumo
+              </Link>
+            ) : null}
+            <Link href={`/manejo/alimentacao?lote=${encodeURIComponent(String(lote.id))}`} className="botao botao-secundario botao-pequeno">
+              Ver fornecimentos
+            </Link>
+          </div>
         </section>
       </div>
 

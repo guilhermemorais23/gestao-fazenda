@@ -235,6 +235,8 @@ export type FichaAnimal = {
   custoAquisicaoCentavos: number | null;
   movimentacoes: MovimentacaoDaFicha[];
   linhaDoTempo: { data: string; tipo: string; texto: string }[];
+  /** Parte 6 (D3). */
+  custoAlimentacao: CustoAlimentacaoAnimal;
   auditoria: RegistroAuditoria[];
 };
 
@@ -299,6 +301,8 @@ export type DetalheLote = {
   };
   lancamentos: { id: number; data: string; tipo: "receita" | "despesa"; categoria: string; descricao: string; valorCentavos: number; origem: string }[];
   consumo: { totalKg: number; produtos: { produtoId: number; nome: string; kg: number }[] };
+  /** Parte 6: custo dos fornecimentos ao lote (custo médio móvel de cada consumo, D1). */
+  custoAlimentacao: CustoAlimentacaoLote;
   auditoria: RegistroAuditoria[];
 };
 
@@ -402,4 +406,116 @@ export type ListaPesagens = {
   truncado: boolean;
   resumo: { pesagens: number; animais: number; pesoMedioKg: number | null; anuladas: number };
   itens: PesagemDaLista[];
+};
+
+// ---------- Estoque e alimentação (Parte 6: app/api/src/estoque.mjs) ----------
+
+export type UnidadeEstoque = "kg" | "litro" | "unidade";
+export type StatusProduto = "ativo" | "inativo";
+
+/** Uma linha de GET /api/estoque. Saldo com uma casa; custo médio = valor em estoque ÷ saldo (D1). */
+export type ProdutoDoEstoque = {
+  id: number;
+  nome: string;
+  categoria: string;
+  categoriaRotulo: string;
+  unidade: UnidadeEstoque;
+  estoqueMinimo: number;
+  saldo: number;
+  valorEstimadoCentavos: number;
+  custoMedioCentavos: number | null;
+  abaixoMinimo: boolean;
+  status: StatusProduto;
+  observacoes: string | null;
+  movimentacoes: number;
+  ultimaMovimentacao: string | null;
+};
+
+export type ListaEstoque = {
+  total: number;
+  itens: ProdutoDoEstoque[];
+  totais: { valorEstimadoCentavos: number; abaixoMinimo: number };
+};
+
+/** D2: kg, litro e unidade, sem conversão; "inteira" = só números inteiros (unidade). */
+export type UnidadeOpcao = { valor: UnidadeEstoque; rotulo: string; inteira: boolean };
+
+/** GET /api/estoque/opcoes. Produtos e lotes já vêm só os ativos. */
+export type OpcoesEstoque = {
+  hoje: string;
+  categorias: { valor: string; rotulo: string }[];
+  unidades: UnidadeOpcao[];
+  status: { valor: StatusProduto; rotulo: string }[];
+  produtos: { id: number; nome: string; categoria: string; unidade: UnidadeEstoque; saldo: number; custoMedioCentavos: number | null }[];
+  lotes: { id: number; nome: string; especie: Especie; dataFormacao: string; animais: number }[];
+  limites: Record<string, number>;
+};
+
+/** Uma movimentação no histórico do produto (mais nova primeiro). */
+export type MovimentacaoEstoque = {
+  id: number;
+  data: string;
+  tipo: "entrada" | "consumo";
+  quantidade: number;
+  saldoApos: number;
+  custoUnitarioCentavos: number | null;
+  custoCentavos: number;
+  loteId: number | null;
+  loteNome: string | null;
+  animaisNoLote: number | null;
+  fornecedor: string | null;
+  documento: string | null;
+  responsavel: string | null;
+  observacao: string | null;
+  descricao: string | null;
+  lancamentoId: number | null;
+  usuario: string | null;
+  registradoEm: string | null;
+};
+
+/** GET /api/estoque/produtos/:id. */
+export type DetalheProduto = {
+  produto: ProdutoDoEstoque & { temMovimentacao: boolean };
+  movimentacoes: MovimentacaoEstoque[];
+  auditoria: RegistroAuditoria[];
+};
+
+export type ConsumoPorProduto = { produtoId: number; nome: string; unidade: UnidadeEstoque; quantidade: number; custoCentavos: number };
+
+/** Detalhe do lote: custo de alimentação de todo o histórico do lote. */
+export type CustoAlimentacaoLote = { totalCentavos: number; fornecimentos: number; produtos: ConsumoPorProduto[] };
+
+/** Ficha do animal (D3): parte estimada do animal, rateio por cabeça em cada fornecimento. */
+export type CustoAlimentacaoAnimal = {
+  estimado: boolean;
+  rotulo: string;
+  totalCentavos: number;
+  fornecimentos: number;
+  porLote: { loteId: number; loteNome: string; custoCentavos: number; fornecimentos: number }[];
+};
+
+export type Fornecimento = {
+  id: number;
+  data: string;
+  produtoId: number;
+  produtoNome: string;
+  unidade: UnidadeEstoque;
+  quantidade: number;
+  custoCentavos: number;
+  loteId: number;
+  loteNome: string;
+  animaisNoLote: number;
+  responsavel: string | null;
+  observacao: string | null;
+  usuario: string | null;
+  registradoEm: string | null;
+};
+
+/** GET /api/alimentacao?periodo=&lote=. Fornecimentos do mais novo para o mais antigo. */
+export type ListaAlimentacao = {
+  periodo: { dias: number; inicio: string; fim: string };
+  filtros: { periodo: number; lote: number | null };
+  totalCentavos: number;
+  porLote: { loteId: number; loteNome: string; especie: Especie; custoCentavos: number; fornecimentos: number; produtos: ConsumoPorProduto[] }[];
+  fornecimentos: Fornecimento[];
 };

@@ -13,11 +13,13 @@ type Props = {
   atuais: ValoresFiltro;
   /** Página que recebe os filtros (padrão: o Dashboard, "/"). */
   base?: string;
+  /** Sem o filtro de espécie (Alimentação: o lote já diz a espécie). */
+  semEspecie?: boolean;
 };
 
 // Trocar um select muda a URL na hora (sem botão "Aplicar"); a página do servidor
 // lê a URL nova e busca os números. Enquanto isso o select já mostra a escolha nova.
-export default function Filtros({ opcoes, atuais, base = "/" }: Props) {
+export default function Filtros({ opcoes, atuais, base = "/", semEspecie = false }: Props) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
   const [mostrado, mostrar] = useOptimistic(atuais);
@@ -55,22 +57,24 @@ export default function Filtros({ opcoes, atuais, base = "/" }: Props) {
           ))}
         </select>
       </div>
-      <div className="filtro">
-        <label htmlFor="filtro-especie">Espécie</label>
-        <select
-          id="filtro-especie"
-          value={mostrado.especie ?? ""}
-          disabled={desligado}
-          onChange={(e) => trocar("especie", e.target.value)}
-        >
-          <option value="">Todas</option>
-          {lista.especies.map((e) => (
-            <option key={e.valor} value={e.valor}>
-              {e.rotulo}
-            </option>
-          ))}
-        </select>
-      </div>
+      {semEspecie ? null : (
+        <div className="filtro">
+          <label htmlFor="filtro-especie">Espécie</label>
+          <select
+            id="filtro-especie"
+            value={mostrado.especie ?? ""}
+            disabled={desligado}
+            onChange={(e) => trocar("especie", e.target.value)}
+          >
+            <option value="">Todas</option>
+            {lista.especies.map((e) => (
+              <option key={e.valor} value={e.valor}>
+                {e.rotulo}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="filtro">
         <label htmlFor="filtro-lote">Lote</label>
         <select

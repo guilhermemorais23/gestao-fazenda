@@ -83,15 +83,17 @@ test("partes de cada módulo seguem o design", () => {
   });
 });
 
-test("rotasEmConstrucao devolve as 12 páginas (tudo menos /, /animais, /lotes, /pesagens, /locais e o grupo Manejo)", () => {
+test("rotasEmConstrucao devolve as 10 páginas (tudo menos /, /animais, /lotes, /pesagens, /locais, /estoque, /manejo/alimentacao e o grupo Manejo)", () => {
   const rotas = rotasEmConstrucao();
-  assert.equal(rotas.length, 12);
+  assert.equal(rotas.length, 10);
   const caminhos = rotas.map((r) => "/" + r.slug.join("/"));
   assert.ok(!caminhos.includes("/"));
   assert.ok(!caminhos.includes("/animais"), "Animais tem tela própria desde a Parte 3");
   assert.ok(!caminhos.includes("/lotes"), "Lotes tem tela própria desde a Parte 4");
   assert.ok(!caminhos.includes("/locais"), "Locais tem tela própria desde a Parte 4");
   assert.ok(!caminhos.includes("/pesagens"), "Pesagens tem tela própria desde a Parte 5");
+  assert.ok(!caminhos.includes("/estoque"), "Estoque tem tela própria desde a Parte 6");
+  assert.ok(!caminhos.includes("/manejo/alimentacao"), "Alimentação tem tela própria desde a Parte 6");
   assert.ok(!caminhos.includes("/manejo"));
   assert.ok(caminhos.includes("/manejo/sanidade"));
   assert.ok(caminhos.includes("/configuracoes"));
@@ -106,7 +108,7 @@ test("encontrarPorSlug acha a página certa", () => {
   assert.equal(sanidade?.rotulo, "Sanidade");
   assert.equal(sanidade?.parte, 8);
   assert.ok(sanidade?.resumo);
-  assert.equal(encontrarPorSlug(["estoque"])?.parte, 6);
+  assert.equal(encontrarPorSlug(["financeiro"])?.parte, 7);
   assert.equal(encontrarPorSlug(["configuracoes"])?.rotulo, "Configurações / Integrações");
 });
 
@@ -114,7 +116,9 @@ test("encontrarPorSlug devolve null para endereço inventado, grupo e Dashboard"
   assert.equal(encontrarPorSlug(["inexistente"]), null);
   assert.equal(encontrarPorSlug(["manejo"]), null);
   assert.equal(encontrarPorSlug([]), null);
-  assert.equal(encontrarPorSlug(["estoque", "extra"]), null);
+  assert.equal(encontrarPorSlug(["financeiro", "extra"]), null);
+  assert.equal(encontrarPorSlug(["estoque"]), null, "Estoque não é mais Em construção");
+  assert.equal(encontrarPorSlug(["manejo", "alimentacao"]), null, "Alimentação não é mais Em construção");
   assert.equal(encontrarPorSlug(["animais"]), null, "Animais não é mais Em construção");
   assert.equal(encontrarPorSlug(["lotes"]), null, "Lotes não é mais Em construção");
   assert.equal(encontrarPorSlug(["locais"]), null, "Locais não é mais Em construção");
@@ -127,4 +131,5 @@ test("rotuloVersao mostra a versão e a parte (número do meio)", () => {
   assert.equal(rotuloVersao("0.3.0"), "v0.3.0 · Parte 3");
   assert.equal(rotuloVersao("0.4.0"), "v0.4.0 · Parte 4");
   assert.equal(rotuloVersao("0.5.0"), "v0.5.0 · Parte 5");
+  assert.equal(rotuloVersao("0.6.0"), "v0.6.0 · Parte 6");
 });
