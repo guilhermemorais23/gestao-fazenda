@@ -858,11 +858,6 @@ a {
   text-align: right;
 }
 
-/* Título de coluna de número fica do mesmo lado do número (à direita). */
-.tabela-dados thead th.col-num {
-  text-align: right;
-}
-
 .tabela-dados tbody th {
   font-weight: 500;
 }
@@ -2149,7 +2144,6 @@ tr[data-anulada] th {
 
 .tabela-financeiro td.num,
 .tabela-financeiro th.num {
-  text-align: right;
   white-space: nowrap;
 }
 
@@ -2890,10 +2884,12 @@ tr[data-anulada] th {
   margin: 0;
 }
 
-/* Coluna de texto logo depois de uma de número (ex.: Valor -> Situação no Estoque):
-   folga para o número não ficar colado na etiqueta. */
-.tabela-animais .col-numero + :not(.col-numero),
-.tabela-dados .col-num + :not(.col-num),
-.tabela-dados td:not(.col-texto) + .col-texto {
-  padding-left: 28px;
+/* Tabelas: título e valores centralizados no meio da coluna (pedido do cliente). A primeira
+   coluna (nome/data que identifica a linha) fica à esquerda; os botões da linha à direita. */
+:is(.tabela-animais, .tabela-dados, .tabela-financeiro) :is(th, td, .col-numero, .col-num, .num, .col-texto) {
+  text-align: center;
+}
+
+:is(.tabela-animais, .tabela-dados, .tabela-financeiro) :is(th, td):first-child {
+  text-align: left;
 }
