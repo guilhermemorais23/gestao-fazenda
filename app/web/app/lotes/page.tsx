@@ -6,6 +6,7 @@ import { ROTULO_ESPECIE, contagemAnimais } from "../../lib/animais.ts";
 import { hrefLote, pesoMedioTexto, rotuloObjetivo } from "../../lib/lotes.ts";
 import type { LoteDaLista } from "../../lib/tipos.ts";
 import { EtiquetaLote } from "../../components/lotes/EtiquetaLote";
+import BotaoVoltar from "../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Lotes — Fazenda Horizonte" };
 
@@ -30,6 +31,7 @@ export default async function Lotes() {
 
   return (
     <div className="pagina pagina-lotes">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-linha">
           <div className="cabecalho-titulo">

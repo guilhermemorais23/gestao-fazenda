@@ -8,6 +8,7 @@ import { avisoManejoSalvo, lerStatusAtividade } from "../../../lib/manejo.ts";
 import FiltrosUrl from "../../../components/FiltrosUrl";
 import ListaDeAtividades from "../../../components/manejo/ListaDeAtividades";
 import FormPonto from "../../../components/equipe/FormPonto";
+import BotaoVoltar from "../../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Atividades — Fazenda Horizonte" };
 
@@ -22,6 +23,7 @@ export default async function Atividades({ searchParams }: { searchParams: Promi
   const eu = sessao?.usuario ?? null;
   return (
     <div className="pagina pagina-lotes">
+      <BotaoVoltar />
       {salvo ? (
         <p className="aviso aviso-sucesso" role="status">
           {salvo}

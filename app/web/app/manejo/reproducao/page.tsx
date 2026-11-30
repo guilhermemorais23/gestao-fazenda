@@ -5,6 +5,7 @@ import { buscarReproducao } from "../../../lib/api.ts";
 import { data, numero } from "../../../lib/formato.ts";
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import { avisoManejoSalvo } from "../../../lib/manejo.ts";
+import BotaoVoltar from "../../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Reprodução — Fazenda Horizonte" };
 
@@ -18,6 +19,7 @@ export default async function Reproducao({ searchParams }: { searchParams: Promi
   const lista = await buscarReproducao();
   return (
     <div className="pagina pagina-lotes">
+      <BotaoVoltar />
       {salvo ? (
         <p className="aviso aviso-sucesso" role="status">
           {salvo}

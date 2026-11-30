@@ -7,6 +7,7 @@ import FiltrosAnimais from "../../components/animais/FiltrosAnimais";
 import TabelaAnimais from "../../components/animais/TabelaAnimais";
 import Paginacao from "../../components/Paginacao";
 import { paginar } from "../../lib/paginacao.ts";
+import BotaoVoltar from "../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Animais — Fazenda Horizonte" };
 
@@ -34,6 +35,7 @@ export default async function Animais({ searchParams }: { searchParams: Promise<
 
   return (
     <div className="pagina pagina-animais">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-linha">
           <div className="cabecalho-titulo">

@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { buscarVendas } from "../../lib/api.ts";
 import { ROTULO_RECEBIMENTO, hrefVenda } from "../../lib/financeiro.ts";
 import { data, kg, moeda, numero } from "../../lib/formato.ts";
+import BotaoVoltar from "../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Vendas — Fazenda Horizonte" };
 
@@ -14,6 +15,7 @@ export default async function Vendas() {
   const lista = await buscarVendas();
   return (
     <div className="pagina pagina-lotes">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-linha">
           <div className="cabecalho-titulo">

@@ -8,6 +8,7 @@ import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import { data, moeda, numero } from "../../../lib/formato.ts";
 import { hrefLote } from "../../../lib/lotes.ts";
 import Filtros from "../../../components/Filtros";
+import BotaoVoltar from "../../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Alimentação — Fazenda Horizonte" };
 
@@ -22,6 +23,7 @@ export default async function Alimentacao({ searchParams }: { searchParams: Prom
 
   return (
     <div className="pagina pagina-animais">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-linha">
           <div className="cabecalho-titulo">

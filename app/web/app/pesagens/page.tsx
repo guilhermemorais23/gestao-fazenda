@@ -9,6 +9,7 @@ import { hrefPesarLote, hrefRegistrarPesagem, rotuloTipoPesagem } from "../../li
 import Filtros from "../../components/Filtros";
 import Paginacao from "../../components/Paginacao";
 import { lerPaginaUrl } from "../../lib/paginacao.ts";
+import BotaoVoltar from "../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Pesagens — Fazenda Horizonte" };
 
@@ -34,6 +35,7 @@ export default async function Pesagens({ searchParams }: { searchParams: Promise
 
   return (
     <div className="pagina pagina-animais">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-linha">
           <div className="cabecalho-titulo">

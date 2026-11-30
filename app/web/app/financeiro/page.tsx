@@ -10,6 +10,7 @@ import type { Lancamento } from "../../lib/tipos.ts";
 import FiltrosUrl from "../../components/FiltrosUrl";
 import BarrasCategoria from "../../components/financeiro/BarrasCategoria";
 import EtiquetaLancamento from "../../components/financeiro/EtiquetaLancamento";
+import BotaoVoltar from "../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Financeiro — Fazenda Horizonte" };
 
@@ -29,6 +30,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
 
   return (
     <div className="pagina pagina-animais">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-linha">
           <div className="cabecalho-titulo">

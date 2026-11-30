@@ -7,6 +7,7 @@ import type { ParametrosUrl } from "../../lib/filtros.ts";
 import { data, moeda, numero } from "../../lib/formato.ts";
 import FiltrosUrl from "../../components/FiltrosUrl";
 import EtiquetaLancamento from "../../components/financeiro/EtiquetaLancamento";
+import BotaoVoltar from "../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Compras — Fazenda Horizonte" };
 
@@ -18,6 +19,7 @@ export default async function Compras({ searchParams }: { searchParams: Promise<
   const lista = await buscarCompras(f.periodo);
   return (
     <div className="pagina pagina-animais">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-linha">
           <div className="cabecalho-titulo">

@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { buscarConfiguracoes, buscarSessao } from "../../lib/api.ts";
 import { dataHora } from "../../lib/animais.ts";
 import { data, moeda, numero } from "../../lib/formato.ts";
+import BotaoVoltar from "../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Configurações — Fazenda Horizonte" };
 
@@ -15,6 +16,7 @@ export default async function Configuracoes() {
   if (c === null) {
     return (
       <div className="pagina">
+        <BotaoVoltar />
         <h1>Configurações e integrações</h1>
         <p className="aviso aviso-erro" role="alert">
           Não foi possível carregar os dados da demo. A API está ligada?
@@ -26,6 +28,7 @@ export default async function Configuracoes() {
   const f = c.fazenda;
   return (
     <div className="pagina pagina-config">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-titulo">
           <h1>Configurações e integrações</h1>

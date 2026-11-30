@@ -6,6 +6,7 @@ import { custoPorUnidade, hrefConsumo, hrefEntradaEstoque, hrefProduto, qtd } fr
 import { data, moeda, numero } from "../../lib/formato.ts";
 import type { ProdutoDoEstoque } from "../../lib/tipos.ts";
 import { EtiquetaEstoque } from "../../components/estoque/EtiquetaEstoque";
+import BotaoVoltar from "../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Estoque — Fazenda Horizonte" };
 
@@ -39,6 +40,7 @@ export default async function Estoque() {
 
   return (
     <div className="pagina pagina-lotes">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-linha">
           <div className="cabecalho-titulo">
