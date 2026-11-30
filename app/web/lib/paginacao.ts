@@ -17,6 +17,11 @@ export function paginar<T>(lista: readonly T[], paginaUrl: unknown, porPagina = 
   return { itens, pagina, paginas, inicio: total ? inicio + 1 : 0, fim: inicio + itens.length, total };
 }
 
+/** ?pagina=N da URL -> N (1 se ausente ou inválido). A API corrige página além da última. */
+export function lerPaginaUrl(v: unknown): number {
+  return typeof v === "string" && /^[1-9]\d{0,3}$/.test(v) ? Number(v) : 1;
+}
+
 /** Endereço da página `n` mantendo os outros parâmetros (a página 1 não vai na URL). */
 export function hrefDaPagina(base: string, params: ParametrosUrl, n: number): string {
   const q = new URLSearchParams();

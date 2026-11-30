@@ -1,7 +1,7 @@
 // Acerto da demo: Semáforo do dia, "o que fazer agora", manchete e linhas do financeiro.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lotesQuePerderamPeso, manchete, oQueFazer, semaforo } from "../lib/painel.ts";
+import { lotesQuePerderamPeso, manchete, oQueFazer, rebanhoVisivel, semaforo } from "../lib/painel.ts";
 import { caminhoDaLinha, pontosDaLinha } from "../lib/graficos.ts";
 import type { Alerta, Dashboard, SeriePeso } from "../lib/tipos.ts";
 
@@ -100,4 +100,16 @@ test("paginação: 20 por página, página inválida vira a mais próxima, filtr
   assert.equal(paginar([], "2").inicio, 0);
   assert.equal(hrefDaPagina("/animais", { especie: "bovino", pagina: "3" }, 2), "/animais?especie=bovino&pagina=2");
   assert.equal(hrefDaPagina("/animais", { pagina: "2" }, 1), "/animais");
+});
+
+test("rebanho por espécie: no máximo 6 linhas, maiores primeiro", () => {
+  const n = (q: number) => ({ rotulo: `E${q}`, quantidade: q });
+  assert.deepEqual(rebanhoVisivel([n(2), n(5)]).map((x) => x.quantidade), [5, 2]);
+  assert.deepEqual(rebanhoVisivel([1, 9, 3, 7, 5, 8, 2, 4].map(n)).map((x) => x.quantidade), [9, 8, 7, 5, 4, 3]);
+});
+
+test("lista de pesagens: ?pagina da URL vira número válido", async () => {
+  const { lerPaginaUrl } = await import("../lib/paginacao.ts");
+  assert.equal(lerPaginaUrl("3"), 3);
+  for (const ruim of [undefined, "", "0", "-1", "abc", "1.5", ["2"]]) assert.equal(lerPaginaUrl(ruim), 1);
 });

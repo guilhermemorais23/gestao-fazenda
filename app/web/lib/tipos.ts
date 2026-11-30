@@ -413,6 +413,9 @@ export type ListaPesagens = {
   periodo: { dias: number; inicio: string; fim: string };
   total: number;
   truncado: boolean;
+  pagina: number;
+  paginas: number;
+  porPagina: number;
   resumo: { pesagens: number; animais: number; pesoMedioKg: number | null; anuladas: number };
   itens: PesagemDaLista[];
 };

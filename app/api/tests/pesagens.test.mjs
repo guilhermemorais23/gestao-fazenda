@@ -139,7 +139,7 @@ test("D3: anular tira a pesagem do GMD, do peso atual e do Dashboard, mas ela co
   assert.equal(anulada.diasDesdeAnterior, null);
   assert.deepEqual(await cards(s), antesCards, "Dashboard volta ao que era");
   assert.equal((await get(s, "/api/lotes/1")).corpo.animais.find((x) => x.codigo === "BOI-012").pesoAtualKg, antesFicha.pesoAtualKg);
-  const lista = (await get(s, "/api/pesagens?lote=1")).corpo;
+  const lista = (await get(s, "/api/pesagens?lote=1&porPagina=200")).corpo;
   assert.equal(lista.itens.find((p) => p.id === id).anulada, true);
   assert.equal(lista.resumo.pesagens, lista.itens.filter((p) => !p.anulada).length);
 
@@ -251,4 +251,32 @@ test("lista de pesagens: filtros por espécie, lote e período; filtro inválido
   assert.deepEqual(op.limites.pesoMaxKgPorEspecie, PESO_MAX_KG);
   assert.deepEqual(op.limites.faixaGmd, FAIXA_GMD);
   assert.equal(op.hoje, HOJE);
+});
+
+test("lista de pesagens paginada no banco: páginas de 20 somam o todo, GMD igual ao da ficha", async () => {
+  const s = await subir();
+  const p200 = (await get(s, "/api/pesagens?periodo=365&porPagina=200")).corpo;
+  const tudo = { total: p200.total, resumo: p200.resumo, itens: [...p200.itens] };
+  for (let n = 2; n <= p200.paginas; n++) tudo.itens.push(...(await get(s, `/api/pesagens?periodo=365&porPagina=200&pagina=${n}`)).corpo.itens);
+  assert.equal(tudo.itens.length, tudo.total);
+  assert.ok(tudo.total > 20);
+  assert.equal(new Set(tudo.itens.map((x) => x.id)).size, tudo.total, "sem repetir nem pular linha");
+  const p1 = (await get(s, "/api/pesagens?periodo=365")).corpo;
+  assert.equal(p1.itens.length, 20);
+  assert.equal(p1.pagina, 1);
+  assert.equal(p1.paginas, Math.ceil(tudo.total / 20));
+  assert.deepEqual(p1.resumo, tudo.resumo, "o resumo é do período inteiro, não da página");
+  const juntas = [];
+  for (let n = 1; n <= p1.paginas; n++) juntas.push(...(await get(s, `/api/pesagens?periodo=365&pagina=${n}`)).corpo.itens);
+  assert.deepEqual(juntas, tudo.itens);
+  // Página além da última vira a última.
+  assert.equal((await get(s, "/api/pesagens?periodo=365&pagina=999")).corpo.pagina, p1.paginas);
+  // GMD de cada linha = o da ficha do animal (que calcula com o histórico inteiro).
+  for (const item of tudo.itens.slice(0, 30)) {
+    const ficha = (await get(s, `/api/animais/${item.codigo}`)).corpo;
+    const naFicha = ficha.pesagens.find((x) => x.id === item.id);
+    assert.equal(item.gmdDesdeAnterior, naFicha.gmdDesdeAnterior, item.codigo);
+  }
+  for (const q of ["?pagina=0", "?pagina=abc", "?porPagina=-1", "?pagina=1.5"]) assert.equal((await get(s, `/api/pesagens${q}`)).status, 400, q);
+  assert.equal((await get(s, "/api/pesagens?porPagina=5000")).corpo.porPagina, 200, "teto de 200 por página");
 });

@@ -124,13 +124,13 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
                 <thead>
                   <tr>
                     <th scope="col">Lote</th>
-                    <th scope="col">Animais</th>
-                    <th scope="col">Aquisição</th>
-                    <th scope="col">Alimentação</th>
-                    <th scope="col">Sanidade</th>
-                    <th scope="col">Outros</th>
-                    <th scope="col">Total</th>
-                    <th scope="col">Vendas</th>
+                    <th scope="col" className="col-num">Animais</th>
+                    <th scope="col" className="col-num">Aquisição</th>
+                    <th scope="col" className="col-num">Alimentação</th>
+                    <th scope="col" className="col-num">Sanidade</th>
+                    <th scope="col" className="col-num">Outros</th>
+                    <th scope="col" className="col-num">Total</th>
+                    <th scope="col" className="col-num">Vendas</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -166,13 +166,13 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
                     <caption className="sr-only">Lançamentos, do mais recente para o mais antigo</caption>
                     <thead>
                       <tr>
-                        <th scope="col">Data</th>
+                        <th scope="col" className="col-num">Data</th>
                         <th scope="col">Descrição</th>
                         <th scope="col">Categoria</th>
                         <th scope="col">Origem</th>
                         <th scope="col">Animal/lote</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Valor</th>
+                        <th scope="col" className="col-num">Status</th>
+                        <th scope="col" className="col-num">Valor</th>
                       </tr>
                     </thead>
                     <tbody>

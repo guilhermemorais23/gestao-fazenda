@@ -6,7 +6,7 @@ import { criarLote, detalheLote, editarLote, idDaRota, listarLotesCompleto, opco
 import { criarLocal, detalheLocal, editarLocal, listarLocais } from "./locais.mjs";
 import { transferir } from "./movimentacoes.mjs";
 import { criarEntrada, detalheEntrada, opcoesEntradas } from "./entradas.mjs";
-import { anularPesagem, listarPesagens, opcoesPesagens, registrarPesagens } from "./pesagens.mjs";
+import { POR_PAGINA_MAX, POR_PAGINA_PADRAO, anularPesagem, listarPesagens, opcoesPesagens, registrarPesagens } from "./pesagens.mjs";
 import {
   criarProduto,
   detalheProduto,
@@ -29,6 +29,18 @@ import { listarAlertas, mudarStatusAlerta } from "./alertas.mjs";
 import { validarFiltrosAlertas } from "./regras-manejo.mjs";
 import { RELATORIOS, gerarRelatorio, paraCsv, validarRelatorio } from "./relatorios.mjs";
 import { montarConfiguracoes } from "./configuracoes.mjs";
+
+// ?pagina=N&porPagina=M (opcionais). Inteiros pequenos; fora disso -> null (400).
+function lerPaginacao(q) {
+  const ler = (v, padrao, max) => {
+    if (v === undefined || v === "") return padrao;
+    if (typeof v !== "string" || !/^[1-9]\d{0,3}$/.test(v)) return null;
+    return Math.min(Number(v), max);
+  };
+  const pagina = ler(q?.pagina, 1, 9999);
+  const porPagina = ler(q?.porPagina, POR_PAGINA_PADRAO, POR_PAGINA_MAX);
+  return pagina === null || porPagina === null ? null : { pagina, porPagina };
+}
 
 const LIMITE_CORPO = "16kb";
 // Entrada em grupo: 200 linhas de animal com brinco e nome passam de 16 KB.
@@ -378,7 +390,12 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
       res.status(400).json({ erro: v.erro });
       return;
     }
-    res.json(listarPesagens(db, v.filtros, hoje()));
+    const pag = lerPaginacao(req.query);
+    if (!pag) {
+      res.status(400).json({ erro: "Página inválida." });
+      return;
+    }
+    res.json(listarPesagens(db, v.filtros, hoje(), pag));
   });
 
   // Um item = pesagem individual; vários = pesagem do lote. Tudo ou nada.

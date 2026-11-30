@@ -76,8 +76,8 @@ export default function LinhasFinanceiras({ barras, agrupamento }: Props) {
           <thead>
             <tr>
               <th scope="col">{agrupamento === "semana" ? "Semana" : "Mês"}</th>
-              <th scope="col">Receitas</th>
-              <th scope="col">Despesas</th>
+              <th scope="col" className="col-num">Receitas</th>
+              <th scope="col" className="col-num">Despesas</th>
             </tr>
           </thead>
           <tbody>

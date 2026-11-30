@@ -104,49 +104,67 @@ export function opcoesPesagens(db, hoje) {
   };
 }
 
-const LIMITE_LISTA = 2000;
+export const POR_PAGINA_PADRAO = 20;
+export const POR_PAGINA_MAX = 200;
 
 // GET /api/pesagens. filtros = { periodo, especie, lote } já conferidos (validarFiltros).
 // Lote = lote atual do animal. Anuladas vêm marcadas e não entram no resumo.
-export function listarPesagens(db, filtros, hoje) {
+// Paginado NO BANCO: o resumo é uma agregação SQL (nenhuma linha vem para o JS) e a página
+// traz só `porPagina` linhas (índice pesagens_data). O GMD de cada linha da página busca a
+// pesagem válida anterior do animal pelo índice (animal_id, data) — também fora do período.
+export function listarPesagens(db, filtros, hoje, { pagina = 1, porPagina = POR_PAGINA_PADRAO } = {}) {
   const periodo = { dias: filtros.periodo, ...intervaloPeriodo(hoje, filtros.periodo) };
+  const onde = `FROM pesagens p JOIN animais a ON a.id = p.animal_id LEFT JOIN lotes l ON l.id = a.lote_id
+       WHERE (:especie IS NULL OR a.especie = :especie) AND (:lote IS NULL OR a.lote_id = :lote)
+         AND p.data >= :inicio AND p.data <= :fim`;
+  const params = { especie: filtros.especie, lote: filtros.lote, inicio: periodo.inicio, fim: periodo.fim };
+
+  const r = db
+    .prepare(
+      `SELECT COUNT(*) AS total,
+              COALESCE(SUM(p.anulada_em IS NULL), 0) AS validas,
+              COUNT(DISTINCT CASE WHEN p.anulada_em IS NULL THEN p.animal_id END) AS animais,
+              COALESCE(SUM(CASE WHEN p.anulada_em IS NULL THEN CAST(ROUND(p.peso_kg * 10) AS INTEGER) END), 0) AS decimos
+         ${onde}`,
+    )
+    .get(params);
+
+  const paginas = Math.max(1, Math.ceil(r.total / porPagina));
+  const atual = Math.min(Math.max(1, pagina), paginas);
   const linhas = db
     .prepare(
       `SELECT ${COLUNAS}, a.codigo, a.nome, a.especie, a.lote_id, l.nome AS lote_nome
-         FROM pesagens p JOIN animais a ON a.id = p.animal_id LEFT JOIN lotes l ON l.id = a.lote_id
-        WHERE (:especie IS NULL OR a.especie = :especie) AND (:lote IS NULL OR a.lote_id = :lote) AND p.data <= :fim
-        ORDER BY p.animal_id, p.data, p.id`,
+         ${onde}
+        ORDER BY p.data DESC, p.id DESC LIMIT :limite OFFSET :desloca`,
     )
-    .all({ especie: filtros.especie, lote: filtros.lote, fim: periodo.fim });
-  // GMD precisa da pesagem anterior, que pode estar antes do período: calcula por animal e só depois corta.
-  const porAnimal = new Map();
-  for (const r of linhas) {
-    if (!porAnimal.has(r.animal_id)) porAnimal.set(r.animal_id, []);
-    porAnimal.get(r.animal_id).push(r);
-  }
-  const itens = [];
-  for (const grupo of porAnimal.values()) {
-    comGmd(grupo).forEach((p, i) => {
-      const r = grupo[i];
-      if (p.data < periodo.inicio) return;
-      itens.push({ ...p, codigo: r.codigo, animalNome: r.nome, especie: r.especie, loteId: r.lote_id, loteNome: r.lote_nome });
-    });
-  }
-  itens.sort((x, y) => y.data.localeCompare(x.data) || y.id - x.id);
-  const validas = itens.filter((p) => !p.anulada);
-  const decimos = validas.reduce((t, p) => t + Math.round(p.pesoKg * 10), 0);
+    .all({ ...params, limite: porPagina, desloca: (atual - 1) * porPagina });
+
+  const anterior = db.prepare(
+    `SELECT ${COLUNAS} FROM pesagens p
+      WHERE p.animal_id = ? AND p.anulada_em IS NULL AND (p.data < ? OR (p.data = ? AND p.id < ?))
+      ORDER BY p.data DESC, p.id DESC LIMIT 1`,
+  );
+  const itens = linhas.map((row) => {
+    const ant = anterior.get(row.animal_id, row.data, row.data, row.id);
+    const p = comGmd(ant ? [ant, row] : [row]).at(-1);
+    return { ...p, codigo: row.codigo, animalNome: row.nome, especie: row.especie, loteId: row.lote_id, loteNome: row.lote_nome };
+  });
+
   return {
     filtros: { periodo: filtros.periodo, especie: filtros.especie, lote: filtros.lote },
     periodo,
-    total: itens.length,
-    truncado: itens.length > LIMITE_LISTA,
+    total: r.total,
+    truncado: false,
+    pagina: atual,
+    paginas,
+    porPagina,
     resumo: {
-      pesagens: validas.length,
-      animais: new Set(validas.map((p) => p.codigo)).size,
-      pesoMedioKg: validas.length ? Math.round(decimos / validas.length) / 10 : null,
-      anuladas: itens.length - validas.length,
+      pesagens: r.validas,
+      animais: r.animais,
+      pesoMedioKg: r.validas ? Math.round(r.decimos / r.validas) / 10 : null,
+      anuladas: r.total - r.validas,
     },
-    itens: itens.slice(0, LIMITE_LISTA),
+    itens,
   };
 }
 

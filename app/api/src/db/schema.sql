@@ -213,6 +213,8 @@ CREATE TABLE pesagens (
   CHECK ((anulada_em IS NULL) = (anulada_motivo IS NULL) AND (anulada_em IS NULL) = (anulada_por IS NULL))
 );
 CREATE INDEX pesagens_animal_data ON pesagens (animal_id, data);
+-- Lista de pesagens paginada: período + "mais nova primeiro" sem varrer a tabela inteira.
+CREATE INDEX pesagens_data ON pesagens (data, id);
 -- Uma pesagem válida por animal por dia (regra 29.4); a anulada libera o dia.
 CREATE UNIQUE INDEX pesagens_uma_por_dia ON pesagens (animal_id, data) WHERE anulada_em IS NULL;
 

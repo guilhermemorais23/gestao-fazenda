@@ -858,6 +858,11 @@ a {
   text-align: right;
 }
 
+/* Título de coluna de número fica do mesmo lado do número (à direita). */
+.tabela-dados thead th.col-num {
+  text-align: right;
+}
+
 .tabela-dados tbody th {
   font-weight: 500;
 }
@@ -2758,6 +2763,12 @@ tr[data-anulada] th {
   border-bottom: 1px solid var(--grade);
 }
 
+/* O card do rebanho tem a altura das suas linhas (2 espécies = 2 linhas), sem esticar
+   até a altura do bloco vizinho. */
+.grade-blocos > .bloco:has(.lista-rebanho) {
+  align-self: start;
+}
+
 .lista-rebanho li:last-child {
   border-bottom: 0;
 }
@@ -2778,6 +2789,48 @@ tr[data-anulada] th {
   font-family: var(--fonte-dado);
   font-weight: 700;
   font-size: 1.6rem;
+}
+
+/* Bloco que recolhe: a seta no título abre e fecha (details/summary, sem JavaScript). */
+.bloco-recolhivel > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.bloco-recolhivel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.bloco-recolhivel > summary::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid var(--destaque);
+  border-bottom: 2px solid var(--destaque);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+.bloco-recolhivel[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.bloco-recolhivel > summary h2 {
+  margin: 0;
+}
+
+.bloco-recolhivel[open] > summary {
+  margin-bottom: 12px;
+}
+
+.bloco-recolhivel > summary:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 4px;
+  border-radius: 4px;
 }
 
 .paginacao {
