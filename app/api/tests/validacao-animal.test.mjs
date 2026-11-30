@@ -201,8 +201,8 @@ test("edição: código, espécie, origem, data de entrada, lote e local não mu
   assert.match(e.especie, /não pode ser alterad/);
   assert.match(e.origem, /não pode ser alterad/);
   assert.match(e.dataEntrada, /não pode ser alterad/);
-  assert.match(e.loteId, /Parte 4/);
-  assert.match(e.localId, /Parte 4/);
+  assert.match(e.loteId, /Transferir/);
+  assert.match(e.localId, /Transferir/);
   // Mandar o mesmo valor (o formulário inteiro) é aceito.
   const { id: _id, ...formulario } = ATUAL;
   assert.equal(validarAnimal({ ...formulario, nome: "Mimosa" }, ed()).ok, true);

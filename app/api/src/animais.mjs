@@ -15,8 +15,10 @@ import {
   hojeLocal,
   validarAnimal,
 } from "./regras.mjs";
+import { USUARIO_DEMO, emTransacao, gravarAuditoria as gravar, lerAuditoria as ler, mudancasCriacao, mudancasEdicao } from "./auditoria.mjs";
+import { movimentacoesDoAnimal } from "./movimentacoes.mjs";
 
-export const USUARIO_DEMO = "demo"; // até existir login (Parte 8)
+export { USUARIO_DEMO };
 
 const PREFIXO = { bovino: "BOI", ovino: "OVI", equino: "EQU" };
 const RE_CODIGO = /^[A-Z]{3}-\d{3,6}$/;
@@ -121,8 +123,9 @@ export function opcoesAnimais(db) {
     categoriasPorEspecie: CATEGORIAS,
     origens: ORIGENS_CADASTRO.map((valor) => ({ valor, rotulo: ORIGENS[valor] })),
     status: STATUS_ANIMAL.map((s) => ({ ...s })),
-    lotes: db.prepare("SELECT id, nome, especie FROM lotes ORDER BY id").all().map((l) => ({ ...l })),
-    locais: db.prepare("SELECT id, nome, tipo FROM locais WHERE tipo <> 'deposito' ORDER BY id").all().map((l) => ({ ...l })),
+    // Só o que pode receber animal: lote ativo e local ativo que não é depósito.
+    lotes: db.prepare("SELECT id, nome, especie FROM lotes WHERE status = 'ativo' ORDER BY id").all().map((l) => ({ ...l })),
+    locais: db.prepare("SELECT id, nome, tipo FROM locais WHERE tipo <> 'deposito' AND status = 'ativo' ORDER BY id").all().map((l) => ({ ...l })),
     proximoCodigo: Object.fromEntries(Object.keys(PREFIXO).map((e) => [e, proximoCodigo(db, e)])),
     limites: { ...LIMITES },
   };
@@ -156,17 +159,7 @@ export function idadeMeses(nascimento, ate) {
   return (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
 }
 
-function lerAuditoria(db, animalId) {
-  return db
-    .prepare("SELECT data_hora, acao, usuario, mudancas FROM auditoria WHERE entidade = 'animal' AND registro_id = ? ORDER BY id DESC")
-    .all(animalId)
-    .map((r) => ({
-      dataHora: r.data_hora,
-      acao: r.acao,
-      usuario: r.usuario,
-      mudancas: JSON.parse(r.mudancas).map((m) => ({ campo: m.campo, rotulo: ROTULOS_CAMPOS[m.campo] ?? m.campo, antes: m.antes, depois: m.depois })),
-    }));
-}
+const lerAuditoria = (db, animalId) => ler(db, "animal", animalId, ROTULOS_CAMPOS);
 
 const TEXTO_SAIDA = { vendido: "Venda", morto: "Morte", baixado: "Baixa" };
 const TIPO_SAIDA = { vendido: "venda", morto: "morte", baixado: "baixa" };
@@ -210,16 +203,20 @@ export function fichaAnimal(db, codigo, hoje) {
       ? db.prepare("SELECT valor_centavos FROM lancamentos WHERE animal_id = ? AND origem = 'venda_animal'").get(a.id)
       : undefined;
 
-  const ondeEntrou = [a.lote_nome ? `lote ${a.lote_nome}` : "sem lote", a.local_nome].filter(Boolean).join(", ");
+  // Onde entrou: a origem da primeira transferência; sem transferência, o lote/local atual.
+  const transferencias = movimentacoesDoAnimal(db, a.id);
+  const chegada = transferencias[0]?.origem ?? { loteNome: a.lote_nome, localNome: a.local_nome };
+  const ondeEntrou = [chegada.loteNome ? `lote ${chegada.loteNome}` : "sem lote", chegada.localNome].filter(Boolean).join(", ");
   const movimentacoes = [
     {
       data: a.data_entrada,
       tipo: "entrada",
       texto: `Entrada (${ORIGENS[a.origem_entrada]}): ${ondeEntrou}`,
-      loteNome: a.lote_nome,
-      localNome: a.local_nome,
+      loteNome: chegada.loteNome,
+      localNome: chegada.localNome,
       valorCentavos: custoAquisicaoCentavos,
     },
+    ...transferencias,
   ];
   if (a.data_saida) {
     const valor = venda?.valor_centavos ?? null;
@@ -236,12 +233,13 @@ export function fichaAnimal(db, codigo, hoje) {
   const auditoria = lerAuditoria(db, a.id);
 
   // Linha do tempo (spec 5.4), do mais novo para o mais antigo; no mesmo dia:
-  // alteração, saída, pesagem (mais nova primeiro), entrada.
+  // alteração, saída, transferência, pesagem (mais nova primeiro), entrada.
   const eventos = [
-    { data: a.data_entrada, ordem: 3, seq: 0, tipo: "entrada", texto: movimentacoes[0].texto },
+    { data: a.data_entrada, ordem: 4, seq: 0, tipo: "entrada", texto: movimentacoes[0].texto },
+    ...transferencias.map((t, i) => ({ data: t.data, ordem: 2, seq: i, tipo: "transferencia", texto: t.texto })),
     ...pesagens.map((p, i) => ({
       data: p.data,
-      ordem: 2,
+      ordem: 3,
       seq: i,
       tipo: "pesagem",
       texto:
@@ -253,7 +251,7 @@ export function fichaAnimal(db, codigo, hoje) {
             : ""),
     })),
   ];
-  if (a.data_saida) eventos.push({ data: a.data_saida, ordem: 1, seq: 0, tipo: TIPO_SAIDA[a.status], texto: movimentacoes[1].texto });
+  if (a.data_saida) eventos.push({ data: a.data_saida, ordem: 1, seq: 0, tipo: TIPO_SAIDA[a.status], texto: movimentacoes.at(-1).texto });
   auditoria.forEach((r, i) =>
     eventos.push({
       data: hojeLocal(new Date(r.dataHora)),
@@ -310,8 +308,8 @@ function contexto(db, modo, hoje, atual = null) {
     modo,
     hoje,
     atual,
-    lotes: db.prepare("SELECT id, nome, especie FROM lotes").all().map((l) => ({ ...l })),
-    locais: db.prepare("SELECT id, nome, tipo FROM locais").all().map((l) => ({ ...l })),
+    lotes: db.prepare("SELECT id, nome, especie, status FROM lotes").all().map((l) => ({ ...l })),
+    locais: db.prepare("SELECT id, nome, tipo, status FROM locais").all().map((l) => ({ ...l })),
     brincoEmUso: (brinco, excetoId) =>
       db.prepare("SELECT codigo FROM animais WHERE brinco = ? AND (? IS NULL OR id <> ?)").get(brinco, excetoId, excetoId)?.codigo ?? null,
     buscarAnimal: (codigo) => {
@@ -356,27 +354,8 @@ function formaDoCorpo(a) {
 
 const ORDEM_AUDITORIA = Object.keys(ROTULOS_CAMPOS);
 
-function gravarAuditoria(db, { acao, animalId, mudancas, agora, usuario }) {
-  db.prepare("INSERT INTO auditoria (data_hora, usuario, acao, entidade, registro_id, mudancas) VALUES (?, ?, ?, 'animal', ?, ?)").run(
-    agora,
-    usuario,
-    acao,
-    animalId,
-    JSON.stringify(mudancas),
-  );
-}
-
-function emTransacao(db, fn) {
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const r = fn();
-    db.exec("COMMIT");
-    return r;
-  } catch (err) {
-    if (db.isTransaction) db.exec("ROLLBACK");
-    throw err;
-  }
-}
+const gravarAuditoria = (db, { acao, animalId, mudancas, agora, usuario }) =>
+  gravar(db, { entidade: "animal", acao, registroId: animalId, mudancas, agora, usuario });
 
 // Devolve { ok: true, codigo } ou { ok: false, erros }.
 export function criarAnimal(db, entrada, { hoje, agora, usuario = USUARIO_DEMO }) {
@@ -416,7 +395,7 @@ export function criarAnimal(db, entrada, { hoje, agora, usuario = USUARIO_DEMO }
     if (v.pesoEntradaKg !== null) {
       db.prepare("INSERT INTO pesagens (animal_id, data, peso_kg, tipo) VALUES (?, ?, ?, 'entrada')").run(id, v.dataEntrada, v.pesoEntradaKg);
     }
-    const mudancas = ORDEM_AUDITORIA.filter((k) => v[k] !== null && v[k] !== undefined).map((campo) => ({ campo, antes: null, depois: v[campo] }));
+    const mudancas = mudancasCriacao(ORDEM_AUDITORIA, v);
     gravarAuditoria(db, { acao: "criado", animalId: id, mudancas, agora, usuario });
     return { ok: true, codigo };
   });
@@ -431,7 +410,7 @@ export function editarAnimal(db, codigo, entrada, { hoje, agora, usuario = USUAR
   if (!r.ok) return r;
   const v = r.valores;
   // Só os campos que mudaram de verdade entram na auditoria (D3).
-  const mudancas = CAMPOS_EDITAVEIS.filter((k) => v[k] !== atual[k]).map((campo) => ({ campo, antes: atual[campo], depois: v[campo] }));
+  const mudancas = mudancasEdicao(CAMPOS_EDITAVEIS, atual, v);
   if (mudancas.length === 0) return { ok: true, codigo: atual.codigo, alterado: false };
   const paiId = v.paiCodigo === atual.paiCodigo ? linha.pai_id : (r.pai?.id ?? null);
   const maeId = v.maeCodigo === atual.maeCodigo ? linha.mae_id : (r.mae?.id ?? null);

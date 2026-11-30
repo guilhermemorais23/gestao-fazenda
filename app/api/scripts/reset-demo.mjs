@@ -54,7 +54,8 @@ try {
       `${ativos.bovino ?? 0} bovinos, ${ativos.ovino ?? 0} ovinos, ${ativos.equino ?? 0} equinos; ` +
       `${n("SELECT COUNT(*) AS n FROM animais WHERE status = 'vendido'")} vendido), ` +
       `${n("SELECT COUNT(*) AS n FROM lotes")} lotes, ${n("SELECT COUNT(*) AS n FROM locais")} locais, ` +
-      `${n("SELECT COUNT(*) AS n FROM pesagens")} pesagens`,
+      `${n("SELECT COUNT(*) AS n FROM pesagens")} pesagens, ` +
+      `${n("SELECT COUNT(*) AS n FROM movimentacoes_animal")} transferências de animal`,
   );
   console.log(
     `[demo:reset] ${n("SELECT COUNT(*) AS n FROM produtos")} produtos, ` +

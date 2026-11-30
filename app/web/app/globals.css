@@ -962,7 +962,8 @@ a {
 }
 
 .item-atividade {
-  grid-template-columns: 3.2rem 1fr;
+  /* A data cabe inteira (ex.: 15/09/2026) e nunca fica por cima do texto. */
+  grid-template-columns: minmax(3.2rem, max-content) 1fr;
   align-items: start;
   gap: 10px;
 }
@@ -1363,7 +1364,8 @@ a {
   gap: 12px 16px;
 }
 
-.cabecalho-ficha > .botao {
+.cabecalho-ficha > .botao,
+.cabecalho-ficha > .acoes-cabecalho {
   grid-column: 1 / -1;
   justify-self: start;
 }
@@ -1373,8 +1375,13 @@ a {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
-  .cabecalho-ficha > .botao {
+  .cabecalho-ficha > .botao,
+  .cabecalho-ficha > .acoes-cabecalho {
     grid-column: auto;
+  }
+
+  .cabecalho-ficha.cabecalho-lote {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 
@@ -1852,4 +1859,97 @@ a {
   .acoes-form .botao {
     flex: 1 1 100%;
   }
+}
+
+/* ---------- Parte 4: lotes, locais e transferência ---------- */
+
+.acoes-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.evento-transferencia::before {
+  background: var(--folha);
+}
+
+.transferencia-trecho {
+  overflow-wrap: anywhere;
+}
+
+/* Seleção de animais (detalhe do lote e tela de transferência): linhas grandes para o dedo. */
+.selecao-animais {
+  display: grid;
+  gap: 12px;
+}
+
+.selecao-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.selecao-contagem {
+  flex: 1 1 auto;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+.lista-selecao {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-selecao {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--superficie);
+}
+
+.item-selecao[data-marcado] {
+  border-color: var(--folha);
+  background: var(--destaque-fundo);
+}
+
+.item-selecao[data-erro] {
+  border: 2px solid var(--negativo);
+}
+
+.item-selecao input[type="checkbox"] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  accent-color: var(--destaque);
+}
+
+.item-selecao-texto {
+  flex: 1 1 auto;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.item-selecao .botao {
+  flex: none;
+  min-height: 44px;
+}
+
+@container conteudo (max-width: 479px) {
+  .selecao-barra .botao {
+    flex: 1 1 100%;
+    min-height: 48px;
+  }
+}
+
+.resultado-transferencia {
+  display: grid;
+  gap: 14px;
 }

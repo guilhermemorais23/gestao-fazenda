@@ -164,7 +164,7 @@ export const ROTULOS_CAMPOS = {
   dataSaida: "Data de saída",
   motivoSaida: "Motivo da saída",
 };
-// Na edição estes não mudam (lote/local mudam com histórico na Parte 4).
+// Na edição estes não mudam (lote/local mudam pela transferência, com histórico).
 export const CAMPOS_IMUTAVEIS = ["codigo", "especie", "origem", "dataEntrada", "loteId", "localId"];
 export const CAMPOS_EDITAVEIS = ["brinco", "nome", "raca", "sexo", "categoria", "nascimento", "nascimentoEstimado", "paiCodigo", "maeCodigo", "observacoes", "status", "dataSaida", "motivoSaida"];
 const ACEITOS = new Set([...CAMPOS_IMUTAVEIS, ...CAMPOS_EDITAVEIS, "pesoEntradaKg"]);
@@ -178,6 +178,10 @@ const MSG_IMUTAVEL = {
   dataEntrada: "A data de entrada não pode ser alterada.",
 };
 const CONTROLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+// Só observações aceitam quebra de linha; nos outros textos \r e \n são recusados.
+const QUEBRA = /[\r\n]/;
+const MSG_QUEBRA = "Use uma linha só, sem quebra de linha.";
+const ACEITA_QUEBRA = new Set(["observacoes"]);
 const semValor = (x) => x === null || x === undefined || x === "";
 const nomeSexo = (s) => (s === "M" ? "macho" : "fêmea");
 
@@ -219,7 +223,7 @@ export function validarAnimal(entrada, ctx) {
       if (!tem(k)) continue;
       const igual = entrada[k] === v[k] || (k === "codigo" && typeof entrada[k] === "string" && entrada[k].toUpperCase() === v[k]);
       if (igual) continue;
-      if (k === "loteId" || k === "localId") erro(k, "Mudança de lote/local fica com histórico na Parte 4; aqui ele não muda.");
+      if (k === "loteId" || k === "localId") erro(k, "Lote e local não mudam na edição: use Transferir na ficha, que guarda o histórico.");
       else erro(k, MSG_IMUTAVEL[k]);
     }
     if (tem("pesoEntradaKg") && entrada.pesoEntradaKg !== null) {
@@ -236,6 +240,7 @@ export function validarAnimal(entrada, ctx) {
     const t = x.trim();
     if (t === "") return (v[k] = null);
     if (CONTROLE.test(t)) return erro(k, "Tem caracteres inválidos.");
+    if (!ACEITA_QUEBRA.has(k) && QUEBRA.test(t)) return erro(k, MSG_QUEBRA);
     if (t.length > max) return erro(k, `Pode ter no máximo ${max} caracteres (tem ${t.length}).`);
     v[k] = t;
   };
@@ -311,6 +316,7 @@ export function validarAnimal(entrada, ctx) {
     else {
       const lote = ctx.lotes.find((l) => l.id === v.loteId);
       if (!lote) erro("loteId", "Esse lote não existe.");
+      else if (lote.status === "encerrado") erro("loteId", `O lote ${lote.nome} está encerrado e não recebe animais.`);
       else if (especieOk && lote.especie !== v.especie) {
         erro("loteId", `O lote ${lote.nome} é de ${PLURAL_ESPECIE[lote.especie]}; escolha um lote de ${PLURAL_ESPECIE[v.especie]} ou deixe sem lote.`);
       }
@@ -321,6 +327,7 @@ export function validarAnimal(entrada, ctx) {
       const local = ctx.locais.find((l) => l.id === v.localId);
       if (!local) erro("localId", "Esse local não existe.");
       else if (local.tipo === "deposito") erro("localId", "O galpão/depósito não é local de animal: escolha pasto, piquete, curral ou confinamento.");
+      else if (local.status === "inativo") erro("localId", `O local ${local.nome} está inativo.`);
     }
   }
 
@@ -459,4 +466,261 @@ export function validarFiltrosAnimais(query, ctx) {
   id("local", ctx.locais, "Local inválido: informe o número de um local existente.");
   if (f.status === "todos") f.status = null;
   return Object.keys(campos).length ? { ok: false, campos } : { ok: true, filtros: f };
+}
+
+// ---------- Lotes, locais e transferência (Parte 4) ----------
+
+export const OBJETIVOS_LOTE = [
+  { valor: "cria", rotulo: "Cria" },
+  { valor: "recria", rotulo: "Recria" },
+  { valor: "engorda", rotulo: "Engorda" },
+  { valor: "confinamento", rotulo: "Confinamento" },
+  { valor: "reproducao", rotulo: "Reprodução" },
+  { valor: "outro", rotulo: "Outro" },
+];
+export const STATUS_LOTE = [
+  { valor: "ativo", rotulo: "Ativo" },
+  { valor: "encerrado", rotulo: "Encerrado" },
+];
+// "deposito" é o Galpão/depósito da spec 6.2: guarda insumo e não recebe animal.
+export const TIPOS_LOCAL = [
+  { valor: "pasto", rotulo: "Pasto", recebeAnimal: true },
+  { valor: "piquete", rotulo: "Piquete", recebeAnimal: true },
+  { valor: "curral", rotulo: "Curral", recebeAnimal: true },
+  { valor: "confinamento", rotulo: "Confinamento", recebeAnimal: true },
+  { valor: "baia", rotulo: "Baia", recebeAnimal: true },
+  { valor: "deposito", rotulo: "Galpão/depósito", recebeAnimal: false },
+];
+export const STATUS_LOCAL = [
+  { valor: "ativo", rotulo: "Ativo" },
+  { valor: "inativo", rotulo: "Inativo" },
+];
+export const LIMITES_LOTE = { nome: 60, responsavel: 60, observacoes: 500 };
+export const LIMITES_LOCAL = { nome: 60, observacoes: 500, capacidadeMax: 100_000, areaMaxHa: 100_000 };
+export const LIMITES_TRANSFERENCIA = { animais: 200, motivo: 200 };
+
+// Campos do corpo JSON, na ordem em que aparecem na auditoria.
+export const ROTULOS_LOTE = {
+  nome: "Nome",
+  especie: "Espécie",
+  objetivo: "Objetivo",
+  dataFormacao: "Data de formação",
+  localId: "Local",
+  responsavel: "Responsável",
+  observacoes: "Observações",
+  status: "Status",
+};
+export const ROTULOS_LOCAL = {
+  nome: "Nome",
+  tipo: "Tipo",
+  capacidade: "Capacidade",
+  areaHa: "Área (ha)",
+  status: "Status",
+  observacoes: "Observações",
+};
+
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+// Erros por campo e leitura de texto, do mesmo jeito do cadastro de animal.
+function conferencia(entrada, aceitos) {
+  const erros = Object.create(null);
+  const erro = (k, msg) => {
+    if (!(k in erros)) erros[k] = msg;
+  };
+  const tem = (k) => Object.hasOwn(entrada, k) && entrada[k] !== undefined;
+  for (const k of Object.keys(entrada)) if (!aceitos.has(k)) erro(k.slice(0, 40), "Campo não reconhecido.");
+  // Texto aparado (vazio vira null); undefined quando deu erro.
+  const texto = (k, x, max, artigo) => {
+    if (x === null || x === undefined) return null;
+    if (typeof x !== "string") return erro(k, `Informe ${artigo} como texto.`);
+    const t = x.trim();
+    if (t === "") return null;
+    if (CONTROLE.test(t)) return erro(k, "Tem caracteres inválidos.");
+    if (!ACEITA_QUEBRA.has(k) && QUEBRA.test(t)) return erro(k, MSG_QUEBRA);
+    if (t.length > max) return erro(k, `Pode ter no máximo ${max} caracteres (tem ${t.length}).`);
+    return t;
+  };
+  const fim = (valores) => (Object.keys(erros).length ? { ok: false, erros: { ...erros } } : { ok: true, valores });
+  return { erro, tem, texto, fim };
+}
+
+const CAMPOS_LOTE = Object.keys(ROTULOS_LOTE);
+const ACEITOS_LOTE = new Set([...CAMPOS_LOTE, "dataMudancaLocal"]);
+
+// ctx = { modo: "criar"|"editar", hoje, atual (forma do corpo + id) | null,
+//   locais [{id,nome,tipo,status}], nomeEmUso(nome, excetoId) -> nome|null,
+//   animaisAtivos (edição), ultimaMovimentacao {data, codigo}|null (a data mais recente de
+//   entrada ou movimentação entre os animais ativos do lote) }.
+// Devolve { ok: true, valores } (valores.mudaLocal diz se o local mudou) ou { ok: false, erros }.
+export function validarLote(entrada, ctx) {
+  const { erro, tem, texto, fim } = conferencia(entrada, ACEITOS_LOTE);
+  const criar = ctx.modo === "criar";
+  const atual = ctx.atual;
+  const v = criar
+    ? { nome: null, especie: null, objetivo: null, dataFormacao: null, localId: null, responsavel: null, observacoes: null, status: "ativo" }
+    : Object.fromEntries(CAMPOS_LOTE.map((k) => [k, atual[k] ?? null]));
+  for (const k of CAMPOS_LOTE) if (tem(k)) v[k] = entrada[k];
+
+  const nome = texto("nome", v.nome, LIMITES_LOTE.nome, "o nome");
+  if (nome === null) erro("nome", "Informe o nome do lote.");
+  else if (nome !== undefined) {
+    v.nome = nome;
+    const outro = ctx.nomeEmUso(nome, atual?.id ?? null);
+    if (outro) erro("nome", `Já existe um lote chamado ${outro}.`);
+  }
+
+  if (criar) {
+    if (!(typeof v.especie === "string" && Object.hasOwn(CATEGORIAS, v.especie))) erro("especie", "Escolha a espécie: bovino, ovino ou equino.");
+  } else if (v.especie !== atual.especie) {
+    erro("especie", "A espécie do lote não muda depois de criado.");
+  }
+
+  if (!OBJETIVOS_LOTE.some((o) => o.valor === v.objetivo)) {
+    erro("objetivo", `Escolha o objetivo: ${OBJETIVOS_LOTE.map((o) => o.valor).join(", ")}.`);
+  }
+
+  if (semValor(v.dataFormacao)) {
+    if (criar) v.dataFormacao = ctx.hoje;
+    else erro("dataFormacao", "Informe a data de formação.");
+  } else if (!dataValida(v.dataFormacao)) erro("dataFormacao", "Data inválida: use AAAA-MM-DD.");
+  else if (v.dataFormacao > ctx.hoje) erro("dataFormacao", "A data de formação não pode ser no futuro.");
+
+  const mudaLocal = !criar && v.localId !== atual.localId;
+  if (v.localId === null || v.localId === undefined) erro("localId", "Escolha o local do lote.");
+  else if (!Number.isInteger(v.localId)) erro("localId", "Escolha um local da lista.");
+  else if (criar || mudaLocal) {
+    const local = ctx.locais.find((l) => l.id === v.localId);
+    if (!local) erro("localId", "Esse local não existe.");
+    else if (local.tipo === "deposito") erro("localId", "O galpão/depósito não recebe animais: escolha pasto, piquete, curral, confinamento ou baia.");
+    else if (local.status === "inativo") erro("localId", `O local ${local.nome} está inativo.`);
+  }
+
+  for (const [k, max, artigo] of [["responsavel", LIMITES_LOTE.responsavel, "o responsável"], ["observacoes", LIMITES_LOTE.observacoes, "as observações"]]) {
+    const t = texto(k, v[k], max, artigo);
+    if (t !== undefined) v[k] = t;
+  }
+
+  if (criar) {
+    if (v.status !== "ativo") erro("status", "O lote nasce ativo; encerre depois, quando estiver vazio.");
+  } else if (!STATUS_LOTE.some((x) => x.valor === v.status)) erro("status", "Status inválido: use ativo ou encerrado.");
+  else if (v.status === "encerrado" && atual.status !== "encerrado" && ctx.animaisAtivos > 0) {
+    erro("status", `O lote ainda tem ${plural(ctx.animaisAtivos, "animal ativo", "animais ativos")}: transfira todos antes de encerrar.`);
+  }
+
+  // D2: mudar o local do lote leva junto os animais ativos dele, todos na mesma data.
+  v.dataMudancaLocal = null;
+  const pediuData = tem("dataMudancaLocal") && !semValor(entrada.dataMudancaLocal);
+  if (pediuData && !mudaLocal) erro("dataMudancaLocal", criar ? "Só na edição, quando o local do lote muda." : "Só quando o local do lote muda.");
+  else if (mudaLocal) {
+    const d = pediuData ? entrada.dataMudancaLocal : ctx.hoje;
+    const u = ctx.ultimaMovimentacao;
+    if (!dataValida(d)) erro("dataMudancaLocal", "Data inválida: use AAAA-MM-DD.");
+    else if (d > ctx.hoje) erro("dataMudancaLocal", "A data da mudança não pode ser no futuro.");
+    else if (u && d < u.data) erro("dataMudancaLocal", `${u.codigo} tem entrada ou movimentação em ${dataBR(u.data)}; a mudança precisa ser nessa data ou depois.`);
+    else v.dataMudancaLocal = d;
+  }
+  v.mudaLocal = mudaLocal;
+  return fim(v);
+}
+
+const CAMPOS_LOCAL = Object.keys(ROTULOS_LOCAL);
+const ACEITOS_LOCAL = new Set(CAMPOS_LOCAL);
+
+// ctx = { modo, atual | null, nomeEmUso(nome, excetoId) -> nome|null, animaisAtivos, lotesAtivos [nomes] }.
+export function validarLocal(entrada, ctx) {
+  const { erro, tem, texto, fim } = conferencia(entrada, ACEITOS_LOCAL);
+  const criar = ctx.modo === "criar";
+  const atual = ctx.atual;
+  const v = criar
+    ? { nome: null, tipo: null, capacidade: null, areaHa: null, status: "ativo", observacoes: null }
+    : Object.fromEntries(CAMPOS_LOCAL.map((k) => [k, atual[k] ?? null]));
+  for (const k of CAMPOS_LOCAL) if (tem(k)) v[k] = entrada[k];
+
+  const nome = texto("nome", v.nome, LIMITES_LOCAL.nome, "o nome");
+  if (nome === null) erro("nome", "Informe o nome do local.");
+  else if (nome !== undefined) {
+    v.nome = nome;
+    const outro = ctx.nomeEmUso(nome, atual?.id ?? null);
+    if (outro) erro("nome", `Já existe um local chamado ${outro}.`);
+  }
+  const tipo = TIPOS_LOCAL.find((t) => t.valor === v.tipo);
+  if (!tipo) erro("tipo", `Escolha o tipo: ${TIPOS_LOCAL.map((t) => t.valor).join(", ")}.`);
+
+  if (v.capacidade === "") v.capacidade = null;
+  if (v.capacidade !== null && (!Number.isInteger(v.capacidade) || v.capacidade < 1 || v.capacidade > LIMITES_LOCAL.capacidadeMax)) {
+    erro("capacidade", "A capacidade é um número inteiro de animais, de 1 a 100.000 (ou vazio).");
+  }
+  if (v.areaHa === "") v.areaHa = null;
+  if (v.areaHa !== null) {
+    if (typeof v.areaHa !== "number" || !Number.isFinite(v.areaHa) || v.areaHa <= 0 || v.areaHa > LIMITES_LOCAL.areaMaxHa) {
+      erro("areaHa", "A área é um número em hectares, maior que 0 (ou vazio).");
+    } else v.areaHa = Math.round(v.areaHa * 100) / 100;
+  }
+  const obs = texto("observacoes", v.observacoes, LIMITES_LOCAL.observacoes, "as observações");
+  if (obs !== undefined) v.observacoes = obs;
+
+  if (!STATUS_LOCAL.some((x) => x.valor === v.status)) erro("status", "Status inválido: use ativo ou inativo.");
+  else if (!criar) {
+    // Local em uso continua ativo e continua recebendo animal.
+    const ocupado = ctx.animaisAtivos > 0 ? `Tem ${plural(ctx.animaisAtivos, "animal ativo", "animais ativos")} aqui: transfira antes.` : null;
+    const comLote = ctx.lotesAtivos.length ? `É o local do lote ${ctx.lotesAtivos.join(", ")}: mude o local do lote antes.` : null;
+    const emUso = ocupado ?? comLote;
+    if (emUso && v.status === "inativo" && atual.status !== "inativo") erro("status", emUso);
+    if (emUso && tipo && !tipo.recebeAnimal && atual.tipo !== v.tipo) erro("tipo", `Galpão/depósito não recebe animal. ${emUso}`);
+  }
+  return fim(v);
+}
+
+const RE_CODIGO_ANIMAL = /^[A-Z]{3}-\d{3,6}$/;
+const ACEITOS_TRANSFERENCIA = new Set(["animais", "loteDestinoId", "localDestinoId", "semLote", "data", "motivo"]);
+
+// Formato do pedido de transferência; o que depende do banco fica em movimentacoes.mjs.
+// loteDestinoId: número = vai para esse lote; ausente/null = continua no lote atual.
+// semLote: true = sai do lote. localDestinoId: número; ausente/null = o local do lote de
+// destino (ou o local atual, se o lote não muda).
+export function validarTransferencia(entrada, ctx) {
+  const { erro, tem, texto, fim } = conferencia(entrada, ACEITOS_TRANSFERENCIA);
+  const v = { codigos: [], loteDestinoId: null, localDestinoId: null, semLote: false, data: null, motivo: null };
+
+  const lista = entrada.animais;
+  if (!Array.isArray(lista) || lista.length === 0) erro("animais", "Escolha pelo menos um animal (lista de códigos).");
+  else if (lista.length > LIMITES_TRANSFERENCIA.animais) erro("animais", `No máximo ${LIMITES_TRANSFERENCIA.animais} animais por vez.`);
+  else {
+    const vistos = new Set();
+    for (const c of lista) {
+      const codigo = typeof c === "string" && c.length <= 20 ? c.trim().toUpperCase() : null;
+      if (!codigo || !RE_CODIGO_ANIMAL.test(codigo)) {
+        erro("animais", "Código de animal inválido: use o formato BOI-001.");
+        break;
+      }
+      if (vistos.has(codigo)) {
+        erro("animais", `${codigo} aparece mais de uma vez.`);
+        break;
+      }
+      vistos.add(codigo);
+    }
+    v.codigos = [...vistos];
+  }
+
+  if (tem("semLote") && entrada.semLote !== null) {
+    if (typeof entrada.semLote !== "boolean") erro("semLote", "Use verdadeiro ou falso.");
+    else v.semLote = entrada.semLote;
+  }
+  for (const k of ["loteDestinoId", "localDestinoId"]) {
+    if (!tem(k) || entrada[k] === null) continue;
+    if (!Number.isInteger(entrada[k]) || entrada[k] < 1) erro(k, k === "loteDestinoId" ? "Escolha um lote da lista." : "Escolha um local da lista.");
+    else v[k] = entrada[k];
+  }
+  if (v.semLote && tem("loteDestinoId") && entrada.loteDestinoId !== null) erro("semLote", 'Escolha um lote de destino ou "sem lote", não os dois.');
+  else if (!v.semLote && !tem("loteDestinoId") && !tem("localDestinoId")) erro("loteDestinoId", "Escolha o lote ou o local de destino.");
+  else if (!v.semLote && entrada.loteDestinoId == null && entrada.localDestinoId == null) erro("loteDestinoId", "Escolha o lote ou o local de destino.");
+
+  if (semValor(entrada.data)) erro("data", "Informe a data da transferência.");
+  else if (!dataValida(entrada.data)) erro("data", "Data inválida: use AAAA-MM-DD.");
+  else if (entrada.data > ctx.hoje) erro("data", "A data da transferência não pode ser no futuro.");
+  else v.data = entrada.data;
+
+  const motivo = texto("motivo", entrada.motivo, LIMITES_TRANSFERENCIA.motivo, "o motivo");
+  if (motivo !== undefined) v.motivo = motivo;
+  return fim(v);
 }

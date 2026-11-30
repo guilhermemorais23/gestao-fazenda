@@ -10,8 +10,9 @@ import {
   ROTULO_SEXO,
   avisoSalvo,
   codigoValido,
-  dataHora,
   gmdTexto,
+  hrefAba,
+  lerLoteDeOrigem,
   lerAba,
   rotuloCategoria,
   rotuloDe,
@@ -21,8 +22,10 @@ import {
 import type { ChaveAba, NomesPorId } from "../../../lib/animais.ts";
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import { data, kg, moeda } from "../../../lib/formato.ts";
-import type { FichaAnimal, OpcoesAnimais, Parente } from "../../../lib/tipos.ts";
+import { hrefTransferir } from "../../../lib/transferencia.ts";
+import type { FichaAnimal, MovimentacaoDaFicha, OpcoesAnimais, Parente } from "../../../lib/tipos.ts";
 import AbasFicha from "../../../components/animais/AbasFicha";
+import HistoricoAlteracoes from "../../../components/HistoricoAlteracoes";
 import GraficoPesoAnimal from "../../../components/animais/GraficoPesoAnimal";
 import LinhaDoTempo from "../../../components/animais/LinhaDoTempo";
 import { EtiquetaStatus } from "../../../components/animais/TabelaAnimais";
@@ -74,12 +77,14 @@ export default async function FichaDoAnimal({ params, searchParams }: Props) {
   const aba = lerAba(busca.aba);
   const salvo = avisoSalvo(busca.salvo);
   const rotuloAba = ABAS_FICHA.find((x) => x.chave === aba)?.rotulo ?? "Resumo";
+  // Veio do detalhe de um lote (?lote=3): o "Voltar" leva de volta a ele, não à lista de animais.
+  const loteOrigem = lerLoteDeOrigem(busca.lote);
 
   return (
     <div className="pagina pagina-ficha">
       <p>
-        <Link href="/animais" className="link-acao">
-          ← Voltar para a lista
+        <Link href={loteOrigem !== null ? `/lotes/${loteOrigem}` : "/animais"} className="link-acao">
+          {loteOrigem !== null ? "← Voltar para o lote" : "← Voltar para a lista"}
         </Link>
       </p>
 
@@ -109,25 +114,32 @@ export default async function FichaDoAnimal({ params, searchParams }: Props) {
             {a.brinco ? <span className="etiqueta etiqueta-neutra">Brinco {a.brinco}</span> : null}
           </div>
         </div>
-        <Link href={`${ficha(a.codigo)}/editar`} className="botao botao-principal">
-          Editar
-        </Link>
+        <div className="acoes-cabecalho">
+          {a.status === "ativo" ? (
+            <Link href={hrefTransferir([a.codigo])} className="botao botao-secundario">
+              Transferir
+            </Link>
+          ) : null}
+          <Link href={`${ficha(a.codigo)}/editar`} className="botao botao-principal">
+            Editar
+          </Link>
+        </div>
       </header>
 
-      <AbasFicha codigo={a.codigo} atual={aba} />
+      <AbasFicha codigo={a.codigo} atual={aba} lote={loteOrigem} />
 
       <section className="conteudo-aba" aria-labelledby="titulo-aba">
         <h2 id="titulo-aba">{rotuloAba}</h2>
-        <ConteudoDaAba aba={aba} f={f} opcoes={opcoes} />
+        <ConteudoDaAba aba={aba} f={f} opcoes={opcoes} lote={loteOrigem} />
       </section>
     </div>
   );
 }
 
-function ConteudoDaAba({ aba, f, opcoes }: { aba: ChaveAba; f: FichaAnimal; opcoes: OpcoesAnimais | null }) {
+function ConteudoDaAba({ aba, f, opcoes, lote }: { aba: ChaveAba; f: FichaAnimal; opcoes: OpcoesAnimais | null; lote: number | null }) {
   switch (aba) {
     case "resumo":
-      return <Resumo f={f} opcoes={opcoes} />;
+      return <Resumo f={f} opcoes={opcoes} lote={lote} />;
     case "pesagens":
       return <Pesagens f={f} />;
     case "movimentacoes":
@@ -172,7 +184,7 @@ function LinkParente({ p }: { p: Parente | null }) {
   );
 }
 
-function Resumo({ f, opcoes }: { f: FichaAnimal; opcoes: OpcoesAnimais | null }) {
+function Resumo({ f, opcoes, lote }: { f: FichaAnimal; opcoes: OpcoesAnimais | null; lote: number | null }) {
   const a = f.animal;
   const nomes: NomesPorId = {
     lotes: Object.fromEntries((opcoes?.lotes ?? []).map((l) => [l.id, l.nome])),
@@ -238,7 +250,7 @@ function Resumo({ f, opcoes }: { f: FichaAnimal; opcoes: OpcoesAnimais | null })
             </Dado>
           </dl>
           <p>
-            <Link href={`${ficha(a.codigo)}?aba=pesagens`} className="link-acao" scroll={false}>
+            <Link href={hrefAba(a.codigo, "pesagens", lote)} className="link-acao" scroll={false}>
               Ver pesagens e gráfico
             </Link>
           </p>
@@ -253,39 +265,11 @@ function Resumo({ f, opcoes }: { f: FichaAnimal; opcoes: OpcoesAnimais | null })
 
         <section className="bloco" aria-labelledby="t-historico">
           <h3 id="t-historico">Histórico de alterações</h3>
-          {f.auditoria.length === 0 ? (
-            <p className="lista-vazia">Nenhuma alteração registrada. O cadastro veio dos dados fictícios da demo.</p>
-          ) : (
-            <ol className="lista historico">
-              {f.auditoria.map((r, i) => (
-                <li key={`${r.dataHora}-${i}`}>
-                  <p className="item-linha">
-                    <strong>{r.acao === "criado" ? "Cadastro criado" : "Cadastro alterado"}</strong>
-                    <span className="item-meta">
-                      {dataHora(r.dataHora)} · {r.usuario}
-                    </span>
-                  </p>
-                  <ul className="mudancas">
-                    {r.mudancas.map((m) => (
-                      <li key={m.campo}>
-                        <span className="mudanca-campo">{m.rotulo}:</span>{" "}
-                        {r.acao === "criado" ? (
-                          valorDeAuditoria(m.campo, m.depois, nomes)
-                        ) : (
-                          <>
-                            <span className="mudanca-antes">{valorDeAuditoria(m.campo, m.antes, nomes)}</span>
-                            <span aria-hidden="true"> → </span>
-                            <span className="sr-only"> passou para </span>
-                            <span className="mudanca-depois">{valorDeAuditoria(m.campo, m.depois, nomes)}</span>
-                          </>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ol>
-          )}
+          <HistoricoAlteracoes
+            registros={f.auditoria}
+            formatar={(campo, valor) => valorDeAuditoria(campo, valor, nomes)}
+            vazio="Nenhuma alteração registrada. O cadastro veio dos dados fictícios da demo."
+          />
         </section>
       </div>
     </div>
@@ -352,6 +336,7 @@ function Pesagens({ f }: { f: FichaAnimal }) {
 }
 
 function Movimentacoes({ f }: { f: FichaAnimal }) {
+  const transferencias = f.movimentacoes.filter((m) => m.tipo === "transferencia").length;
   return (
     <div className="aba-simples">
       <ol className="lista">
@@ -361,14 +346,51 @@ function Movimentacoes({ f }: { f: FichaAnimal }) {
               {data(m.data)}
             </time>
             <div>
-              <p>{m.texto}</p>
+              {m.tipo === "transferencia" && m.origem && m.destino ? <Transferencia m={m} /> : <p>{m.texto}</p>}
               {m.valorCentavos !== null && m.tipo === "entrada" ? <p className="item-meta">Custo de aquisição: {moeda(m.valorCentavos)}</p> : null}
             </div>
           </li>
         ))}
       </ol>
-      <EmBreve texto="Mudança de lote/local com histórico: Parte 4" />
+      {transferencias === 0 ? <p className="texto-suave">Nenhuma transferência de lote ou local.</p> : null}
+      {f.animal.status === "ativo" ? (
+        <p>
+          <Link href={hrefTransferir([f.animal.codigo])} className="botao botao-secundario">
+            Transferir de lote ou local
+          </Link>
+        </p>
+      ) : null}
     </div>
+  );
+}
+
+const nomeLote = (p: NonNullable<MovimentacaoDaFicha["origem"]>) => (p.loteNome ? `Lote ${p.loteNome}` : "Sem lote");
+const nomeLocal = (p: NonNullable<MovimentacaoDaFicha["origem"]>) => p.localNome ?? "sem local";
+
+/** Origem -> destino de uma transferência, com motivo e quem registrou. Nomes sempre como texto. */
+function Transferencia({ m }: { m: MovimentacaoDaFicha }) {
+  const o = m.origem!;
+  const d = m.destino!;
+  return (
+    <>
+      <p>
+        <strong>Transferência</strong>
+      </p>
+      <p className="transferencia-trecho">
+        <span>
+          {nomeLote(o)} · {nomeLocal(o)}
+        </span>
+        <span aria-hidden="true"> → </span>
+        <span className="sr-only"> para </span>
+        <span>
+          {nomeLote(d)} · {nomeLocal(d)}
+        </span>
+      </p>
+      <p className="item-meta">
+        {m.motivo ? `Motivo: ${m.motivo}` : "Sem motivo informado"}
+        {m.usuario ? ` · por ${m.usuario}` : ""}
+      </p>
+    </>
   );
 }
 

@@ -102,19 +102,25 @@ export function gerarDadosDemo(dataReferencia) {
     data_referencia: R,
   };
 
+  // Capacidade e área (Parte 4) são fixas: não usam o sorteio, então nada da Parte 2 muda.
+  const local = (id, nome, tipo, capacidade, area_ha, observacoes) => ({ id, nome, tipo, capacidade, area_ha, status: "ativo", observacoes });
   const locais = [
-    { id: LOCAL.pasto1, nome: "Pasto 1 (recria)", tipo: "pasto", uso: "Recria de bovinos" },
-    { id: LOCAL.pasto2, nome: "Pasto 2 (equinos)", tipo: "pasto", uso: "Equinos" },
-    { id: LOCAL.piquete, nome: "Piquete dos ovinos", tipo: "piquete", uso: "Ovinos" },
-    { id: LOCAL.confinamento, nome: "Confinamento", tipo: "confinamento", uso: "Terminação de bovinos" },
-    { id: LOCAL.curral, nome: "Curral de manejo", tipo: "curral", uso: "Pesagem e manejo" },
-    { id: LOCAL.galpao, nome: "Galpão/depósito", tipo: "deposito", uso: "Ração, suplemento e insumos" },
+    local(LOCAL.pasto1, "Pasto 1 (recria)", "pasto", 30, 120, "Recria de bovinos"),
+    local(LOCAL.pasto2, "Pasto 2 (equinos)", "pasto", 12, 60, "Equinos"),
+    local(LOCAL.piquete, "Piquete dos ovinos", "piquete", 40, 8, "Ovinos"),
+    local(LOCAL.confinamento, "Confinamento", "confinamento", 20, 2.5, "Terminação de bovinos"),
+    local(LOCAL.curral, "Curral de manejo", "curral", 50, 0.5, "Pesagem e manejo"),
+    local(LOCAL.galpao, "Galpão/depósito", "deposito", null, null, "Ração, suplemento e insumos"),
   ];
 
+  // Cada lote é formado no dia em que os primeiros animais dele chegaram.
+  const RESPONSAVEL = "João (capataz)";
+  const lote = (id, nome, especie, objetivo, formacao, local_id) =>
+    ({ id, nome, especie, objetivo, data_formacao: dia(formacao), local_id, responsavel: RESPONSAVEL, observacoes: null, status: "ativo" });
   const lotes = [
-    { id: LOTE.recria, nome: "Recria bovinos", especie: "bovino", local_id: LOCAL.pasto1 },
-    { id: LOTE.confinamento, nome: "Confinamento bovinos", especie: "bovino", local_id: LOCAL.confinamento },
-    { id: LOTE.ovinos, nome: "Ovinos", especie: "ovino", local_id: LOCAL.piquete },
+    lote(LOTE.recria, "Recria bovinos", "bovino", "recria", -120, LOCAL.pasto1),
+    lote(LOTE.confinamento, "Confinamento bovinos", "bovino", "confinamento", -100, LOCAL.confinamento),
+    lote(LOTE.ovinos, "Ovinos", "ovino", "cria", -110, LOCAL.piquete),
   ];
 
   const produtos = [
@@ -337,6 +343,28 @@ export function gerarDadosDemo(dataReferencia) {
     tipo: p.data === entradaDe.get(p.animal_id) ? "entrada" : "rotina",
   }));
 
+  // ---- Movimentações de animal (Parte 4) ----
+  // Os garrotes comprados chegam no Curral de manejo e vão para o Confinamento no dia
+  // seguinte. Terminam onde já estavam (lote e local do animal = destino), então nenhum
+  // número das Partes 2 e 3 muda. Sem sorteio.
+  const movimentacoesAnimal = animais
+    .filter((a) => a.origem_entrada === "compra")
+    .map((a, i) => {
+      const data = somarDias(a.data_entrada, 1);
+      return {
+        id: i + 1,
+        animal_id: a.id,
+        data,
+        lote_origem_id: a.lote_id,
+        local_origem_id: LOCAL.curral,
+        lote_destino_id: a.lote_id,
+        local_destino_id: a.local_id,
+        motivo: "Fim da quarentena no curral de manejo",
+        usuario: "demo",
+        registrado_em: `${data}T12:00:00.000Z`,
+      };
+    });
+
   // ---- Alertas: os de estoque e de pesagem saem dos próprios dados ----
   const alertas = [];
   const alertar = (a) =>
@@ -401,7 +429,7 @@ export function gerarDadosDemo(dataReferencia) {
   });
 
   // Conferência interna: nada no futuro (exceto prazos de alerta).
-  for (const x of [...pesagensComId, ...movimentacoes]) if (diasEntre(x.data, R) < 0) throw new Error("seed: data futura");
+  for (const x of [...pesagensComId, ...movimentacoes, ...movimentacoesAnimal]) if (diasEntre(x.data, R) < 0) throw new Error("seed: data futura");
 
   return {
     fazenda,
@@ -413,5 +441,6 @@ export function gerarDadosDemo(dataReferencia) {
     movimentacoes,
     lancamentos,
     alertas,
+    movimentacoesAnimal,
   };
 }

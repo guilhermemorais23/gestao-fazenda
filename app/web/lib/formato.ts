@@ -82,3 +82,9 @@ export function prazo(dias: number | null): string {
   if (dias === -1) return "Venceu ontem";
   return `Venceu há ${-dias} dias`;
 }
+
+/** Data de hoje no fuso da máquina: "2026-11-29". */
+export function hojeLocal(d: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
