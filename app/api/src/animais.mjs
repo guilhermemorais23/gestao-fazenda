@@ -17,6 +17,7 @@ import {
 import { USUARIO_DEMO, emTransacao, gravarAuditoria as gravar, lerAuditoria as ler, mudancasCriacao, mudancasEdicao } from "./auditoria.mjs";
 import { movimentacoesDoAnimal } from "./movimentacoes.mjs";
 import { SQL_ULTIMA_PESAGEM, historicoPesagens } from "./pesagens.mjs";
+import { custoAlimentacaoDoAnimal } from "./estoque.mjs";
 
 export { USUARIO_DEMO };
 
@@ -299,6 +300,8 @@ export function fichaAnimal(db, codigo, hoje) {
     pesoAtualKg: ultima?.pesoKg ?? null,
     gmdUltimo: ultima?.gmdDesdeAnterior ?? null,
     custoAquisicaoCentavos,
+    // Parte 6 (D3): parte estimada do animal no custo de alimentação dos lotes em que esteve.
+    custoAlimentacao: custoAlimentacaoDoAnimal(db, a.id),
     movimentacoes,
     linhaDoTempo: eventos.map(({ data, tipo, texto }) => ({ data, tipo, texto })),
     auditoria,

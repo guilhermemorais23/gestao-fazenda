@@ -51,11 +51,22 @@ function esperado({ dias, especie = null, lote = null }) {
   let valorTotal = 0;
   const produtos = dados.produtos.map((p) => {
     const movs = dados.movimentacoes.filter((m) => m.produto_id === p.id);
-    const entradas = movs.filter((m) => m.tipo === "entrada");
     const saldo = movs.reduce((s, m) => s + (m.tipo === "entrada" ? m.quantidade : -m.quantidade), 0);
-    const qtdEntradas = entradas.reduce((s, m) => s + m.quantidade, 0);
-    const custoEntradas = entradas.reduce((s, m) => s + m.quantidade * m.custo_unitario_centavos, 0);
-    const valor = qtdEntradas ? Math.round((saldo * custoEntradas) / qtdEntradas) : 0;
+    // D1 (Parte 6), conta própria: custo médio móvel em ordem de data (entrada antes de consumo no
+    // mesmo dia); cada consumo leva quantidade × valor ÷ saldo, meio centavo para cima.
+    let q = 0;
+    let valor = 0;
+    const ordem = [...movs].sort((a, b) => a.data.localeCompare(b.data) || (a.tipo === "entrada" ? -1 : 0) - (b.tipo === "entrada" ? -1 : 0) || a.id - b.id);
+    for (const m of ordem) {
+      if (m.tipo === "entrada") {
+        q += m.quantidade;
+        valor += m.quantidade * m.custo_unitario_centavos;
+      } else {
+        const custo = m.quantidade === q ? valor : Math.round((valor * m.quantidade) / q);
+        q -= m.quantidade;
+        valor -= custo;
+      }
+    }
     saldoTotal += saldo;
     valorTotal += valor;
     return { nome: p.nome, saldo, minimo: p.estoque_minimo, valor };

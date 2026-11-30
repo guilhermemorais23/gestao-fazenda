@@ -14,7 +14,11 @@ import type {
   ListaLocais,
   ListaLotes,
   DetalheEntrada,
+  DetalheProduto,
+  ListaAlimentacao,
+  ListaEstoque,
   ListaPesagens,
+  OpcoesEstoque,
   OpcoesAnimais,
   OpcoesEntradas,
   OpcoesFiltro,
@@ -129,4 +133,24 @@ export function buscarOpcoesPesagens(): Promise<OpcoesPesagens | null> {
 export function buscarPesagens(filtros: Filtros): Promise<ListaPesagens | null> {
   // Mesmos parâmetros da URL da tela: "/pesagens?periodo=90" -> "/api/pesagens?periodo=90".
   return buscar<ListaPesagens>(`/api/pesagens${montarQuery(filtros).slice(1)}`);
+}
+
+// ---------- Estoque e alimentação (Parte 6) ----------
+
+export function buscarEstoque(): Promise<ListaEstoque | null> {
+  return buscar<ListaEstoque>("/api/estoque");
+}
+
+export function buscarOpcoesEstoque(): Promise<OpcoesEstoque | null> {
+  return buscar<OpcoesEstoque>("/api/estoque/opcoes");
+}
+
+/** Produto e histórico: { dados }, { naoEncontrado } ou null (API fora do ar). */
+export function buscarProduto(id: number): Promise<Resultado<DetalheProduto>> {
+  return buscarComStatus<DetalheProduto>(`/api/estoque/produtos/${encodeURIComponent(String(id))}`);
+}
+
+/** Fornecimentos e custo por lote no período (a espécie não filtra aqui). */
+export function buscarAlimentacao(filtros: Filtros): Promise<ListaAlimentacao | null> {
+  return buscar<ListaAlimentacao>(`/api/alimentacao${montarQuery({ ...filtros, especie: null }).slice(1)}`);
 }

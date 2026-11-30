@@ -2,7 +2,7 @@
 // Função pura e determinística: a mesma data de referência gera sempre os mesmos dados.
 // As datas são relativas à data de referência ("há 75 dias"); pesos e valores vêm de um
 // sorteio com semente fixa, então não mudam de um reset para outro.
-import { dataValida, somarDias, diasEntre, ratear } from "../regras.mjs";
+import { dataValida, somarDias, diasEntre, ratear, linhaDoTempoEstoque, loteNoDia, tituloEstoqueMinimo } from "../regras.mjs";
 
 const SEMENTE = 20261202;
 
@@ -124,18 +124,22 @@ export function gerarDadosDemo(dataReferencia) {
     lote(LOTE.ovinos, "Ovinos", "ovino", "cria", -110, LOCAL.piquete),
   ];
 
+  // Categoria, status e observações (Parte 6) são fixos: não usam o sorteio.
+  const produto = (id, nome, categoria, estoque_minimo) => ({ id, nome, categoria, unidade: "kg", estoque_minimo, status: "ativo", observacoes: null });
   const produtos = [
-    { id: PRODUTO.racaoConf, nome: "Ração de confinamento", unidade: "kg", estoque_minimo: 2000 },
-    { id: PRODUTO.racaoOvi, nome: "Ração ovinos", unidade: "kg", estoque_minimo: 300 },
-    { id: PRODUTO.suplemento, nome: "Suplemento mineral", unidade: "kg", estoque_minimo: 300 },
+    produto(PRODUTO.racaoConf, "Ração de confinamento", "racao", 2000),
+    produto(PRODUTO.racaoOvi, "Ração ovinos", "racao", 300),
+    produto(PRODUTO.suplemento, "Suplemento mineral", "suplemento", 300),
   ];
 
   // ---- Estoque: entradas (compras) e consumos ligados ao lote ----
+  // custo_centavos do consumo (D1) e animais_no_lote são preenchidos no fim, sem sorteio.
   const movs = [];
+  const extras = (d) => ({ fornecedor: null, documento: null, responsavel: null, observacao: null, usuario: "demo", registrado_em: `${dia(d)}T12:00:00.000Z` });
   const entrada = (produto_id, d, quantidade, custo, descricao) =>
-    movs.push({ produto_id, tipo: "entrada", quantidade, custo_unitario_centavos: custo, data: dia(d), lote_id: null, descricao });
+    movs.push({ produto_id, tipo: "entrada", quantidade, custo_unitario_centavos: custo, custo_centavos: quantidade * custo, data: dia(d), lote_id: null, animais_no_lote: null, descricao, ...extras(d) });
   const consumo = (produto_id, d, quantidade, lote_id, descricao) =>
-    movs.push({ produto_id, tipo: "consumo", quantidade, custo_unitario_centavos: null, data: dia(d), lote_id, descricao });
+    movs.push({ produto_id, tipo: "consumo", quantidade, custo_unitario_centavos: null, custo_centavos: null, data: dia(d), lote_id, animais_no_lote: null, descricao, ...extras(d) });
 
   entrada(PRODUTO.racaoOvi, -105, 1000, 210, "Compra de 1.000 kg de ração ovinos");
   entrada(PRODUTO.racaoConf, -100, 6000, 185, "Compra de 6.000 kg de ração de confinamento");
@@ -151,6 +155,13 @@ export function gerarDadosDemo(dataReferencia) {
   const ordemTipo = { entrada: 0, consumo: 1 };
   movs.sort((a, b) => a.data.localeCompare(b.data) || ordemTipo[a.tipo] - ordemTipo[b.tipo] || a.produto_id - b.produto_id);
   const movimentacoes = movs.map((m, i) => ({ id: i + 1, ...m }));
+  // D1: custo de cada consumo pelo custo médio móvel do produto (mesma regra da API).
+  for (const p of produtos) {
+    const doProduto = movimentacoes.filter((m) => m.produto_id === p.id);
+    const t = linhaDoTempoEstoque(doProduto.map((m) => ({ id: m.id, data: m.data, tipo: m.tipo, decimos: Math.round(m.quantidade * 10), custoCentavos: m.custo_centavos })));
+    if (t.falha) throw new Error(`seed: ${p.nome} sem saldo em ${t.falha.data}`);
+    for (const m of doProduto) if (m.tipo === "consumo") m.custo_centavos = t.custos.get(m.id);
+  }
 
   // ---- Financeiro ----
   const lancs = [];
@@ -409,29 +420,32 @@ export function gerarDadosDemo(dataReferencia) {
       };
     });
 
+  // ---- Consumo: quantos animais o lote tinha no dia (D3), pelo histórico de movimentações ----
+  const movsPorAnimal = new Map(animais.map((a) => [a.id, movimentacoesAnimal.filter((m) => m.animal_id === a.id)]));
+  for (const m of movimentacoes.filter((x) => x.tipo === "consumo")) {
+    m.animais_no_lote = animais.filter((a) => {
+      const ms = movsPorAnimal.get(a.id);
+      return loteNoDia({ ...a, lote_inicial: ms[0]?.lote_origem_id ?? a.lote_id }, ms, m.data) === m.lote_id;
+    }).length;
+    if (m.animais_no_lote === 0) throw new Error(`seed: consumo ${m.id} num lote vazio`);
+  }
+
   // ---- Alertas: os de estoque e de pesagem saem dos próprios dados ----
+  // Estoque mínimo: mesma regra automática da API (Parte 6): abaixo do mínimo = um alerta aberto.
   const alertas = [];
   const alertar = (a) =>
     alertas.push({ id: alertas.length + 1, data_prevista: null, produto_id: null, animal_id: null, lote_id: null, ...a });
 
   for (const p of produtos) {
-    let saldo = 0;
-    let abaixoDesde = null;
-    for (const m of movimentacoes.filter((x) => x.produto_id === p.id)) {
-      saldo += m.tipo === "entrada" ? m.quantidade : -m.quantidade;
-      if (saldo < p.estoque_minimo) abaixoDesde ??= m.data;
-      else abaixoDesde = null;
-    }
-    if (abaixoDesde) {
-      alertar({
-        tipo: "estoque_minimo",
-        titulo: `${p.nome} abaixo do mínimo (${saldo} kg; mínimo ${p.estoque_minimo} kg)`,
-        status: "novo",
-        criado_em: abaixoDesde,
-        produto_id: p.id,
-      });
+    const t = linhaDoTempoEstoque(
+      movimentacoes.filter((m) => m.produto_id === p.id).map((m) => ({ id: m.id, data: m.data, tipo: m.tipo, decimos: Math.round(m.quantidade * 10), custoCentavos: m.custo_centavos })),
+      Math.round(p.estoque_minimo * 10),
+    );
+    if (t.abaixoDesde) {
+      alertar({ tipo: "estoque_minimo", titulo: tituloEstoqueMinimo(p.nome, t.saldoDecimos / 10, p.estoque_minimo, p.unidade), status: "novo", criado_em: t.abaixoDesde, produto_id: p.id });
     }
   }
+
   alertar({
     tipo: "vacina",
     titulo: "Vacina aftosa do lote Recria bovinos",

@@ -1,4 +1,4 @@
--- Esquema da demo (versão 4, Parte 5). Só dados fictícios: o banco é descartável.
+-- Esquema da demo (versão 5, Parte 6). Só dados fictícios: o banco é descartável.
 -- Dinheiro em centavos inteiros; peso em kg (uma casa decimal); datas "AAAA-MM-DD".
 -- Nada de saldo ou peso "pronto": tudo é calculado das movimentações e pesagens.
 
@@ -153,29 +153,50 @@ CREATE INDEX pesagens_animal_data ON pesagens (animal_id, data);
 -- Uma pesagem válida por animal por dia (regra 29.4); a anulada libera o dia.
 CREATE UNIQUE INDEX pesagens_uma_por_dia ON pesagens (animal_id, data) WHERE anulada_em IS NULL;
 
+-- Produto do estoque (Parte 6, spec 8.1). Nunca é apagado: com saldo zero pode ser inativado.
+-- D2: kg, litro ou unidade, sem conversão. A unidade não muda depois da 1ª movimentação (a API confere).
 CREATE TABLE produtos (
   id             INTEGER PRIMARY KEY,
-  nome           TEXT NOT NULL UNIQUE,
-  unidade        TEXT NOT NULL CHECK (unidade IN ('kg')),
-  estoque_minimo REAL NOT NULL CHECK (estoque_minimo >= 0)
+  nome           TEXT NOT NULL UNIQUE CHECK (length(nome) BETWEEN 1 AND 60),
+  categoria      TEXT NOT NULL CHECK (categoria IN ('racao', 'suplemento', 'sal_mineral', 'milho', 'silagem', 'ingrediente', 'medicamento_vacina', 'outro')),
+  unidade        TEXT NOT NULL CHECK (unidade IN ('kg', 'litro', 'unidade')),
+  estoque_minimo REAL NOT NULL CHECK (estoque_minimo >= 0),
+  status         TEXT NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'inativo')),
+  observacoes    TEXT CHECK (observacoes IS NULL OR length(observacoes) <= 500)
 );
 
--- Saldo = soma das movimentações (spec 9.3). Consumo baixa estoque e marca o lote,
--- sem despesa (a despesa é da compra).
+-- Saldo = soma das movimentações (spec 9.3); nunca é guardado. A entrada (compra) tem UMA
+-- despesa (lancamentos.movimentacao_id); o consumo baixa o estoque e vai para o lote, sem despesa.
+-- custo_centavos: na entrada, o valor da compra (= a despesa); no consumo, quantidade × custo
+-- médio móvel do produto naquele dia (D1), recalculado quando entra movimentação com data anterior.
+-- animais_no_lote: quantos animais o lote tinha no dia, quando o consumo foi lançado.
 CREATE TABLE movimentacoes_estoque (
   id                      INTEGER PRIMARY KEY,
   produto_id              INTEGER NOT NULL REFERENCES produtos (id),
   tipo                    TEXT    NOT NULL CHECK (tipo IN ('entrada', 'consumo')),
   quantidade              REAL    NOT NULL CHECK (quantidade > 0),
   custo_unitario_centavos INTEGER CHECK (custo_unitario_centavos IS NULL OR (typeof(custo_unitario_centavos) = 'integer' AND custo_unitario_centavos >= 0)),
+  custo_centavos          INTEGER NOT NULL CHECK (typeof(custo_centavos) = 'integer' AND custo_centavos >= 0),
   data                    TEXT    NOT NULL CHECK (date(data) = data),
   lote_id                 INTEGER REFERENCES lotes (id),
+  animais_no_lote         INTEGER CHECK (animais_no_lote IS NULL OR (typeof(animais_no_lote) = 'integer' AND animais_no_lote > 0)),
+  fornecedor              TEXT    CHECK (fornecedor IS NULL OR length(fornecedor) BETWEEN 1 AND 100),
+  documento               TEXT    CHECK (documento IS NULL OR length(documento) BETWEEN 1 AND 40),
+  responsavel             TEXT    CHECK (responsavel IS NULL OR length(responsavel) BETWEEN 1 AND 60),
+  observacao              TEXT    CHECK (observacao IS NULL OR length(observacao) <= 500),
   descricao               TEXT,
+  usuario                 TEXT    NOT NULL,
+  registrado_em           TEXT    NOT NULL,
   CHECK ((tipo = 'entrada') = (custo_unitario_centavos IS NOT NULL)),
-  CHECK (tipo <> 'consumo' OR lote_id IS NOT NULL)
+  CHECK (tipo <> 'consumo' OR (lote_id IS NOT NULL AND animais_no_lote IS NOT NULL)),
+  CHECK (tipo <> 'entrada' OR lote_id IS NULL),
+  CHECK (tipo = 'entrada' OR (fornecedor IS NULL AND documento IS NULL))
 );
 CREATE INDEX movimentacoes_produto ON movimentacoes_estoque (produto_id, data);
+CREATE INDEX movimentacoes_estoque_lote ON movimentacoes_estoque (lote_id, data);
 
+-- Alertas. O de estoque mínimo é automático (Parte 6, estoque.mjs): abre ("novo") quando o saldo
+-- cai abaixo do mínimo e vira "resolvido" quando volta, na mesma transação da movimentação.
 CREATE TABLE alertas (
   id           INTEGER PRIMARY KEY,
   tipo         TEXT NOT NULL CHECK (tipo IN ('estoque_minimo', 'vacina', 'vermifugacao', 'sem_pesagem', 'parto')),
@@ -196,7 +217,7 @@ CREATE TABLE auditoria (
   data_hora   TEXT    NOT NULL,
   usuario     TEXT    NOT NULL,
   acao        TEXT    NOT NULL CHECK (acao IN ('criado', 'editado', 'anulado')),
-  entidade    TEXT    NOT NULL CHECK (entidade IN ('animal', 'lote', 'local', 'entrada', 'pesagem')),
+  entidade    TEXT    NOT NULL CHECK (entidade IN ('animal', 'lote', 'local', 'entrada', 'pesagem', 'produto')),
   registro_id INTEGER NOT NULL,
   mudancas    TEXT    NOT NULL CHECK (json_valid(mudancas))
 );

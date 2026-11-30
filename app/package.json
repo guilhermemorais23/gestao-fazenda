@@ -10,5 +10,8 @@
     "test": "npm test -w api && npm test -w web",
     "check": "npm test && npm run typecheck -w web && npm run lint -w web && npm run build -w web",
     "demo:reset": "npm run demo:reset -w api"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

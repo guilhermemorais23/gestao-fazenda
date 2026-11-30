@@ -23,6 +23,7 @@ import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import { data, kg, moeda } from "../../../lib/formato.ts";
 import { hrefEntrada } from "../../../lib/entradas.ts";
 import { hrefRegistrarPesagem, pesagensValidas, rotuloTipoPesagem } from "../../../lib/pesagens.ts";
+import { hrefLote } from "../../../lib/lotes.ts";
 import { hrefTransferir } from "../../../lib/transferencia.ts";
 import type { FichaAnimal, MovimentacaoDaFicha, OpcoesAnimais, Parente } from "../../../lib/tipos.ts";
 import AbasFicha from "../../../components/animais/AbasFicha";
@@ -502,8 +503,36 @@ function Custos({ f }: { f: FichaAnimal }) {
             <span className="texto-suave">Sem custo de aquisição: o animal não veio de compra.</span>
           )}
         </Dado>
+        <Dado rotulo="Custo de alimentação">
+          {f.custoAlimentacao.fornecimentos > 0 ? (
+            <>
+              <span className="valor-dado">{moeda(f.custoAlimentacao.totalCentavos)}</span>
+              <span className="texto-suave"> {f.custoAlimentacao.rotulo}</span>
+            </>
+          ) : (
+            <span className="texto-suave">Nenhum fornecimento ao lote enquanto o animal estava nele.</span>
+          )}
+        </Dado>
       </dl>
-      <EmBreve texto="Custo de alimentação por lote: Parte 6" />
+      {f.custoAlimentacao.porLote.length > 0 ? (
+        <>
+          <h3>Alimentação por lote</h3>
+          <ul className="lista">
+            {f.custoAlimentacao.porLote.map((l) => (
+              <li key={l.loteId} className="item-linha">
+                <span>
+                  <Link href={hrefLote(l.loteId)}>{l.loteNome}</Link>
+                  <span className="texto-suave"> · {l.fornecimentos === 1 ? "1 fornecimento" : `${l.fornecimentos} fornecimentos`}</span>
+                </span>
+                <span className="valor-dado">{moeda(l.custoCentavos)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      <p className="bloco-nota">
+        Estimado: em cada fornecimento ao lote, o custo dividido pelos animais que estavam nele naquele dia. Custo consolidado (aquisição + alimentação + outros): Parte 7.
+      </p>
     </div>
   );
 }
