@@ -3618,6 +3618,15 @@ a.paginacao-item:hover {
     grid-template-columns: var(--largura-menu-recolhido) minmax(0, 1fr);
   }
 
+  /* A coluna da barra fica verde até o fim da página, mesmo em print de página inteira ou impressão. */
+  .shell {
+    background: linear-gradient(to right, var(--menu-fundo-2) var(--largura-menu), transparent var(--largura-menu));
+  }
+
+  .shell[data-recolhido] {
+    background: linear-gradient(to right, var(--menu-fundo-2) var(--largura-menu-recolhido), transparent var(--largura-menu-recolhido));
+  }
+
   .menu-lateral,
   .menu-lateral[data-aberto="true"] {
     position: sticky;
