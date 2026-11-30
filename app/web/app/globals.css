@@ -2893,3 +2893,56 @@ tr[data-anulada] th {
 :is(.tabela-animais, .tabela-dados, .tabela-financeiro) :is(th, td):first-child {
   text-align: left;
 }
+
+/* ---------- Dashboard simples: blocos viram botões que abrem, e "Ver mais números" ---------- */
+.grade-blocos-simples {
+  align-items: start;
+}
+
+.bloco-botao > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 2px;
+  min-height: 44px;
+}
+
+.bloco-botao > summary > h3 {
+  margin: 0;
+}
+
+.bloco-botao > summary > .bloco-descricao {
+  grid-column: 2;
+  margin: 0;
+}
+
+.bloco-botao:not([open]):hover {
+  border-color: var(--folha);
+}
+
+.mais-numeros {
+  margin-top: 12px;
+}
+
+.mais-numeros > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--destaque);
+}
+
+.mais-numeros[open] > summary {
+  margin-bottom: 8px;
+}
+
+.titulo-paineis {
+  margin: 8px 0 0;
+  font-size: 1.1rem;
+}
+
+.dica-paineis {
+  margin: 0 0 10px;
+}

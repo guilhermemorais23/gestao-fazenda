@@ -28,6 +28,9 @@ export const CARDS: Card[] = [
   { chave: "resultado", titulo: "Resultado simplificado", dica: "Receitas menos despesas do período." },
 ];
 
+/** Dashboard simples: só estes 4 cards aparecem de cara; os outros ficam em "Ver mais números". */
+export const CARDS_PRINCIPAIS: readonly Card["chave"][] = ["animaisAtivos", "pesoMedio", "estoque", "resultado"];
+
 export const BLOCOS: Bloco[] = [
   { titulo: "Rebanho por espécie", descricao: "Animais ativos de cada espécie." },
   { titulo: "Peso e evolução", descricao: "Evolução do peso médio mês a mês (não muda com o filtro de período)." },
