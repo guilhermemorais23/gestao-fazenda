@@ -821,7 +821,16 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
       return;
     }
     const completo = gerarRelatorio(db, v.relatorio, v.periodo, hoje());
-    const rel = ehAdmin(req) ? completo : { ...completo, colunas: completo.colunas.filter((c) => c.tipo !== "moeda") };
+    // Quem não é administrador: sem colunas em R$, sem os valores nas linhas e sem resumo em R$.
+    const moedas = completo.colunas.filter((c) => c.tipo === "moeda").map((c) => c.chave);
+    const rel = ehAdmin(req)
+      ? completo
+      : {
+          ...completo,
+          colunas: completo.colunas.filter((c) => c.tipo !== "moeda"),
+          linhas: completo.linhas.map((l) => Object.fromEntries(Object.entries(l).filter(([k]) => !moedas.includes(k)))),
+          resumo: (completo.resumo ?? []).filter((t) => !/R\$/.test(t)),
+        };
     if (!csv) {
       res.json(rel);
       return;

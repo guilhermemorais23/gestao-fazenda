@@ -38,6 +38,8 @@ test("relatórios para o Campo: sem colunas em R$, na tela e no CSV", async () =
   for (const k of ["estoque", "consumo", "manejos", "inventario"]) {
     const c = (await get(s, `/api/relatorios/${k}`, campo)).corpo;
     assert.ok(c.colunas.every((col) => col.tipo !== "moeda"), k);
+    assert.ok(!/R\$/.test(JSON.stringify(c.resumo ?? [])), `${k}: resumo sem R$`);
+    assert.ok(c.linhas.every((l) => !("custo" in l)), `${k}: linhas sem o custo`);
     const csv = await fetch(`${s.base}/api/relatorios/${k}.csv`, { headers: { cookie: campo } }).then((r) => r.text());
     assert.ok(!/R\$/.test(csv.split("\n")[0]), `${k}.csv sem coluna em R$`);
   }
