@@ -2593,3 +2593,214 @@ tr[data-anulada] th {
 .lista-regras li {
   padding: 8px 0;
 }
+
+/* ---------- Acertos da demo: Semáforo do dia + manchete no Dashboard ---------- */
+
+.semaforo {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.semaforo-luzes {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container conteudo (min-width: 640px) {
+  .semaforo-luzes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.luz {
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--destaque-fundo);
+}
+
+.luz[data-estado="atencao"] {
+  background: var(--alerta-fundo);
+  border-color: color-mix(in srgb, var(--alerta) 35%, var(--borda));
+}
+
+.luz-link {
+  display: grid;
+  gap: 6px;
+  height: 100%;
+  padding: 14px 16px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--raio);
+}
+
+.luz-link:hover .luz-frase,
+.luz-link:focus-visible .luz-frase {
+  text-decoration: underline;
+}
+
+.luz-rotulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.luz-icone {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.luz-icone-ok {
+  background: var(--destaque);
+}
+
+.luz-icone-atencao {
+  background: var(--alerta);
+}
+
+.luz-valor {
+  font-family: var(--fonte-dado);
+  font-weight: 700;
+  font-size: clamp(1.35rem, 3cqi, 1.7rem);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.luz-frase {
+  font-size: 0.92rem;
+  color: var(--texto);
+}
+
+.semaforo-fazer {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.semaforo-fazer h3 {
+  margin: 0;
+}
+
+.semaforo-fazer p {
+  margin: 0;
+}
+
+.fazer-lista {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fazer-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--grade);
+  border-radius: 10px;
+}
+
+.fazer-quando {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+  white-space: nowrap;
+}
+
+.fazer-item[data-urgente] .fazer-quando {
+  color: var(--alerta-texto);
+  font-weight: 600;
+}
+
+.manchete {
+  margin: 0 0 14px;
+  font-family: var(--fonte-titulo);
+  font-weight: 700;
+  font-size: clamp(1.15rem, 2.4cqi, 1.45rem);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  max-width: 62ch;
+}
+
+.lista-rebanho {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-rebanho li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "rotulo num" "fatia num";
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--grade);
+}
+
+.lista-rebanho li:last-child {
+  border-bottom: 0;
+}
+
+.rebanho-rotulo {
+  grid-area: rotulo;
+  font-weight: 600;
+}
+
+.rebanho-fatia {
+  grid-area: fatia;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.rebanho-num {
+  grid-area: num;
+  font-family: var(--fonte-dado);
+  font-weight: 700;
+  font-size: 1.6rem;
+}
+
+.paginacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 16px;
+}
+
+.paginacao-status {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+}
+
+.paginacao-botoes {
+  display: flex;
+  gap: 8px;
+}
+
+/* Acerto da demo: dentro de uma tabela com rolagem, "R$" e o número não quebram em duas linhas. */
+.tabela-rolavel .tabela-dados td {
+  white-space: nowrap;
+}

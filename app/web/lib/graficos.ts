@@ -98,3 +98,16 @@ export function caminhoColuna(c: Coluna): string {
     "Z",
   ].join(" ");
 }
+
+/** Pontos de uma linha de valores >= 0 num eixo de 0 ao teto (Acerto da demo: financeiro em linha). */
+export function pontosDaLinha(valores: readonly number[], teto: number, a: Area): { x: number; y: number }[] {
+  const xs = posicoesX(valores.length, a);
+  const base = a.altura - a.base;
+  const e = escala(teto, alturaUtil(a));
+  return valores.map((v, i) => ({ x: xs[i], y: base - e(Math.max(0, v)) }));
+}
+
+/** "M x,y L x,y ..." ligando os pontos em ordem; vazio sem pontos. */
+export function caminhoDaLinha(pontos: readonly { x: number; y: number }[]): string {
+  return pontos.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+}
