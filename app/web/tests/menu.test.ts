@@ -83,34 +83,14 @@ test("partes de cada módulo seguem o design", () => {
   });
 });
 
-test("rotasEmConstrucao devolve só a página que falta (Configurações, Parte 9)", () => {
-  const rotas = rotasEmConstrucao();
-  assert.equal(rotas.length, 1);
-  const caminhos = rotas.map((r) => "/" + r.slug.join("/"));
-  assert.ok(!caminhos.includes("/"));
-  assert.ok(!caminhos.includes("/animais"), "Animais tem tela própria desde a Parte 3");
-  assert.ok(!caminhos.includes("/lotes"), "Lotes tem tela própria desde a Parte 4");
-  assert.ok(!caminhos.includes("/locais"), "Locais tem tela própria desde a Parte 4");
-  assert.ok(!caminhos.includes("/pesagens"), "Pesagens tem tela própria desde a Parte 5");
-  assert.ok(!caminhos.includes("/estoque"), "Estoque tem tela própria desde a Parte 6");
-  assert.ok(!caminhos.includes("/manejo/alimentacao"), "Alimentação tem tela própria desde a Parte 6");
-  for (const p of ["/financeiro", "/compras", "/vendas"]) assert.ok(!caminhos.includes(p), `${p} tem tela própria desde a Parte 7`);
-  assert.ok(!caminhos.includes("/manejo"));
-  assert.ok(!caminhos.includes("/manejo/sanidade"), "Sanidade tem tela própria desde a Parte 8");
-  assert.ok(caminhos.includes("/configuracoes"));
-  for (const rota of rotas) {
-    assert.ok(rota.slug.length >= 1);
-    assert.ok(rota.resumo.length > 10, `${rota.rotulo} sem resumo`);
-  }
+test("rotasEmConstrucao: na Parte 9 todas as páginas do menu têm tela própria", () => {
+  assert.deepEqual(rotasEmConstrucao(), []);
 });
 
-test("encontrarPorSlug acha a página certa", () => {
-  assert.equal(encontrarPorSlug(["manejo", "sanidade"]), null, "Sanidade tem tela própria desde a Parte 8");
-  const config = encontrarPorSlug(["configuracoes"]);
-  assert.equal(config?.parte, 9);
-  assert.ok(config?.resumo);
-  assert.equal(encontrarPorSlug(["financeiro"]), null, "Financeiro tem tela própria desde a Parte 7");
-  assert.equal(encontrarPorSlug(["configuracoes"])?.rotulo, "Configurações / Integrações");
+test("encontrarPorSlug: nenhuma página fica Em construção", () => {
+  assert.equal(encontrarPorSlug(["configuracoes"]), null, "Configurações tem tela própria desde a Parte 9");
+  assert.equal(encontrarPorSlug(["manejo", "sanidade"]), null);
+  assert.equal(encontrarPorSlug(["financeiro"]), null);
 });
 
 test("encontrarPorSlug devolve null para endereço inventado, grupo e Dashboard", () => {

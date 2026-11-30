@@ -2510,3 +2510,82 @@ tr[data-anulada] th {
   font-size: 0.85rem;
   color: var(--texto-suave);
 }
+
+/* ---------- Parte 9: Configurações e integrações ---------- */
+
+.grade-config {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+}
+
+.grade-config dt {
+  font-size: 0.85rem;
+  color: var(--texto-suave, #5b6b57);
+}
+
+.grade-config dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@container conteudo (min-width: 900px) {
+  .grade-config {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.grade-integracoes {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container conteudo (min-width: 700px) {
+  .grade-integracoes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container conteudo (min-width: 1100px) {
+  .grade-integracoes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cartao-integracao {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 16px 18px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-left: 4px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.cartao-integracao[data-situacao="descoberta"] {
+  border-left-color: #b7791f;
+}
+
+.cartao-integracao p {
+  margin: 0;
+}
+
+.cartao-integracao-hoje {
+  font-size: 0.92rem;
+}
+
+.tabela-permissoes th[scope="row"] {
+  text-align: left;
+  font-weight: 600;
+}
+
+.lista-regras li {
+  padding: 8px 0;
+}

@@ -911,3 +911,27 @@ export type Relatorio = InfoRelatorio & {
   linhas: Record<string, string | number | null>[];
   resumo: string[];
 };
+
+// ---------- Parte 9: Configurações e integrações ----------
+
+export type Integracao = {
+  chave: string;
+  titulo: string;
+  situacao: "descoberta" | "futuro";
+  rotuloSituacao: string;
+  descricao: string;
+  hoje: string;
+  link: { href: string; rotulo: string } | null;
+};
+export type ItemHistorico = { id: number; dataHora: string; usuario: string; acao: string; acaoRotulo: string; entidade: string; entidadeRotulo: string; registroId: number };
+export type Configuracoes = {
+  fazenda: { nome: string; municipio: string; uf: string; areaHa: number; dataReferencia: string; ficticio: true } | null;
+  numeros: { animaisAtivos: number; locais: number; funcionariosAtivos: number; usuarios: number };
+  integracoes: Integracao[];
+  perfis: Opcao[];
+  permissoes: { area: string; administrador: string; campo: string }[];
+  regras: { limiteDespesaMesCentavos: number; diasSemPesagem: number };
+  sessaoHoras: number;
+  historico: ItemHistorico[] | null;
+  totalHistorico: number | null;
+};

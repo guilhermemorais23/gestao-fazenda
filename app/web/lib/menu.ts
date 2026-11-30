@@ -42,7 +42,7 @@ export const MENU: ItemMenu[] = [
 ];
 
 /** Páginas que já têm tela própria (não passam pela página "Em construção"). */
-export const PAGINAS_PRONTAS: readonly string[] = ["/", "/animais", "/lotes", "/pesagens", "/locais", "/estoque", "/manejo/alimentacao", "/financeiro", "/compras", "/vendas", "/manejo/sanidade", "/manejo/reproducao", "/manejo/atividades", "/equipe", "/relatorios", "/alertas"];
+export const PAGINAS_PRONTAS: readonly string[] = ["/", "/animais", "/lotes", "/pesagens", "/locais", "/estoque", "/manejo/alimentacao", "/financeiro", "/compras", "/vendas", "/manejo/sanidade", "/manejo/reproducao", "/manejo/atividades", "/equipe", "/relatorios", "/alertas", "/configuracoes"];
 
 /** Parte 8 (D4): o perfil Campo não vê estas telas (a API também recusa). */
 export const SO_ADMINISTRADOR: readonly string[] = ["/financeiro", "/compras", "/vendas", "/equipe"];

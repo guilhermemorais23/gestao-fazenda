@@ -8,6 +8,7 @@ import type { Filtros } from "./filtros.ts";
 import { queryDosFiltros, FILTROS_ANIMAIS_PADRAO } from "./animais.ts";
 import type { FiltrosAnimais } from "./animais.ts";
 import type {
+  Configuracoes,
   Dashboard,
   DetalheLocal,
   DetalheLote,
@@ -277,3 +278,4 @@ export const buscarFuncionario = (id: number) => buscarComStatus<DetalheFunciona
 export const buscarAlertas = (status: string | null, tipo: string | null) => buscar<ListaAlertasCompleta>(`/api/alertas${q({ status, tipo })}`);
 export const buscarRelatorios = () => buscar<{ relatorios: InfoRelatorio[] }>("/api/relatorios");
 export const buscarRelatorio = (chave: string, periodo: string | null) => buscarComStatus<Relatorio>(`/api/relatorios/${encodeURIComponent(chave)}${q({ periodo })}`);
+export const buscarConfiguracoes = () => buscar<Configuracoes>("/api/configuracoes");
