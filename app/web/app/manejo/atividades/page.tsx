@@ -64,7 +64,7 @@ export default async function Atividades({ searchParams }: { searchParams: Promi
         </p>
       ) : (
         <>
-          <section className="grade-cards" aria-label="Resumo das atividades">
+          <section className="grade-cards grade-contagem" aria-label="Resumo das atividades">
             <div className="card">
               <h3>Pendentes</h3>
               <p className="card-valor">{numero(lista.resumo.pendentes)}</p>

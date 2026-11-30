@@ -57,7 +57,7 @@ export default async function Alertas({ searchParams }: { searchParams: Promise<
         </p>
       ) : (
         <>
-          <section className="grade-cards" aria-label="Resumo dos alertas">
+          <section className="grade-cards grade-contagem" aria-label="Resumo dos alertas">
             {(["novo", "visto", "resolvido"] as const).map((s) => (
               <div className="card" key={s}>
                 <h3>{ROTULO_STATUS_ALERTA[s]}s</h3>

@@ -2954,3 +2954,133 @@ tr[data-anulada] th {
   border-top: 1px solid var(--grade);
   text-align: right;
 }
+
+/* ---------- Acertos finais (revisão V3–V14 e conferência visual) ---------- */
+
+/* Itens de grade (página, seções) não podem esticar além da coluna: uma tabela larga rola
+   dentro do próprio quadro em vez de abrir rolagem lateral na página (ex.: Pesagens no celular). */
+.pagina {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* V3: a etiqueta ("Novo", "Futuro"...) com espaço do título, sem colar. */
+.item-linha-etiqueta {
+  display: flex;
+  gap: 4px 10px;
+}
+
+/* V8: no cartão de lançamento a etiqueta Pago/Recebido fica sempre no topo, à direita. */
+.cartao-topo-etiqueta {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.cartao-topo-etiqueta > .cartao-nome {
+  flex: 1 1 auto;
+}
+
+.cartao-topo-etiqueta > .etiqueta {
+  flex: none;
+}
+
+/* V10: os 3 cartões de contagem (Alertas, Atividades) lado a lado também no celular. */
+.grade-contagem {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@container conteudo (max-width: 559px) {
+  .grade-contagem .card {
+    padding: 12px;
+  }
+
+  .grade-contagem .card-valor {
+    font-size: 1.5rem;
+  }
+
+  .grade-contagem .card h3,
+  .grade-contagem .card-aux {
+    font-size: 0.8rem;
+  }
+}
+
+/* V11: relatório no celular com dica de rolagem e a primeira coluna (código) fixa. */
+.dica-rolagem {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.tabela-relatorio :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--superficie);
+  box-shadow: inset -1px 0 0 var(--grade);
+}
+
+/* V13: a coluna que identifica a linha (Área, Descrição) com a mesma letra das outras colunas. */
+.tabela-financeiro tbody th {
+  font-size: inherit;
+  color: var(--texto);
+}
+
+/* Descrição (texto longo) à esquerda; texto em tabela de dados com a fonte de texto, não a mono. */
+:is(.tabela-animais, .tabela-dados, .tabela-financeiro) tbody th[scope="row"] {
+  text-align: left;
+}
+
+.tabela-dados td.col-texto {
+  font-family: var(--fonte-texto);
+}
+
+/* "R$" e o número na mesma linha nas tabelas "Ver os valores" do Dashboard. */
+.detalhes-dados .tabela-dados td {
+  white-space: nowrap;
+}
+
+/* V14: regras dos alertas com folga da borda. */
+.lista-regras li {
+  padding: 8px 12px;
+}
+
+/* V9: no PC, nome, perfil e Sair numa faixa só, e os links contam com ela, para o Sair
+   aparecer sem rolar o menu em 1280×800. */
+@media (min-width: 1024px) {
+  .menu-usuario {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+    padding: 8px 20px;
+  }
+
+  .menu-usuario-nome,
+  .menu-usuario-perfil {
+    grid-column: 1;
+  }
+
+  .botao-sair {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 0;
+  }
+
+  .menu-link {
+    min-height: clamp(30px, calc((100vh - 236px) / 17), 44px);
+    min-height: clamp(30px, calc((100dvh - 236px) / 17), 44px);
+  }
+}
+
+/* Mesmo cuidado dentro do bloco (inclusive o que abre e fecha): a tabela rola no quadro. */
+.bloco {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bloco-recolhivel::details-content {
+  min-width: 0;
+}
+
+/* Etiqueta dentro de célula numérica (Status no Financeiro) com a fonte de texto, como nas outras. */
+.tabela-dados td .etiqueta {
+  font-family: var(--fonte-texto);
+}

@@ -202,7 +202,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
                 <ul className="cartoes-animais so-estreito">
                   {lista.lancamentos.map((l) => (
                     <li key={l.id} className="cartao-animal" data-cancelado={l.status === "cancelado" || undefined}>
-                      <div className="cartao-topo">
+                      <div className="cartao-topo cartao-topo-etiqueta">
                         <Link href={hrefLancamento(l.id)} className="cartao-nome">
                           {l.descricao}
                         </Link>
