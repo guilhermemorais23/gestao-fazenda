@@ -24,10 +24,11 @@ Demo navegável de um sistema de gestão de fazenda (bovinos, ovinos, equinos) p
 | 3 | Animais: lista, cadastro, ficha com linha do tempo | na main |
 | 4 | Lotes, locais e transferência | na main |
 | 5 | Entrada de animal + pesagem manual e GMD | na main |
-| 6 | Estoque e ração: entrada, consumo e custo por lote | branch `feat/parte-6-estoque-racao`, aguardando teste do usuário |
+| 6 | Estoque e ração: entrada, consumo e custo por lote | na main |
 | 7 | Financeiro + venda/saída de animal (sem dupla contagem) | branch `feat/parte-7-financeiro-vendas` (local), aguardando teste do usuário |
 | 8 | Sanidade, reprodução, equipe, alertas, relatórios, login com 2 perfis (+ checagem de Host/DNS rebinding) | branch `feat/parte-8-manejo-equipe-alertas-login` (local), aguardando teste do usuário |
 | 9 | Tela de integrações (balança/RFID/offline como pendente), ensaio da demo e TODO o QA visual | branch `feat/parte-9-integracoes-demo` (local), aguardando teste do usuário; QA visual anotado em `docs/revisao-final.md` |
+| — | Acertos da demo: Dashboard com semáforo + manchete e só linhas, resultado de 30 dias positivo, filtro do Financeiro no tablet, lista de animais paginada, relatório de custos mais rápido | branch `feat/ajustes-demo` (a partir da Parte 9), aguardando teste do usuário; roteiro em `docs/testes-partes-7-a-9.md` |
 
 Atualize esta tabela quando uma parte mudar de situação.
 

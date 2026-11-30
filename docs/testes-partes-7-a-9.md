@@ -112,4 +112,19 @@ Abra http://127.0.0.1:3000. Agora o sistema pede login.
 
 ---
 
+## Acertos de demo (pedidos em 30/11, depois da revisão)
+
+47. **Dashboard, parte de cima (Semáforo do dia):**
+    - três luzes: Rebanho, Estoque e Caixa. Cada uma tem ícone (✓ ou !), um número e uma frase, e leva à tela certa;
+    - logo abaixo, "O que fazer agora" com os 4 alertas mais urgentes.
+48. **Dashboard, embaixo:**
+    - uma frase-manchete com o principal do período, depois os 8 cartões;
+    - "Movimentação financeira" agora é um **gráfico de linha** (receitas × despesas);
+    - "Rebanho por espécie" virou números com a % de cada espécie, sem barras.
+49. **Resultado positivo:** no padrão de 30 dias, Dashboard e Financeiro mostram **+R$ 2.983,48**. Entraram receitas fictícias de arrendamento de pasto e venda de esterco.
+    - Em 90 e 365 dias o resultado continua negativo, por causa da compra dos garrotes ainda não vendidos. Isso é real e dá para explicar ao cliente.
+50. **Financeiro no tablet:** deixe a janela com cerca de 768 px de largura. Os filtros Status e Origem não ficam mais um por cima do outro, e na tabela de custo por lote o "R$" não quebra mais de linha.
+51. **Animais:** a lista mostra 20 por página, com "Próxima →" e "← Anterior". Teste no celular e com filtros: a página volta para 1 quando você troca o filtro.
+52. **Relatório "Custo estimado por animal e lote":** abre bem mais rápido, com os mesmos valores.
+
 Para voltar ao estado inicial depois do teste: `npm.cmd run demo:reset`.
