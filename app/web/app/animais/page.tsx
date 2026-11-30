@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { buscarAnimais, buscarOpcoesAnimais } from "../../lib/api.ts";
+import { buscarAnimais, buscarOpcoesAnimais, buscarSessao } from "../../lib/api.ts";
 import { contagemAnimais, contagemPorEspecie, lerFiltrosAnimais } from "../../lib/animais.ts";
-import { hrefCsv } from "../../lib/manejo.ts";
+import { perfilDaSessao } from "../../lib/listaAnimais.ts";
 import type { ParametrosUrl } from "../../lib/filtros.ts";
 import FiltrosAnimais from "../../components/animais/FiltrosAnimais";
 import TabelaAnimais from "../../components/animais/TabelaAnimais";
+import BotaoExportar from "../../components/animais/BotaoExportar";
 import Paginacao from "../../components/Paginacao";
 import { paginar } from "../../lib/paginacao.ts";
 import BotaoVoltar from "../../components/BotaoVoltar";
@@ -20,11 +21,14 @@ function sufixoStatus(status: string, n: number): string {
 }
 
 // Página de servidor: lê os filtros da URL (searchParams é assíncrono no Next 16) e busca a
-// lista na API, sem cache. Acerto da demo: 20 por página na tela (?pagina=N), para a lista
-// não virar uma rolagem sem fim no celular.
+// lista na API, sem cache. 20 por página na tela (?pagina=N). Visual da imagem aprovada:
+// cabeçalho com Importar/Exportar/Cadastrar, abas-pílula, uma linha de filtros e a tabela num
+// cartão branco com seleção, "⋯" e paginação no rodapé.
 export default async function Animais({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   const params = await searchParams;
-  const opcoes = await buscarOpcoesAnimais();
+  const [opcoes, sessao] = await Promise.all([buscarOpcoesAnimais(), buscarSessao()]);
+  const perfil = perfilDaSessao(sessao);
+  const admin = perfil === "administrador";
   const ctx = opcoes
     ? {
         lotes: opcoes.lotes.map((l) => l.id),
@@ -40,35 +44,33 @@ export default async function Animais({ searchParams }: { searchParams: Promise<
   const contagem = semEspecie ? contagemPorEspecie(semEspecie.itens) : null;
 
   return (
-    <div className="pagina pagina-animais">
+    <div className="pagina pagina-animais animais-v3">
       <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-linha">
           <div className="cabecalho-animais">
             <span className="kpi-icone" aria-hidden="true">
-              <Icone nome="rebanho" tamanho={24} />
+              <Icone nome="bovino" tamanho={26} />
             </span>
             <div>
-              <div className="cabecalho-titulo">
-                <h1>Animais</h1>
-                <span className="selo">DADOS FICTÍCIOS</span>
-              </div>
+              <h1>Animais</h1>
               <p className="cabecalho-subtitulo">Gerencie o rebanho da fazenda</p>
             </div>
           </div>
           <div className="acoes-cabecalho">
-            {/* Inventário em CSV: link fixo (sem dado da pessoa na URL); o Campo também pode. */}
-            <a href={hrefCsv("inventario")} className="botao botao-secundario" download>
-              <Icone nome="download" tamanho={18} />
-              Exportar CSV
-            </a>
-            <Link href="/animais/entrada" className="botao botao-secundario so-admin">
-              Nova entrada
-            </Link>
-            <Link href="/animais/novo" className="botao botao-principal so-admin">
-              <Icone nome="mais" tamanho={18} />
-              Cadastrar animal
-            </Link>
+            {admin ? (
+              <Link href="/animais/importar" className="botao botao-secundario so-admin">
+                <Icone nome="upload" tamanho={18} />
+                Importar
+              </Link>
+            ) : null}
+            <BotaoExportar filtros={filtros} desligado={lista === null} />
+            {admin ? (
+              <Link href="/animais/novo" className="botao botao-principal so-admin">
+                <Icone nome="mais" tamanho={18} />
+                Cadastrar animal
+              </Link>
+            ) : null}
           </div>
         </div>
         <FiltrosAnimais opcoes={opcoes} atuais={filtros} contagem={contagem} />
@@ -80,7 +82,7 @@ export default async function Animais({ searchParams }: { searchParams: Promise<
         </p>
       ) : (
         <section aria-labelledby="titulo-resultado" className="resultado-animais">
-          <h2 id="titulo-resultado" className="contagem" aria-live="polite">
+          <h2 id="titulo-resultado" className="sr-only" aria-live="polite">
             {contagemAnimais(lista.total)}
             {lista.total > 0 ? sufixoStatus(filtros.status, lista.total) : ""}
           </h2>
@@ -92,10 +94,12 @@ export default async function Animais({ searchParams }: { searchParams: Promise<
             (() => {
               const p = paginar(lista.itens, params.pagina);
               return (
-                <>
-                  <TabelaAnimais itens={p.itens} />
-                  <Paginacao p={p} base="/animais" params={params} sempreMostrando />
-                </>
+                <TabelaAnimais
+                  itens={p.itens}
+                  filtros={filtros}
+                  perfil={perfil}
+                  rodape={<Paginacao p={p} base="/animais" params={params} sempreMostrando unidade={p.total === 1 ? "animal" : "animais"} comTexto />}
+                />
               );
             })()
           )}

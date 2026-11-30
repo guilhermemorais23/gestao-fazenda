@@ -36,7 +36,11 @@ export type NomeIcone =
   | "seringa"
   | "colinas"
   | "sair"
-  | "fechar";
+  | "fechar"
+  | "upload"
+  | "reticencias"
+  | "atualizar"
+  | "filtro";
 
 const plural = (n: number, um: string, varios: string) => `${numero(n)} ${n === 1 ? um : varios}`;
 

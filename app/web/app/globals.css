@@ -4467,3 +4467,578 @@ a.paginacao-item:hover {
   margin-left: 6px;
   vertical-align: middle;
 }
+
+/* ---------- Animais v3 (imagem aprovada): cabeçalho, abas, filtros numa linha, tabela em cartão ---------- */
+.animais-v3 .cabecalho-animais h1 {
+  font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.15rem);
+  letter-spacing: -0.01em;
+}
+
+.animais-v3 .acoes-cabecalho .botao-secundario {
+  color: var(--texto);
+}
+
+.exportar-erro {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Abas: rolam na horizontal no celular, sem quebrar linha. */
+.animais-v3 .abas-especie {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 2px;
+}
+
+.animais-v3 .aba-especie {
+  flex: none;
+  min-height: 40px;
+  padding: 6px 16px;
+}
+
+.animais-v3 .aba-especie-num,
+.animais-v3 .aba-especie[aria-pressed="true"] .aba-especie-num {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 500;
+}
+
+/* Filtros: empilhados no celular (busca em cima, selects em 2 colunas); numa linha só a partir de 900 px. */
+.animais-v3-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+
+.animais-v3-campos .filtro {
+  max-width: none;
+  min-width: 0;
+}
+
+.animais-v3-campos .filtro label {
+  font-size: 0.75rem;
+}
+
+.busca-v3 {
+  position: relative;
+  grid-column: 1 / -1;
+  max-width: none;
+}
+
+.busca-v3 input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px 8px 40px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.busca-v3 input:disabled {
+  background: var(--fundo);
+}
+
+.busca-lupa {
+  position: absolute;
+  left: 13px;
+  bottom: 13px;
+  color: var(--texto-suave);
+  pointer-events: none;
+}
+
+.animais-v3-campos .filtros-limpar {
+  grid-column: 1 / -1;
+  min-height: 0;
+}
+
+.link-limpar {
+  gap: 6px;
+  color: var(--destaque);
+  white-space: nowrap;
+}
+
+@container conteudo (min-width: 900px) {
+  .animais-v3-campos {
+    grid-template-columns: minmax(240px, 2.2fr) repeat(4, minmax(110px, 1fr)) minmax(130px, auto);
+  }
+
+  .busca-v3,
+  .animais-v3-campos .filtros-limpar {
+    grid-column: auto;
+  }
+
+  .animais-v3-campos .filtros-limpar {
+    display: flex;
+    justify-content: flex-end;
+    min-height: 44px;
+  }
+}
+
+.mais-filtros-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.botao-texto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--destaque);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.botao-texto:hover {
+  background: var(--destaque-fundo);
+}
+
+.botao-texto:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.mais-filtros-botao .texto-suave {
+  font-weight: 500;
+}
+
+.mais-filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px 12px;
+  padding: 12px;
+  border: 1px dashed var(--borda);
+  border-radius: 10px;
+  background: var(--superficie);
+}
+
+.mais-filtros[hidden] {
+  display: none;
+}
+
+.mais-filtros .filtro {
+  max-width: none;
+}
+
+/* Cartão branco com a tabela (ou os cartões) e a paginação no rodapé. */
+.cartao-tabela {
+  display: grid;
+  min-width: 0;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra-card);
+}
+
+.cartao-tabela .paginacao {
+  margin: 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--grade);
+}
+
+.tabela-animais-v3 {
+  border: 0;
+  border-radius: var(--raio) var(--raio) 0 0;
+  background: transparent;
+}
+
+.tabela-animais-v3 th,
+.tabela-animais-v3 td {
+  padding: 10px 8px;
+}
+
+.tabela-animais-v3 thead th {
+  background: color-mix(in srgb, var(--fundo) 60%, var(--superficie));
+  color: var(--texto);
+  font-size: 0.78rem;
+}
+
+.tabela-animais-v3 thead th:first-child {
+  border-top-left-radius: var(--raio);
+}
+
+.tabela-animais-v3 thead th:last-child {
+  border-top-right-radius: var(--raio);
+}
+
+.tabela-animais-v3 tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.tabela-animais-v3 tbody tr[data-marcado] {
+  background: var(--destaque-fundo);
+}
+
+/* A 1ª coluna é a caixa: a coluna Animal (2ª) fica à esquerda, o resto centralizado (imagem). */
+.tabela-animais-v3 .col-caixa {
+  width: 44px;
+  text-align: center;
+}
+
+.tabela-animais-v3 :is(th, td):nth-child(2) {
+  text-align: left;
+}
+
+.caixa {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--destaque);
+  cursor: pointer;
+}
+
+.titulo-ordena {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.titulo-ordena:hover {
+  color: var(--destaque);
+}
+
+.titulo-ordena-seta {
+  font-size: 0.7rem;
+  color: var(--texto-suave);
+}
+
+.avatar-animal {
+  display: block;
+  flex: none;
+  border-radius: 10px;
+}
+
+.animais-v3 .codigo-animal {
+  font-family: var(--fonte-texto);
+  font-weight: 750;
+  color: var(--texto);
+  text-decoration: none;
+}
+
+.animais-v3 a.codigo-animal:hover {
+  color: var(--destaque);
+  text-decoration: underline;
+}
+
+/* Etiquetas de categoria: tons suaves e fixos por categoria (lib/listaAnimais.ts). */
+.etiqueta-cat {
+  display: inline-block;
+  border: 1px solid transparent;
+}
+
+.cat-azul {
+  background: #e5effb;
+  color: #1f4f86;
+}
+
+.cat-laranja {
+  background: #fdeadb;
+  color: #8a4210;
+}
+
+.cat-roxo {
+  background: #efe7fb;
+  color: #5b3a8c;
+}
+
+.cat-rosa {
+  background: #fbe6ef;
+  color: #8a2a55;
+}
+
+.cat-agua {
+  background: #dcf3ef;
+  color: #1d6259;
+}
+
+.cat-amarelo {
+  background: #faf1cf;
+  color: #6b520c;
+}
+
+.cat-ardosia {
+  background: #e8edf2;
+  color: #3c4a5a;
+}
+
+.cat-verde {
+  background: #e2f2dc;
+  color: #2f6a2a;
+}
+
+/* Status (lista e ficha): ativo verde, vendido cinza, morto cinza-escuro, baixado âmbar. */
+.status-verde {
+  border: 1px solid transparent;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.etiqueta-status.status-verde {
+  border-color: transparent;
+}
+
+.etiqueta-status.status-cinza {
+  border-color: transparent;
+  background: #eceff1;
+  color: #4a555c;
+}
+
+.etiqueta-status.status-escuro {
+  border-color: transparent;
+  background: #dfe3e1;
+  color: #22302a;
+}
+
+.etiqueta-status.status-ambar {
+  border-color: transparent;
+  background: var(--alerta-fundo);
+  color: var(--alerta-texto);
+}
+
+/* Ações da linha: ícones sem moldura (olho, lápis, ⋯). */
+.tabela-animais-v3 .acoes-linha {
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 2px;
+}
+
+.botao-linha {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--texto-suave);
+  cursor: pointer;
+}
+
+.botao-linha:hover,
+.botao-linha[aria-expanded="true"] {
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.menu-acoes {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+
+.menu-acoes-lista {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  min-width: 200px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgb(20 60 32 / 0.14);
+  text-align: left;
+}
+
+.menu-acoes-item {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--texto);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.menu-acoes-item:hover,
+.menu-acoes-item:focus-visible {
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+  outline: none;
+}
+
+/* Barra "N selecionados". */
+.selecao-topo:empty {
+  display: none;
+}
+
+.barra-selecao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--folha);
+  border-radius: var(--raio);
+  background: var(--destaque-fundo);
+}
+
+.barra-selecao-n {
+  color: var(--destaque);
+}
+
+.barra-selecao-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Cartões (celular e tablet) dentro do cartão branco. */
+.cartoes-topo {
+  padding: 8px 16px 0;
+}
+
+@container conteudo (min-width: 900px) {
+  .cartoes-topo {
+    display: none;
+  }
+}
+
+.marcar-pagina {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.animais-v3 .cartoes-animais {
+  padding: 12px 16px;
+}
+
+.animais-v3 .cartao-animal[data-marcado] {
+  border-color: var(--folha);
+  background: var(--destaque-fundo);
+}
+
+.animais-v3 .cartao-topo {
+  flex-wrap: nowrap;
+}
+
+.animais-v3 .cartao-topo .animal-textos {
+  flex: 1 1 auto;
+}
+
+.animais-v3 .cartao-topo .caixa {
+  width: 22px;
+  height: 22px;
+}
+
+.cartao-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.animais-v3 .cartao-animal .acoes-linha .botao {
+  flex: 1 1 0;
+}
+
+/* Paginação com "‹ Anterior" e "Próxima ›" escritos; no celular fica só a seta. */
+.paginacao-texto .paginacao-item {
+  font-family: var(--fonte-texto);
+}
+
+.paginacao-seta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.paginacao-item[data-inativo] {
+  color: var(--texto-suave);
+  opacity: 0.55;
+}
+
+@container conteudo (max-width: 639px) {
+  .paginacao-palavra {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .paginacao-texto .paginacao-numeros {
+    gap: 4px;
+  }
+}
+
+/* ---------- Importar animais ---------- */
+.importar {
+  display: grid;
+  gap: 16px;
+}
+
+.importar-passo {
+  display: grid;
+  gap: 12px;
+}
+
+.importar-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.importar-arquivo:focus-within {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+}
+
+.importar-colunas ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.tabela-importar tr[data-estado="erro"] {
+  background: var(--alerta-fundo);
+}
+
+.tabela-rolavel .tabela-importar td.importar-conf {
+  min-width: 240px;
+  text-align: left;
+  white-space: normal;
+}
+
+.importar-erros {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--alerta-texto);
+  font-size: 0.88rem;
+}
+
+.importar-erro {
+  color: var(--negativo);
+  font-size: 0.88rem;
+}

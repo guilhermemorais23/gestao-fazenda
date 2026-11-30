@@ -32,7 +32,7 @@ import AbasFicha from "../../../components/animais/AbasFicha";
 import HistoricoAlteracoes from "../../../components/HistoricoAlteracoes";
 import GraficoPesoAnimal from "../../../components/animais/GraficoPesoAnimal";
 import LinhaDoTempo from "../../../components/animais/LinhaDoTempo";
-import { EtiquetaStatus } from "../../../components/animais/TabelaAnimais";
+import EtiquetaStatus from "../../../components/animais/EtiquetaStatus";
 import AnularPesagem from "../../../components/pesagens/AnularPesagem";
 
 type Props = { params: Promise<{ codigo: string }>; searchParams: Promise<ParametrosUrl> };
