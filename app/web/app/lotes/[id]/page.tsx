@@ -112,7 +112,7 @@ export default async function DetalheDoLote({ params, searchParams }: Props) {
               Registrar manejo
             </Link>
           ) : null}
-          <Link href={`${hrefLote(lote.id)}/editar`} className="botao botao-principal">
+          <Link href={`${hrefLote(lote.id)}/editar`} className="botao botao-principal so-admin">
             Editar
           </Link>
         </div>

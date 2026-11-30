@@ -113,3 +113,17 @@ test("lista de pesagens: ?pagina da URL vira número válido", async () => {
   assert.equal(lerPaginaUrl("3"), 3);
   for (const ruim of [undefined, "", "0", "-1", "abc", "1.5", ["2"]]) assert.equal(lerPaginaUrl(ruim), 1);
 });
+
+test("perfil sem dinheiro (Campo): semáforo sem Caixa, manchete sem R$, cards sem dinheiro; moeda(null) = —", async () => {
+  const { moeda, moedaCompacta } = await import("../lib/formato.ts");
+  const { cardsPrincipais, CARDS_DE_DINHEIRO } = await import("../lib/dashboard.ts");
+  const d = { ...painel({ criticos: 1 }), semDinheiro: true };
+  assert.deepEqual(semaforo(d).map((l) => l.chave), ["rebanho", "estoque"]);
+  assert.ok(!/R\$/.test(manchete(d)), manchete(d));
+  assert.match(manchete(d), /abaixo do estoque mínimo/);
+  assert.ok(cardsPrincipais(true).every((c) => !CARDS_DE_DINHEIRO.includes(c)));
+  assert.equal(cardsPrincipais(true).length, 4);
+  assert.equal(moeda(null), "—");
+  assert.equal(moedaCompacta(undefined), "—");
+  assert.equal(moeda(123456), "R$ 1.234,56");
+});

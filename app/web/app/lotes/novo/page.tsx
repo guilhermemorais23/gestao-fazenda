@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { buscarOpcoesLotes } from "../../../lib/api.ts";
+import { buscarOpcoesLotes, exigirAdministrador } from "../../../lib/api.ts";
 import { hojeLocal } from "../../../lib/formato.ts";
 import FormLote from "../../../components/lotes/FormLote";
 
@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: "Novo lote — Fazenda Horizonte" };
 // O servidor busca as opções (locais que recebem animal); o formulário roda no navegador e
 // envia JSON para /api/lotes (o Next repassa para a API, que valida tudo).
 export default async function NovoLote() {
+  await exigirAdministrador(); // B3: cadastro só para o administrador.
   // Depende da API e da data de hoje: só roda quando alguém abre.
   await connection();
   const opcoes = await buscarOpcoesLotes();

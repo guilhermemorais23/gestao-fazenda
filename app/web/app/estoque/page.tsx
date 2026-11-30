@@ -22,7 +22,7 @@ function Acoes({ p }: { p: ProdutoDoEstoque }) {
   }
   return (
     <div className="acoes-linha">
-      <Link href={hrefEntradaEstoque(p.id)} className="botao botao-secundario botao-pequeno" aria-label={`Entrada de ${p.nome}`}>
+      <Link href={hrefEntradaEstoque(p.id)} className="botao botao-secundario botao-pequeno so-admin" aria-label={`Entrada de ${p.nome}`}>
         Entrada
       </Link>
       <Link href={hrefConsumo(p.id)} className="botao botao-secundario botao-pequeno" aria-label={`Consumo de ${p.nome}`}>
@@ -48,13 +48,13 @@ export default async function Estoque() {
             <span className="selo">DADOS FICTÍCIOS</span>
           </div>
           <div className="acoes-cabecalho">
-            <Link href={hrefEntradaEstoque()} className="botao botao-principal">
+            <Link href={hrefEntradaEstoque()} className="botao botao-principal so-admin">
               Entrada
             </Link>
             <Link href={hrefConsumo()} className="botao botao-secundario">
               Consumo
             </Link>
-            <Link href="/estoque/produtos/novo" className="botao botao-secundario">
+            <Link href="/estoque/produtos/novo" className="botao botao-secundario so-admin">
               Novo produto
             </Link>
           </div>

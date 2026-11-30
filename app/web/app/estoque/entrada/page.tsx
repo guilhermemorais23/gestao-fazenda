@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { buscarOpcoesEstoque } from "../../../lib/api.ts";
+import { buscarOpcoesEstoque, exigirAdministrador } from "../../../lib/api.ts";
 import { lerIdDaUrl } from "../../../lib/estoque.ts";
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import FormEntradaEstoque from "../../../components/estoque/FormEntradaEstoque";
@@ -9,6 +9,7 @@ export const metadata: Metadata = { title: "Entrada no estoque — Fazenda Horiz
 
 // Entrada por compra (Parte 6): ?produto=3 já escolhe o produto. Grava a entrada e UMA despesa.
 export default async function EntradaEstoque({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
+  await exigirAdministrador(); // B3: cadastro só para o administrador.
   const params = await searchParams;
   const opcoes = await buscarOpcoesEstoque();
   return (

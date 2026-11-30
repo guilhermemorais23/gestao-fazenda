@@ -64,7 +64,7 @@ export default async function Locais({ searchParams }: { searchParams: Promise<P
             <h1>Locais</h1>
             <span className="selo">DADOS FICTÍCIOS</span>
           </div>
-          <Link href="/locais/novo" className="botao botao-principal">
+          <Link href="/locais/novo" className="botao botao-principal so-admin">
             Novo local
           </Link>
         </div>
@@ -127,7 +127,7 @@ export default async function Locais({ searchParams }: { searchParams: Promise<P
                     </td>
                     <td>
                       <div className="acoes-linha">
-                        <Link href={hrefEditar(l.id)} className="botao botao-secundario botao-pequeno" aria-label={`Editar ${l.nome}`}>
+                        <Link href={hrefEditar(l.id)} className="botao botao-secundario botao-pequeno so-admin" aria-label={`Editar ${l.nome}`}>
                           Editar
                         </Link>
                       </div>
@@ -156,7 +156,7 @@ export default async function Locais({ searchParams }: { searchParams: Promise<P
                     </p>
                   ) : null}
                   <div className="acoes-linha">
-                    <Link href={hrefEditar(l.id)} className="botao botao-secundario botao-pequeno" aria-label={`Editar ${l.nome}`}>
+                    <Link href={hrefEditar(l.id)} className="botao botao-secundario botao-pequeno so-admin" aria-label={`Editar ${l.nome}`}>
                       Editar
                     </Link>
                   </div>

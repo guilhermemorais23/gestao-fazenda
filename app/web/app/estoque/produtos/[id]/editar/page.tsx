@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { buscarOpcoesEstoque, buscarProduto } from "../../../../../lib/api.ts";
+import { buscarOpcoesEstoque, buscarProduto, exigirAdministrador } from "../../../../../lib/api.ts";
 import { hrefProduto } from "../../../../../lib/estoque.ts";
 import { idValido } from "../../../../../lib/lotes.ts";
 import FormProduto from "../../../../../components/estoque/FormProduto";
@@ -22,6 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function EditarProduto({ params }: Props) {
+  await exigirAdministrador(); // B3: cadastro só para o administrador.
   const id = idValido((await params).id);
   if (id === null) notFound();
   const [r, opcoes] = await Promise.all([produtoDoId(id), buscarOpcoesEstoque()]);

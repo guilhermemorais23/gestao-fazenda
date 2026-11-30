@@ -29,7 +29,7 @@ function Acoes({ a }: { a: AnimalDaLista }) {
       <Link href={ficha(a.codigo)} className="botao botao-secundario botao-pequeno" aria-label={`Ver ficha de ${quem}`}>
         Ver ficha
       </Link>
-      <Link href={`${ficha(a.codigo)}/editar`} className="botao botao-secundario botao-pequeno" aria-label={`Editar ${quem}`}>
+      <Link href={`${ficha(a.codigo)}/editar`} className="botao botao-secundario botao-pequeno so-admin" aria-label={`Editar ${quem}`}>
         Editar
       </Link>
     </div>

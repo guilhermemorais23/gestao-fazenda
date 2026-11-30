@@ -43,10 +43,10 @@ export default async function Animais({ searchParams }: { searchParams: Promise<
             <span className="selo">DADOS FICTÍCIOS</span>
           </div>
           <div className="acoes-cabecalho">
-            <Link href="/animais/entrada" className="botao botao-principal">
+            <Link href="/animais/entrada" className="botao botao-principal so-admin">
               Nova entrada
             </Link>
-            <Link href="/animais/novo" className="botao botao-secundario">
+            <Link href="/animais/novo" className="botao botao-secundario so-admin">
               Novo animal
             </Link>
           </div>

@@ -95,7 +95,7 @@ export default async function DetalheDoProduto({ params, searchParams }: Props) 
         <div className="acoes-cabecalho">
           {ativo ? (
             <>
-              <Link href={hrefEntradaEstoque(p.id)} className="botao botao-principal">
+              <Link href={hrefEntradaEstoque(p.id)} className="botao botao-principal so-admin">
                 Entrada
               </Link>
               <Link href={hrefConsumo(p.id)} className="botao botao-secundario">
@@ -103,7 +103,7 @@ export default async function DetalheDoProduto({ params, searchParams }: Props) 
               </Link>
             </>
           ) : null}
-          <Link href={`${hrefProduto(p.id)}/editar`} className="botao botao-secundario">
+          <Link href={`${hrefProduto(p.id)}/editar`} className="botao botao-secundario so-admin">
             Editar
           </Link>
         </div>
