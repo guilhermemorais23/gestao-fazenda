@@ -124,6 +124,67 @@ const DESENHOS: Record<NomeIcone, ReactNode> = {
       <path d="M5 6v13M12 6v13M19 6v13" />
     </>
   ),
+  inicio: (
+    <>
+      <rect x="4" y="4" width="7" height="7" rx="1.5" />
+      <rect x="13" y="4" width="7" height="4" rx="1.5" />
+      <rect x="13" y="10" width="7" height="10" rx="1.5" />
+      <rect x="4" y="13" width="7" height="7" rx="1.5" />
+    </>
+  ),
+  relatorio: (
+    <>
+      <path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+      <path d="M14 3v5h5M9 17v-3M12 17v-5M15 17v-2" />
+    </>
+  ),
+  configuracoes: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" />
+    </>
+  ),
+  ajuda: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6v.3M12 17v.01" />
+    </>
+  ),
+  busca: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4.5 4.5" />
+    </>
+  ),
+  sino: (
+    <>
+      <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z" />
+      <path d="M10 20.5a2 2 0 0 0 4 0" />
+    </>
+  ),
+  "seta-baixo": <path d="m6 9 6 6 6-6" />,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  seringa: (
+    <>
+      <path d="m18 3 3 3M19.5 4.5 16 8" />
+      <path d="m14 4 6 6M17 7 8.5 15.5l-2-2L15 5" />
+      <path d="M6.5 13.5 4 16l4 4 2.5-2.5M4 20l-1 1" />
+    </>
+  ),
+  colinas: (
+    <>
+      <path d="M2.5 19c3-5.5 6-8 9-8s6 2.5 10 8" />
+      <path d="M8 19c2.5-3 4.5-4.5 7-4.5 2 0 3.5 1 5 2.5" />
+      <circle cx="17" cy="6.5" r="2.5" />
+    </>
+  ),
+  sair: (
+    <>
+      <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" />
+      <path d="M14 8l4 4-4 4M18 12H9" />
+    </>
+  ),
+  fechar: <path d="M6 6l12 12M18 6 6 18" />,
 };
 
 export default function Icone({ nome, tamanho = 20, className }: { nome: NomeIcone; tamanho?: number; className?: string }) {

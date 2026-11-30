@@ -111,3 +111,49 @@ export function pontosDaLinha(valores: readonly number[], teto: number, a: Area)
 export function caminhoDaLinha(pontos: readonly { x: number; y: number }[]): string {
   return pontos.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 }
+
+// ---------- Visão geral: linha com área (peso e receitas × despesas) ----------
+
+export type EixoY = { min: number; max: number; marcas: number[] };
+
+/**
+ * Eixo y com marcas redondas. `doZero`: começa em 0 (dinheiro). Sem ele, a faixa abraça os
+ * valores (peso: com 0, a subida de 268 para 326 kg viraria uma linha quase reta).
+ */
+export function eixoY(valores: readonly number[], doZero: boolean): EixoY {
+  const finitos = valores.filter((v) => Number.isFinite(v));
+  if (doZero) {
+    const teto = tetoRedondo(Math.max(0, ...finitos));
+    return { min: 0, max: teto, marcas: marcas(teto, partesDoEixo(teto)) };
+  }
+  if (!finitos.length) return { min: 0, max: 0, marcas: [0] };
+  let lo = Math.min(...finitos);
+  let hi = Math.max(...finitos);
+  if (hi === lo) {
+    const folga = Math.max(1, Math.abs(hi) * 0.05);
+    lo -= folga;
+    hi += folga;
+  }
+  const passo = tetoRedondo((hi - lo) / 4);
+  const min = Math.floor(lo / passo) * passo;
+  const max = Math.ceil(hi / passo) * passo;
+  const n = Math.round((max - min) / passo);
+  return { min, max, marcas: Array.from({ length: n + 1 }, (_, i) => Math.round((min + passo * i) * 1e6) / 1e6) };
+}
+
+/** Pontos de uma linha no eixo min..max (o min fica na base). */
+export function pontosNaFaixa(valores: readonly number[], eixo: Pick<EixoY, "min" | "max">, a: Area): { x: number; y: number }[] {
+  const xs = posicoesX(valores.length, a);
+  const base = a.altura - a.base;
+  const faixa = eixo.max - eixo.min;
+  const h = alturaUtil(a);
+  return valores.map((v, i) => ({ x: xs[i], y: faixa > 0 ? base - ((Math.min(eixo.max, Math.max(eixo.min, v)) - eixo.min) / faixa) * h : base }));
+}
+
+/** Área embaixo da linha, fechada na base; vazio sem pontos. */
+export function caminhoDaArea(pontos: readonly { x: number; y: number }[], baseY: number): string {
+  if (!pontos.length) return "";
+  const primeiro = pontos[0];
+  const ultimo = pontos[pontos.length - 1];
+  return `${caminhoDaLinha(pontos)} L${ultimo.x.toFixed(1)},${baseY.toFixed(1)} L${primeiro.x.toFixed(1)},${baseY.toFixed(1)} Z`;
+}

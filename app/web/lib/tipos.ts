@@ -100,7 +100,30 @@ export type Dashboard = {
     alertas: Alerta[];
     atividades: Atividade[];
   };
+  /** Visão geral nova: KPIs com variação e o financeiro por semana/mês. Pode faltar (API antiga). */
+  topo?: TopoDashboard;
 };
+
+/** Barra do financeiro do topo ("Sem 1", "dez/26"). */
+export type PontoFinanceiroTopo = { rotulo: string; receitasCentavos: number; despesasCentavos: number };
+
+/** variacaoPct: % contra o período anterior; null = sem base para comparar (a pílula some). */
+export type TopoDashboard = {
+  rebanho: { atual: number; variacaoPct: number | null };
+  estoqueKg: { atual: number; variacaoPct: number | null };
+  /** null para quem não vê dinheiro (Campo). */
+  financeiro: { resultadoCentavos: number; variacaoPct: number | null } | null;
+  tarefas: { pendentes: number };
+  pesoMedio: { variacaoPct: number | null };
+  financeiroSemanal: PontoFinanceiroTopo[];
+  financeiroMensal: PontoFinanceiroTopo[];
+  receitasTotalCentavos: number | null;
+  despesasTotalCentavos: number | null;
+};
+
+/** GET /api/busca?q= (busca do cabeçalho). */
+export type TipoResultadoBusca = "animal" | "lote" | "produto" | "lancamento";
+export type ResultadoBusca = { tipo: TipoResultadoBusca; titulo: string; subtitulo: string; href: string };
 
 // ---------- Animais (Parte 3: app/api/src/animais.mjs) ----------
 
