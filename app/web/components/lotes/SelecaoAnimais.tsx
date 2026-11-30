@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { contagemAnimais, rotuloCategoria, ROTULO_SEXO } from "../../lib/animais.ts";
+import { contagemAnimais, hrefAba, rotuloCategoria, ROTULO_SEXO } from "../../lib/animais.ts";
 import { data, kg } from "../../lib/formato.ts";
 import { alternar, hrefTransferir } from "../../lib/transferencia.ts";
 import type { AnimalDoLote } from "../../lib/tipos.ts";
@@ -63,7 +63,7 @@ export default function SelecaoAnimais({ loteId, animais, podeTransferir }: Prop
                   {a.dataUltimaPesagem ? ` em ${data(a.dataUltimaPesagem)}` : ""}
                 </span>
               </label>
-              <Link href={`/animais/${encodeURIComponent(a.codigo)}`} className="botao botao-secundario botao-pequeno" aria-label={`Ver ficha de ${a.codigo}`}>
+              <Link href={hrefAba(a.codigo, "resumo", loteId)} className="botao botao-secundario botao-pequeno" aria-label={`Ver ficha de ${a.codigo}`}>
                 Ficha
               </Link>
             </li>

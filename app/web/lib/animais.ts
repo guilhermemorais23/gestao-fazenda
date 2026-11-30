@@ -280,9 +280,18 @@ export function lerAba(v: unknown): ChaveAba {
   return ABAS_FICHA.find((a) => a.chave === v)?.chave ?? "resumo";
 }
 
-export function hrefAba(codigo: string, aba: ChaveAba): string {
+export function hrefAba(codigo: string, aba: ChaveAba, lote: number | null = null): string {
   const base = `/animais/${encodeURIComponent(codigo)}`;
-  return aba === "resumo" ? base : `${base}?aba=${aba}`;
+  const q = new URLSearchParams();
+  if (aba !== "resumo") q.set("aba", aba);
+  if (lote !== null) q.set("lote", String(lote));
+  const s = q.toString();
+  return s ? `${base}?${s}` : base;
+}
+
+/** Lote de onde a pessoa abriu a ficha (?lote=3), para o "Voltar" levar de volta a ele. */
+export function lerLoteDeOrigem(v: unknown): number | null {
+  return typeof v === "string" && /^[1-9]\d{0,8}$/.test(v) ? Number(v) : null;
 }
 
 /** Mesmo formato de código da API ("BOI-012"). */

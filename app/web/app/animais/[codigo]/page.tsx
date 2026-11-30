@@ -11,6 +11,8 @@ import {
   avisoSalvo,
   codigoValido,
   gmdTexto,
+  hrefAba,
+  lerLoteDeOrigem,
   lerAba,
   rotuloCategoria,
   rotuloDe,
@@ -75,12 +77,14 @@ export default async function FichaDoAnimal({ params, searchParams }: Props) {
   const aba = lerAba(busca.aba);
   const salvo = avisoSalvo(busca.salvo);
   const rotuloAba = ABAS_FICHA.find((x) => x.chave === aba)?.rotulo ?? "Resumo";
+  // Veio do detalhe de um lote (?lote=3): o "Voltar" leva de volta a ele, não à lista de animais.
+  const loteOrigem = lerLoteDeOrigem(busca.lote);
 
   return (
     <div className="pagina pagina-ficha">
       <p>
-        <Link href="/animais" className="link-acao">
-          ← Voltar para a lista
+        <Link href={loteOrigem !== null ? `/lotes/${loteOrigem}` : "/animais"} className="link-acao">
+          {loteOrigem !== null ? "← Voltar para o lote" : "← Voltar para a lista"}
         </Link>
       </p>
 
@@ -122,20 +126,20 @@ export default async function FichaDoAnimal({ params, searchParams }: Props) {
         </div>
       </header>
 
-      <AbasFicha codigo={a.codigo} atual={aba} />
+      <AbasFicha codigo={a.codigo} atual={aba} lote={loteOrigem} />
 
       <section className="conteudo-aba" aria-labelledby="titulo-aba">
         <h2 id="titulo-aba">{rotuloAba}</h2>
-        <ConteudoDaAba aba={aba} f={f} opcoes={opcoes} />
+        <ConteudoDaAba aba={aba} f={f} opcoes={opcoes} lote={loteOrigem} />
       </section>
     </div>
   );
 }
 
-function ConteudoDaAba({ aba, f, opcoes }: { aba: ChaveAba; f: FichaAnimal; opcoes: OpcoesAnimais | null }) {
+function ConteudoDaAba({ aba, f, opcoes, lote }: { aba: ChaveAba; f: FichaAnimal; opcoes: OpcoesAnimais | null; lote: number | null }) {
   switch (aba) {
     case "resumo":
-      return <Resumo f={f} opcoes={opcoes} />;
+      return <Resumo f={f} opcoes={opcoes} lote={lote} />;
     case "pesagens":
       return <Pesagens f={f} />;
     case "movimentacoes":
@@ -180,7 +184,7 @@ function LinkParente({ p }: { p: Parente | null }) {
   );
 }
 
-function Resumo({ f, opcoes }: { f: FichaAnimal; opcoes: OpcoesAnimais | null }) {
+function Resumo({ f, opcoes, lote }: { f: FichaAnimal; opcoes: OpcoesAnimais | null; lote: number | null }) {
   const a = f.animal;
   const nomes: NomesPorId = {
     lotes: Object.fromEntries((opcoes?.lotes ?? []).map((l) => [l.id, l.nome])),
@@ -246,7 +250,7 @@ function Resumo({ f, opcoes }: { f: FichaAnimal; opcoes: OpcoesAnimais | null })
             </Dado>
           </dl>
           <p>
-            <Link href={`${ficha(a.codigo)}?aba=pesagens`} className="link-acao" scroll={false}>
+            <Link href={hrefAba(a.codigo, "pesagens", lote)} className="link-acao" scroll={false}>
               Ver pesagens e gráfico
             </Link>
           </p>

@@ -962,7 +962,8 @@ a {
 }
 
 .item-atividade {
-  grid-template-columns: 3.2rem 1fr;
+  /* A data cabe inteira (ex.: 15/09/2026) e nunca fica por cima do texto. */
+  grid-template-columns: minmax(3.2rem, max-content) 1fr;
   align-items: start;
   gap: 10px;
 }

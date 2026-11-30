@@ -12,6 +12,7 @@ import {
   dataHora,
   gmdTexto,
   hrefAba,
+  lerLoteDeOrigem,
   lerAba,
   lerFiltrosAnimais,
   numeroBR,
@@ -375,4 +376,11 @@ test("graficoDoAnimal: um ponto fica no meio; nenhum devolve null", () => {
 
 test("ficha: rótulo do evento de transferência na linha do tempo", () => {
   assert.equal(rotuloDe(ROTULO_EVENTO, "transferencia", "?"), "Transferência");
+});
+
+test("ficha aberta a partir de um lote guarda o lote nas abas e no Voltar", () => {
+  assert.equal(hrefAba("BOI-012", "resumo", 3), "/animais/BOI-012?lote=3");
+  assert.equal(hrefAba("BOI-012", "pesagens", 3), "/animais/BOI-012?aba=pesagens&lote=3");
+  assert.equal(lerLoteDeOrigem("3"), 3);
+  for (const ruim of [undefined, "", "0", "abc", "3x", ["3"], "//evil"]) assert.equal(lerLoteDeOrigem(ruim), null);
 });
