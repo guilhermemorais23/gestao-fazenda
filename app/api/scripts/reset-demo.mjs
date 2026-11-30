@@ -69,6 +69,10 @@ try {
       `${n("SELECT COUNT(*) AS n FROM animais WHERE pai_id IS NOT NULL OR mae_id IS NOT NULL")} com pai/mãe; ` +
       `auditoria vazia (${n("SELECT COUNT(*) AS n FROM auditoria")} registros); esquema v${VERSAO_ESQUEMA}`,
   );
+  console.log(
+    `[demo:reset] financeiro: ${n("SELECT COUNT(*) AS n FROM vendas")} venda(s), ${n("SELECT COUNT(*) AS n FROM fornecedores")} fornecedores, ` +
+      `${n("SELECT COUNT(*) AS n FROM lancamentos WHERE status <> 'pago'")} lançamento(s) em aberto`,
+  );
   console.log(`[demo:reset] dados gerados para ${d}/${m}/${a} em ${caminho}`);
 } catch (err) {
   console.error(`[demo:reset] falhou ao gravar os dados: ${err.message}`);

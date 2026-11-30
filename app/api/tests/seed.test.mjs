@@ -500,7 +500,7 @@ test("esquema v3: campos de lote e local da spec 6 e tabela movimentacoes_animal
   assert.throws(() => db.prepare("UPDATE lotes SET status = 'apagado' WHERE id = 1").run(), /CHECK/);
   assert.throws(() => db.prepare("UPDATE locais SET tipo = 'lago' WHERE id = 1").run(), /CHECK/);
   assert.throws(() => db.prepare("UPDATE locais SET capacidade = 0 WHERE id = 1").run(), /CHECK/);
-  assert.throws(() => db.prepare("INSERT INTO auditoria (data_hora, usuario, acao, entidade, registro_id, mudancas) VALUES ('x', 'demo', 'criado', 'fornecedor', 1, '[]')").run(), /CHECK/);
+  assert.throws(() => db.prepare("INSERT INTO auditoria (data_hora, usuario, acao, entidade, registro_id, mudancas) VALUES ('x', 'demo', 'criado', 'inexistente', 1, '[]')").run(), /CHECK/);
 });
 
 test("seed v3: lotes e locais com os campos novos; 10 movimentações (BOI-031..040) e só elas", () => {
@@ -591,7 +591,7 @@ test("banco da Parte 4 (esquema v3) é recriado no esquema atual e recebe o seed
 // ---------- Parte 6: estoque e alimentação (esquema v5) ----------
 
 test("esquema v5: produto com categoria/status, movimentação com custo, lote, usuário; auditoria de produto", () => {
-  assert.equal(VERSAO_ESQUEMA, 5);
+  assert.ok(VERSAO_ESQUEMA >= 5);
   const p = um("SELECT * FROM produtos WHERE id = 3");
   assert.deepEqual([p.categoria, p.unidade, p.status, p.observacoes], ["suplemento", "kg", "ativo", null]);
   assert.throws(() => db.prepare("UPDATE produtos SET unidade = 'saco' WHERE id = 1").run(), /CHECK/);
@@ -614,7 +614,7 @@ test("banco da Parte 5 (esquema v4) é recriado no v5 e recebe o seed com custo 
   aplicarSeed(v4, dados);
   v4.exec("PRAGMA user_version = 4");
   assert.equal(prepararEsquema(v4), true);
-  assert.equal(v4.prepare("PRAGMA user_version").get().user_version, 5);
+  assert.equal(v4.prepare("PRAGMA user_version").get().user_version, VERSAO_ESQUEMA);
   assert.equal(prepararDemo(v4, DATA), true);
   assert.equal(v4.prepare("SELECT COUNT(*) n FROM movimentacoes_estoque WHERE tipo = 'consumo' AND custo_centavos > 0").get().n, 35);
   v4.close();

@@ -104,7 +104,7 @@ export function listarEstoque(db) {
 }
 
 // Quem estava em cada lote em cada dia (D3), pelo histórico: entrada, transferências e saída.
-function presenca(db) {
+export function presenca(db) {
   const animais = db.prepare("SELECT id, data_entrada, data_saida, lote_id FROM animais ORDER BY id").all();
   const movs = db.prepare("SELECT animal_id, data, lote_origem_id, lote_destino_id FROM movimentacoes_animal ORDER BY animal_id, data, id").all();
   const porAnimal = new Map();

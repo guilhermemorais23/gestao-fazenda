@@ -1,4 +1,4 @@
--- Esquema da demo (versão 5, Parte 6). Só dados fictícios: o banco é descartável.
+-- Esquema da demo (versão 6, Parte 7). Só dados fictícios: o banco é descartável.
 -- Dinheiro em centavos inteiros; peso em kg (uma casa decimal); datas "AAAA-MM-DD".
 -- Nada de saldo ou peso "pronto": tudo é calculado das movimentações e pesagens.
 
@@ -65,16 +65,32 @@ CREATE TABLE lancamentos (
   valor_centavos   INTEGER NOT NULL CHECK (typeof(valor_centavos) = 'integer' AND valor_centavos >= 0),
   data_competencia TEXT    NOT NULL CHECK (date(data_competencia) = data_competencia),
   -- De onde veio (spec 29, item 11). Lançamento automático sempre aponta a origem.
-  origem           TEXT    NOT NULL CHECK (origem IN ('manual', 'compra_animais', 'compra_estoque', 'venda_animal')),
+  -- despesa_venda (Parte 7) = frete, comissão e taxas de uma venda, num lançamento só.
+  origem           TEXT    NOT NULL CHECK (origem IN ('manual', 'compra_animais', 'compra_estoque', 'venda_animal', 'despesa_venda')),
   movimentacao_id  INTEGER REFERENCES movimentacoes_estoque (id),
   animal_id        INTEGER REFERENCES animais (id),
   lote_id          INTEGER REFERENCES lotes (id),
   -- Compra de animal: a despesa aponta a entrada (o lote é opcional desde a Parte 5).
   entrada_id       INTEGER REFERENCES entradas (id),
+  -- Parte 7 (spec 13.3): status, pagamento, contraparte e a venda de origem. Nada é apagado:
+  -- o lançamento errado é cancelado e sai das contas, mas continua na lista.
+  status           TEXT    NOT NULL DEFAULT 'pago' CHECK (status IN ('previsto', 'pendente', 'pago', 'cancelado')),
+  data_pagamento   TEXT    CHECK (data_pagamento IS NULL OR date(data_pagamento) = data_pagamento),
+  forma_pagamento  TEXT    CHECK (forma_pagamento IS NULL OR forma_pagamento IN ('pix', 'boleto', 'transferencia', 'dinheiro', 'cartao', 'cheque', 'outro')),
+  contraparte      TEXT    CHECK (contraparte IS NULL OR length(contraparte) BETWEEN 1 AND 100),
+  observacao       TEXT    CHECK (observacao IS NULL OR length(observacao) <= 500),
+  venda_id         INTEGER REFERENCES vendas (id),
+  usuario          TEXT    NOT NULL DEFAULT 'demo',
+  registrado_em    TEXT,
   CHECK (origem <> 'compra_estoque' OR (tipo = 'despesa' AND movimentacao_id IS NOT NULL)),
-  CHECK (origem <> 'venda_animal'   OR (tipo = 'receita' AND animal_id IS NOT NULL)),
+  CHECK (origem <> 'venda_animal'   OR (tipo = 'receita' AND venda_id IS NOT NULL)),
+  CHECK (origem <> 'despesa_venda'  OR (tipo = 'despesa' AND venda_id IS NOT NULL)),
   CHECK (origem <> 'compra_animais' OR (tipo = 'despesa' AND entrada_id IS NOT NULL)),
-  CHECK (entrada_id IS NULL OR origem = 'compra_animais')
+  CHECK (entrada_id IS NULL OR origem = 'compra_animais'),
+  CHECK (venda_id IS NULL OR origem IN ('venda_animal', 'despesa_venda')),
+  -- Automático não é cancelado: a compra ou a venda continua valendo.
+  CHECK (status <> 'cancelado' OR origem = 'manual'),
+  CHECK (status = 'pago' OR data_pagamento IS NULL)
 );
 -- Sem dupla contagem (spec 13.4): uma entrada de estoque tem no máximo uma despesa,
 -- e um animal tem no máximo uma receita de venda.
@@ -83,6 +99,53 @@ CREATE UNIQUE INDEX lancamentos_uma_venda_por_animal ON lancamentos (animal_id) 
 -- Uma compra (entrada) tem no máximo uma despesa (spec 29.9).
 CREATE UNIQUE INDEX lancamentos_uma_despesa_por_compra ON lancamentos (entrada_id) WHERE entrada_id IS NOT NULL;
 CREATE INDEX lancamentos_data ON lancamentos (data_competencia);
+-- Parte 7: uma venda tem no máximo uma receita e uma despesa (frete/comissão/taxas).
+CREATE UNIQUE INDEX lancamentos_uma_receita_por_venda ON lancamentos (venda_id) WHERE origem = 'venda_animal';
+CREATE UNIQUE INDEX lancamentos_uma_despesa_por_venda ON lancamentos (venda_id) WHERE origem = 'despesa_venda';
+
+-- Venda de animal (Parte 7, spec 12.2 e 15): um registro por venda, de um ou de vários animais.
+-- Gera 1 receita (e 1 despesa se houver frete/comissão/taxas). O animal fica "vendido" e a ficha continua.
+-- modo_preco: total, por cabeça ou por kg (preco_unitario_centavos = R$/cabeça ou R$/kg).
+CREATE TABLE vendas (
+  id                      INTEGER PRIMARY KEY,
+  data                    TEXT    NOT NULL CHECK (date(data) = data),
+  comprador               TEXT    NOT NULL CHECK (length(comprador) BETWEEN 1 AND 100),
+  documento               TEXT    CHECK (documento IS NULL OR length(documento) BETWEEN 1 AND 40),
+  responsavel             TEXT    CHECK (responsavel IS NULL OR length(responsavel) BETWEEN 1 AND 60),
+  observacoes             TEXT    CHECK (observacoes IS NULL OR length(observacoes) <= 500),
+  modo_preco              TEXT    NOT NULL CHECK (modo_preco IN ('total', 'cabeca', 'kg')),
+  preco_unitario_centavos INTEGER CHECK (preco_unitario_centavos IS NULL OR (typeof(preco_unitario_centavos) = 'integer' AND preco_unitario_centavos > 0)),
+  valor_total_centavos    INTEGER NOT NULL CHECK (typeof(valor_total_centavos) = 'integer' AND valor_total_centavos > 0),
+  despesas_centavos       INTEGER NOT NULL DEFAULT 0 CHECK (typeof(despesas_centavos) = 'integer' AND despesas_centavos >= 0),
+  despesas_descricao      TEXT    CHECK (despesas_descricao IS NULL OR length(despesas_descricao) BETWEEN 1 AND 100),
+  recebimento             TEXT    NOT NULL CHECK (recebimento IN ('pendente', 'recebido')),
+  usuario                 TEXT    NOT NULL,
+  registrado_em           TEXT    NOT NULL,
+  CHECK ((modo_preco = 'total') = (preco_unitario_centavos IS NULL))
+);
+-- Os animais de cada venda, com o peso de saída e a parte de cada um no valor (rateio exato).
+CREATE TABLE venda_animais (
+  venda_id       INTEGER NOT NULL REFERENCES vendas (id),
+  animal_id      INTEGER NOT NULL UNIQUE REFERENCES animais (id),
+  peso_kg        REAL    CHECK (peso_kg IS NULL OR peso_kg > 0),
+  valor_centavos INTEGER NOT NULL CHECK (typeof(valor_centavos) = 'integer' AND valor_centavos >= 0),
+  despesas_centavos INTEGER NOT NULL DEFAULT 0 CHECK (typeof(despesas_centavos) = 'integer' AND despesas_centavos >= 0),
+  PRIMARY KEY (venda_id, animal_id)
+);
+
+-- Fornecedor (Parte 7, spec 14). Nunca é apagado: sem uso, fica inativo. As compras das Partes 5 e 6
+-- guardam o fornecedor como texto; a tela Compras liga pelo nome.
+CREATE TABLE fornecedores (
+  id          INTEGER PRIMARY KEY,
+  nome        TEXT NOT NULL UNIQUE CHECK (length(nome) BETWEEN 1 AND 100),
+  documento   TEXT CHECK (documento IS NULL OR length(documento) BETWEEN 1 AND 20),
+  contato     TEXT CHECK (contato IS NULL OR length(contato) BETWEEN 1 AND 60),
+  telefone    TEXT CHECK (telefone IS NULL OR length(telefone) BETWEEN 1 AND 20),
+  email       TEXT CHECK (email IS NULL OR length(email) BETWEEN 3 AND 100),
+  categoria   TEXT NOT NULL CHECK (categoria IN ('animais', 'racao_insumos', 'medicamentos', 'servicos', 'combustivel', 'manutencao', 'outros')),
+  observacoes TEXT CHECK (observacoes IS NULL OR length(observacoes) <= 500),
+  status      TEXT NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'inativo'))
+);
 
 CREATE TABLE animais (
   id                   INTEGER PRIMARY KEY,
@@ -217,7 +280,7 @@ CREATE TABLE auditoria (
   data_hora   TEXT    NOT NULL,
   usuario     TEXT    NOT NULL,
   acao        TEXT    NOT NULL CHECK (acao IN ('criado', 'editado', 'anulado')),
-  entidade    TEXT    NOT NULL CHECK (entidade IN ('animal', 'lote', 'local', 'entrada', 'pesagem', 'produto')),
+  entidade    TEXT    NOT NULL CHECK (entidade IN ('animal', 'lote', 'local', 'entrada', 'pesagem', 'produto', 'lancamento', 'venda', 'fornecedor')),
   registro_id INTEGER NOT NULL,
   mudancas    TEXT    NOT NULL CHECK (json_valid(mudancas))
 );

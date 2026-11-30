@@ -99,7 +99,7 @@ function barrasFinanceiras(db, periodo, agrupamento) {
   const porDia = db
     .prepare(
       `SELECT data_competencia AS data, tipo, SUM(valor_centavos) AS total
-         FROM lancamentos WHERE data_competencia BETWEEN :inicio AND :fim
+         FROM lancamentos WHERE data_competencia BETWEEN :inicio AND :fim AND status <> 'cancelado'
         GROUP BY data_competencia, tipo`,
     )
     .all({ inicio: periodo.inicio, fim: periodo.fim });
@@ -189,7 +189,7 @@ const PLURAL = { bovino: "bovinos", ovino: "ovinos", equino: "equinos" };
 const unidadeTexto = (unidade, q) => (unidade === "kg" || q === 1 ? unidade : `${unidade}s`);
 
 // Últimas 8 atividades. Eventos de animal respeitam espécie/lote; estoque e lançamentos
-// manuais são da fazenda toda. Lançamentos automáticos (compra/venda) não entram de novo:
+// manuais (não cancelados) são da fazenda toda. Lançamentos automáticos (compra/venda) não entram de novo:
 // já aparecem como a entrada/venda do animal ou a entrada de estoque, com o valor junto.
 function atividades(db, pa, hoje) {
   const linhas = db
@@ -202,10 +202,14 @@ function atividades(db, pa, hoje) {
           WHERE ${FILTRO_ANIMAL} AND a.data_entrada <= :hoje
           GROUP BY a.data_entrada, a.especie, a.lote_id, a.origem_entrada
          UNION ALL
-         SELECT a.data_saida, 'venda_animal', 1, a.id, a.especie, a.lote_id, 1, a.codigo,
-                NULL, lv.valor_centavos, NULL
-           FROM animais a LEFT JOIN lancamentos lv ON lv.animal_id = a.id AND lv.origem = 'venda_animal'
-          WHERE ${FILTRO_ANIMAL} AND a.status = 'vendido' AND a.data_saida <= :hoje
+         SELECT v.data, 'venda_animal', 1, MIN(a.id), a.especie, a.lote_id, COUNT(*), MIN(a.codigo),
+                NULL, MAX(lv.valor_centavos), NULL
+           FROM vendas v
+           JOIN venda_animais va ON va.venda_id = v.id
+           JOIN animais a ON a.id = va.animal_id
+           LEFT JOIN lancamentos lv ON lv.venda_id = v.id AND lv.origem = 'venda_animal'
+          WHERE ${FILTRO_ANIMAL} AND v.data <= :hoje
+          GROUP BY v.id, a.especie, a.lote_id
          UNION ALL
          SELECT p.data, 'pesagem', 3, MIN(a.id), a.especie, a.lote_id, COUNT(*), MIN(a.codigo),
                 NULL, NULL, SUM(CAST(ROUND(p.peso_kg * 10) AS INTEGER))
@@ -224,7 +228,7 @@ function atividades(db, pa, hoje) {
          SELECT l.data_competencia, l.tipo, 6, l.id, NULL, l.lote_id, NULL, NULL,
                 l.descricao, l.valor_centavos, NULL
            FROM lancamentos l
-          WHERE l.origem = 'manual' AND l.data_competencia <= :hoje
+          WHERE l.origem = 'manual' AND l.status <> 'cancelado' AND l.data_competencia <= :hoje
        ) AS x
        ORDER BY data DESC, prioridade, chave DESC
        LIMIT 8`,
@@ -241,8 +245,9 @@ function atividades(db, pa, hoje) {
         (r.quantidade === 1 ? `Entrada do ${r.codigo}` : `Entrada de ${r.quantidade} ${PLURAL[r.especie]}`) +
         (r.detalhe === "compra" ? " (compra)" : "");
     } else if (r.tipo === "venda_animal") {
-      animalCodigo = r.codigo;
-      descricao = `Venda do ${r.codigo}`;
+      // Parte 7: uma venda pode ter vários animais (agrupados por espécie e lote).
+      animalCodigo = r.quantidade === 1 ? r.codigo : null;
+      descricao = r.quantidade === 1 ? `Venda do ${r.codigo}` : `Venda de ${r.quantidade} ${PLURAL[r.especie]}`;
     } else if (r.tipo === "pesagem") {
       animalCodigo = r.quantidade === 1 ? r.codigo : null;
       descricao = r.quantidade === 1 ? `Pesagem do ${r.codigo}` : `Pesagem de ${r.quantidade} ${PLURAL[r.especie]}`;
@@ -284,7 +289,7 @@ export function montarDashboard(db, filtros, hoje) {
     .prepare(
       `SELECT COALESCE(SUM(CASE tipo WHEN 'receita' THEN valor_centavos END), 0) AS receitas,
               COALESCE(SUM(CASE tipo WHEN 'despesa' THEN valor_centavos END), 0) AS despesas
-         FROM lancamentos WHERE data_competencia BETWEEN :inicio AND :fim`,
+         FROM lancamentos WHERE data_competencia BETWEEN :inicio AND :fim AND status <> 'cancelado'`,
     )
     .get({ inicio: periodo.inicio, fim: periodo.fim });
   const resultado = totais.receitas - totais.despesas;

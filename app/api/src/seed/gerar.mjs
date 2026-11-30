@@ -24,6 +24,19 @@ const LOCAL = { pasto1: 1, pasto2: 2, piquete: 3, confinamento: 4, curral: 5, ga
 const LOTE = { recria: 1, confinamento: 2, ovinos: 3 };
 const PRODUTO = { racaoConf: 1, racaoOvi: 2, suplemento: 3 };
 const ENTRADA_GARROTES = 1;
+const VENDA_BOI_040 = 1;
+
+// ---- Fornecedores (Parte 7): nomes fictícios, fixos, sem sorteio ----
+const FORNECEDOR = {
+  garrotes: "Fazenda Santa Rita (fictícia)",
+  racao: "Nutri Campo Rações (fictícia)",
+  suplemento: "Casa do Criador (fictícia)",
+  veterinario: "Clínica Veterinária Campo Verde (fictícia)",
+  combustivel: "Posto Estrada Verde (fictício)",
+  frete: "Transportadora Rota do Gado (fictícia)",
+};
+const COMPRADOR_BOI_040 = "Frigorífico Campo Verde (fictício)";
+const CONTRAPARTE_CATEGORIA = { Combustível: FORNECEDOR.combustivel, Veterinário: FORNECEDOR.veterinario, Frete: FORNECEDOR.frete };
 
 // ---- Cadastro (Parte 3): tudo derivado dos dados já sorteados, sem sorteio novo ----
 const NOMES_EQUINOS = ["Trovão", "Estrela", "Relâmpago", "Pérola", "Faísca", "Lua", "Bravo", "Aurora"];
@@ -136,8 +149,10 @@ export function gerarDadosDemo(dataReferencia) {
   // custo_centavos do consumo (D1) e animais_no_lote são preenchidos no fim, sem sorteio.
   const movs = [];
   const extras = (d) => ({ fornecedor: null, documento: null, responsavel: null, observacao: null, usuario: "demo", registrado_em: `${dia(d)}T12:00:00.000Z` });
+  // Parte 7: o fornecedor de cada compra (texto, como na tela de entrada da Parte 6). Não muda nenhum número.
+  const FORNECEDOR_PRODUTO = { [PRODUTO.racaoConf]: FORNECEDOR.racao, [PRODUTO.racaoOvi]: FORNECEDOR.racao, [PRODUTO.suplemento]: FORNECEDOR.suplemento };
   const entrada = (produto_id, d, quantidade, custo, descricao) =>
-    movs.push({ produto_id, tipo: "entrada", quantidade, custo_unitario_centavos: custo, custo_centavos: quantidade * custo, data: dia(d), lote_id: null, animais_no_lote: null, descricao, ...extras(d) });
+    movs.push({ produto_id, tipo: "entrada", quantidade, custo_unitario_centavos: custo, custo_centavos: quantidade * custo, data: dia(d), lote_id: null, animais_no_lote: null, descricao, ...extras(d), fornecedor: FORNECEDOR_PRODUTO[produto_id] });
   const consumo = (produto_id, d, quantidade, lote_id, descricao) =>
     movs.push({ produto_id, tipo: "consumo", quantidade, custo_unitario_centavos: null, custo_centavos: null, data: dia(d), lote_id, animais_no_lote: null, descricao, ...extras(d) });
 
@@ -329,6 +344,7 @@ export function gerarDadosDemo(dataReferencia) {
   });
 
   lancs.sort((a, b) => a.data_competencia.localeCompare(b.data_competencia));
+  const fornecedorDaMov = new Map(movimentacoes.map((m) => [m.id, m.fornecedor]));
   const lancamentos = lancs.map((l, i) => ({
     id: i + 1,
     tipo: l.tipo,
@@ -341,6 +357,22 @@ export function gerarDadosDemo(dataReferencia) {
     animal_id: l.animal_id,
     lote_id: l.lote_id,
     entrada_id: l.origem === "compra_animais" ? ENTRADA_GARROTES : null,
+    // Parte 7: tudo do seed já foi pago/recebido na própria data; a contraparte é fictícia.
+    status: "pago",
+    data_pagamento: l.data_competencia,
+    forma_pagamento: l.origem === "venda_animal" ? "transferencia" : l.categoria === "Mão de obra" ? "transferencia" : l.origem === "manual" ? "pix" : "boleto",
+    contraparte:
+      l.origem === "compra_estoque"
+        ? fornecedorDaMov.get(l.movimentacao_id)
+        : l.origem === "compra_animais"
+          ? FORNECEDOR.garrotes
+          : l.origem === "venda_animal"
+            ? COMPRADOR_BOI_040
+            : (CONTRAPARTE_CATEGORIA[l.categoria] ?? null),
+    observacao: null,
+    venda_id: l.origem === "venda_animal" ? VENDA_BOI_040 : null,
+    usuario: "demo",
+    registrado_em: `${l.data_competencia}T12:00:00.000Z`,
   }));
   const compraGarrotes = lancamentos.find((l) => l.origem === "compra_animais");
   const garrotes = animais.filter((a) => a.origem_entrada === "compra");
@@ -486,6 +518,38 @@ export function gerarDadosDemo(dataReferencia) {
     lote_id: LOTE.ovinos,
   });
 
+  // ---- Venda do BOI-040 (Parte 7): a receita que já existia vira UMA venda, por kg, recebida ----
+  const receitaVenda = lancamentos.find((l) => l.origem === "venda_animal");
+  const vendas = [
+    {
+      id: VENDA_BOI_040,
+      data: vendido.data_saida,
+      comprador: COMPRADOR_BOI_040,
+      documento: null,
+      responsavel: RESPONSAVEL,
+      observacoes: null,
+      modo_preco: "kg",
+      preco_unitario_centavos: PRECO_KG_VENDA,
+      valor_total_centavos: receitaVenda.valor_centavos,
+      despesas_centavos: 0,
+      despesas_descricao: null,
+      recebimento: "recebido",
+      usuario: "demo",
+      registrado_em: `${vendido.data_saida}T12:00:00.000Z`,
+    },
+  ];
+  const vendaAnimais = [{ venda_id: VENDA_BOI_040, animal_id: vendido.id, peso_kg: pesoVenda, valor_centavos: receitaVenda.valor_centavos, despesas_centavos: 0 }];
+
+  const fornecedor = (id, nome, categoria, contato, telefone, observacoes = null) => ({ id, nome, documento: null, contato, telefone, email: null, categoria, observacoes, status: "ativo" });
+  const fornecedores = [
+    fornecedor(1, FORNECEDOR.garrotes, "animais", "Sr. Ademir", "(67) 90000-0101", "Garrotes Nelore para o confinamento."),
+    fornecedor(2, FORNECEDOR.racao, "racao_insumos", "Paula (vendas)", "(67) 90000-0102", "Ração de confinamento e ração ovinos."),
+    fornecedor(3, FORNECEDOR.suplemento, "racao_insumos", "Balcão", "(67) 90000-0103"),
+    fornecedor(4, FORNECEDOR.veterinario, "servicos", "Dra. Helena", "(67) 90000-0104", "Visitas e exames do rebanho."),
+    fornecedor(5, FORNECEDOR.combustivel, "combustivel", "Gerência", "(67) 90000-0105"),
+    fornecedor(6, FORNECEDOR.frete, "servicos", "Marcos", "(67) 90000-0106", "Frete de animais e de ração."),
+  ];
+
   // Conferência interna: nada no futuro (exceto prazos de alerta).
   for (const x of [...pesagensComId, ...movimentacoes, ...movimentacoesAnimal]) if (diasEntre(x.data, R) < 0) throw new Error("seed: data futura");
 
@@ -501,5 +565,8 @@ export function gerarDadosDemo(dataReferencia) {
     lancamentos,
     alertas,
     movimentacoesAnimal,
+    vendas,
+    vendaAnimais,
+    fornecedores,
   };
 }

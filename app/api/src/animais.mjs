@@ -18,6 +18,7 @@ import { USUARIO_DEMO, emTransacao, gravarAuditoria as gravar, lerAuditoria as l
 import { movimentacoesDoAnimal } from "./movimentacoes.mjs";
 import { SQL_ULTIMA_PESAGEM, historicoPesagens } from "./pesagens.mjs";
 import { custoAlimentacaoDoAnimal } from "./estoque.mjs";
+import { custoDoAnimal } from "./custos.mjs";
 
 export { USUARIO_DEMO };
 
@@ -202,9 +203,15 @@ export function fichaAnimal(db, codigo, hoje) {
         valorTotalCentavos: e.valor_total_centavos,
       }
     : null;
+  // Parte 7: a parte deste animal na venda (rateio exato; numa venda de 1 animal é o total).
   const venda =
     a.status === "vendido"
-      ? db.prepare("SELECT valor_centavos FROM lancamentos WHERE animal_id = ? AND origem = 'venda_animal'").get(a.id)
+      ? db
+          .prepare(
+            `SELECT va.valor_centavos, v.id AS venda_id, v.comprador, v.data
+               FROM venda_animais va JOIN vendas v ON v.id = va.venda_id WHERE va.animal_id = ?`,
+          )
+          .get(a.id)
       : undefined;
 
   // Onde entrou: a origem da primeira transferência; sem transferência, o lote/local atual.
@@ -295,6 +302,7 @@ export function fichaAnimal(db, codigo, hoje) {
       mae: a.mae_codigo ? { codigo: a.mae_codigo, nome: a.mae_nome } : null,
       filhos,
       entrada,
+      venda: venda ? { id: venda.venda_id, data: venda.data, comprador: venda.comprador, valorCentavos: venda.valor_centavos } : null,
     },
     pesagens,
     pesoAtualKg: ultima?.pesoKg ?? null,
@@ -302,6 +310,8 @@ export function fichaAnimal(db, codigo, hoje) {
     custoAquisicaoCentavos,
     // Parte 6 (D3): parte estimada do animal no custo de alimentação dos lotes em que esteve.
     custoAlimentacao: custoAlimentacaoDoAnimal(db, a.id),
+    // Parte 7 (spec 13.6): aquisição + alimentação + sanidade + outros, e o resultado se vendido.
+    custoConsolidado: custoDoAnimal(db, a.id),
     movimentacoes,
     linhaDoTempo: eventos.map(({ data, tipo, texto }) => ({ data, tipo, texto })),
     auditoria,

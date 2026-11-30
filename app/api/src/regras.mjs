@@ -522,7 +522,7 @@ export const ROTULOS_LOCAL = {
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 // Erros por campo e leitura de texto, do mesmo jeito do cadastro de animal.
-function conferencia(entrada, aceitos) {
+export function conferencia(entrada, aceitos) {
   const erros = Object.create(null);
   const erro = (k, msg) => {
     if (!(k in erros)) erros[k] = msg;

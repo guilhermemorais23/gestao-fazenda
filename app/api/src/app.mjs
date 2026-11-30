@@ -17,6 +17,10 @@ import {
   registrarConsumo,
   registrarEntrada,
 } from "./estoque.mjs";
+import { validarFiltrosFinanceiro, idValido } from "./regras-financeiro.mjs";
+import { criarLancamento, detalheLancamento, editarLancamento, listarFinanceiro, opcoesFinanceiro } from "./financeiro.mjs";
+import { detalheVenda, listarVendas, opcoesVendas, registrarVenda } from "./vendas.mjs";
+import { criarFornecedor, detalheFornecedor, editarFornecedor, listarCompras, listarFornecedores, opcoesFornecedores } from "./compras.mjs";
 
 const LIMITE_CORPO = "16kb";
 // Entrada em grupo: 200 linhas de animal com brinco e nome passam de 16 KB.
@@ -27,6 +31,9 @@ const LOCAL_NAO_ENCONTRADO = { erro: "Local não encontrado" };
 const ENTRADA_NAO_ENCONTRADA = { erro: "Entrada não encontrada" };
 const PESAGEM_NAO_ENCONTRADA = { erro: "Pesagem não encontrada" };
 const PRODUTO_NAO_ENCONTRADO = { erro: "Produto não encontrado" };
+const LANCAMENTO_NAO_ENCONTRADO = { erro: "Lançamento não encontrado" };
+const VENDA_NAO_ENCONTRADA = { erro: "Venda não encontrada" };
+const FORNECEDOR_NAO_ENCONTRADO = { erro: "Fornecedor não encontrado" };
 const NADA_GRAVADO = "Nada foi gravado: confira os animais destacados.";
 const CONFIRA = "Confira os campos destacados.";
 
@@ -83,7 +90,8 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
     }
     next();
   };
-  const contexto = () => ({ hoje: hoje(), agora: agora() });
+  // usuario: quem está logado (Parte 8); sem login, "demo".
+  const contexto = (req) => ({ hoje: hoje(), agora: agora(), usuario: req?.usuario?.login ?? "demo" });
 
   app.get("/api/animais", (req, res) => {
     const v = validarFiltrosAnimais(req.query, idsDeLotesELocais(db));
@@ -108,7 +116,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
   });
 
   app.post("/api/animais", soJson, lerJson, corpoObjeto, (req, res) => {
-    const r = criarAnimal(db, req.body, contexto());
+    const r = criarAnimal(db, req.body, contexto(req));
     if (!r.ok) {
       res.status(400).json({ erro: CONFIRA, campos: r.erros });
       return;
@@ -118,7 +126,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
   });
 
   app.put("/api/animais/:codigo", soJson, lerJson, corpoObjeto, (req, res) => {
-    const r = editarAnimal(db, req.params.codigo, req.body, contexto());
+    const r = editarAnimal(db, req.params.codigo, req.body, contexto(req));
     if (r === null) {
       res.status(404).json(NAO_ENCONTRADO);
       return;
@@ -152,7 +160,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
   });
 
   app.post("/api/lotes", soJson, lerJson, corpoObjeto, (req, res) => {
-    const r = criarLote(db, req.body, contexto());
+    const r = criarLote(db, req.body, contexto(req));
     if (!r.ok) {
       res.status(400).json({ erro: CONFIRA, campos: r.erros });
       return;
@@ -163,7 +171,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
 
   app.put("/api/lotes/:id", soJson, lerJson, corpoObjeto, (req, res) => {
     const id = idDaRota(req.params.id);
-    const r = id === null ? null : editarLote(db, id, req.body, contexto());
+    const r = id === null ? null : editarLote(db, id, req.body, contexto(req));
     if (r === null) {
       res.status(404).json(LOTE_NAO_ENCONTRADO);
       return;
@@ -197,7 +205,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
   });
 
   app.post("/api/locais", soJson, lerJson, corpoObjeto, (req, res) => {
-    const r = criarLocal(db, req.body, contexto());
+    const r = criarLocal(db, req.body, contexto(req));
     if (!r.ok) {
       res.status(400).json({ erro: CONFIRA, campos: r.erros });
       return;
@@ -208,7 +216,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
 
   app.put("/api/locais/:id", soJson, lerJson, corpoObjeto, (req, res) => {
     const id = idDaRota(req.params.id);
-    const r = id === null ? null : editarLocal(db, id, req.body, contexto());
+    const r = id === null ? null : editarLocal(db, id, req.body, contexto(req));
     if (r === null) {
       res.status(404).json(LOCAL_NAO_ENCONTRADO);
       return;
@@ -229,7 +237,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
 
   // Tudo ou nada: um animal com problema e nada é gravado; "animais" diz qual e por quê.
   app.post("/api/movimentacoes", soJson, lerJson, corpoObjeto, (req, res) => {
-    const r = transferir(db, req.body, contexto());
+    const r = transferir(db, req.body, contexto(req));
     if (!r.ok) {
       const corpo = r.animais
         ? { erro: "Nada foi gravado: confira os animais destacados.", campos: r.erros, animais: r.animais }
@@ -259,7 +267,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
 
   // Tudo ou nada: uma linha com problema e nada é gravado; "animais" diz qual linha (1 = primeira).
   app.post("/api/entradas", soJson, lerJsonEntrada, corpoObjeto, (req, res) => {
-    const r = criarEntrada(db, req.body, contexto());
+    const r = criarEntrada(db, req.body, contexto(req));
     if (!r.ok) {
       res.status(400).json(r.animais ? { erro: NADA_GRAVADO, campos: r.erros, animais: r.animais } : { erro: CONFIRA, campos: r.erros });
       return;
@@ -287,7 +295,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
   // Um item = pesagem individual; vários = pesagem do lote. Tudo ou nada.
   // D2: peso fora da faixa de GMD da espécie -> 409 com avisos; reenviar com confirmarDiscrepancia.
   app.post("/api/pesagens", soJson, lerJson, corpoObjeto, (req, res) => {
-    const r = registrarPesagens(db, req.body, contexto());
+    const r = registrarPesagens(db, req.body, contexto(req));
     if (!r.ok) {
       if (r.precisaConfirmar) {
         res.status(409).json({ erro: "Peso muito diferente do esperado: confira e confirme para gravar.", avisos: r.avisos, precisaConfirmar: true });
@@ -304,7 +312,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
   // D3: a pesagem não é apagada; fica anulada com motivo e sai das contas.
   app.post("/api/pesagens/:id/anular", soJson, lerJson, corpoObjeto, (req, res) => {
     const id = idDaRota(req.params.id);
-    const r = id === null ? null : anularPesagem(db, id, req.body, contexto());
+    const r = id === null ? null : anularPesagem(db, id, req.body, contexto(req));
     if (r === null) {
       res.status(404).json(PESAGEM_NAO_ENCONTRADA);
       return;
@@ -339,7 +347,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
   });
 
   app.post("/api/estoque/produtos", soJson, lerJson, corpoObjeto, (req, res) => {
-    const r = criarProduto(db, req.body, contexto());
+    const r = criarProduto(db, req.body, contexto(req));
     if (!r.ok) {
       res.status(400).json({ erro: CONFIRA, campos: r.erros });
       return;
@@ -350,7 +358,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
 
   app.put("/api/estoque/produtos/:id", soJson, lerJson, corpoObjeto, (req, res) => {
     const id = idDaRota(req.params.id);
-    const r = id === null ? null : editarProduto(db, id, req.body, contexto());
+    const r = id === null ? null : editarProduto(db, id, req.body, contexto(req));
     if (r === null) {
       res.status(404).json(PRODUTO_NAO_ENCONTRADO);
       return;
@@ -369,7 +377,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
 
   // Compra: 1 movimentação de entrada + 1 despesa (origem compra_estoque), tudo ou nada.
   app.post("/api/estoque/entradas", soJson, lerJson, corpoObjeto, (req, res) => {
-    const r = registrarEntrada(db, req.body, contexto());
+    const r = registrarEntrada(db, req.body, contexto(req));
     if (!r.ok) {
       res.status(400).json({ erro: CONFIRA, campos: r.erros });
       return;
@@ -380,7 +388,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
 
   // Consumo por lote: baixa o estoque, o custo vai para o lote, sem lançamento.
   app.post("/api/estoque/consumos", soJson, lerJson, corpoObjeto, (req, res) => {
-    const r = registrarConsumo(db, req.body, contexto());
+    const r = registrarConsumo(db, req.body, contexto(req));
     if (!r.ok) {
       res.status(400).json({ erro: CONFIRA, campos: r.erros });
       return;
@@ -396,6 +404,146 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
       return;
     }
     res.json(listarAlimentacao(db, v.filtros, hoje()));
+  });
+
+  // ---------- Financeiro, vendas e compras (Parte 7) ----------
+
+  app.get("/api/financeiro", (req, res) => {
+    const v = validarFiltrosFinanceiro(req.query);
+    if (!v.ok) {
+      res.status(400).json({ erro: v.erro });
+      return;
+    }
+    res.json(listarFinanceiro(db, v.filtros, hoje()));
+  });
+
+  app.get("/api/financeiro/opcoes", (_req, res) => {
+    res.json(opcoesFinanceiro(db, hoje()));
+  });
+
+  app.get("/api/financeiro/lancamentos/:id", (req, res) => {
+    const id = idDaRota(req.params.id);
+    const d = id === null ? null : detalheLancamento(db, id);
+    if (!d) {
+      res.status(404).json(LANCAMENTO_NAO_ENCONTRADO);
+      return;
+    }
+    res.json(d);
+  });
+
+  app.post("/api/financeiro/lancamentos", soJson, lerJson, corpoObjeto, (req, res) => {
+    const r = criarLancamento(db, req.body, contexto(req));
+    if (!r.ok) {
+      res.status(400).json({ erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    console.log(`[api] lançamento ${r.id} (${r.tipo}) cadastrado`);
+    res.status(201).location(`/api/financeiro/lancamentos/${r.id}`).json({ id: r.id });
+  });
+
+  app.put("/api/financeiro/lancamentos/:id", soJson, lerJson, corpoObjeto, (req, res) => {
+    const id = idDaRota(req.params.id);
+    const r = id === null ? null : editarLancamento(db, id, req.body, contexto(req));
+    if (r === null) {
+      res.status(404).json(LANCAMENTO_NAO_ENCONTRADO);
+      return;
+    }
+    if (!r.ok) {
+      res.status(400).json({ erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    if (r.alterado) console.log(`[api] lançamento ${r.id} ${r.cancelado ? "cancelado" : "editado"}`);
+    res.json({ id: r.id });
+  });
+
+  app.delete("/api/financeiro/lancamentos/:id", (_req, res) => {
+    res.status(405).set("allow", "GET, PUT").json({ erro: "O lançamento nunca é apagado: cancele o lançamento manual errado." });
+  });
+
+  app.get("/api/vendas", (_req, res) => {
+    res.json(listarVendas(db));
+  });
+
+  app.get("/api/vendas/opcoes", (_req, res) => {
+    res.json(opcoesVendas(db, hoje()));
+  });
+
+  app.get("/api/vendas/:id", (req, res) => {
+    const id = idDaRota(req.params.id);
+    const d = id === null ? null : detalheVenda(db, id);
+    if (!d) {
+      res.status(404).json(VENDA_NAO_ENCONTRADA);
+      return;
+    }
+    res.json(d);
+  });
+
+  // Tudo ou nada: 1 receita (+ 1 despesa de frete/comissão/taxas), animais vendidos, ficha preservada.
+  app.post("/api/vendas", soJson, lerJson, corpoObjeto, (req, res) => {
+    const r = registrarVenda(db, req.body, contexto(req));
+    if (!r.ok) {
+      res.status(400).json(r.animais ? { erro: NADA_GRAVADO, campos: r.erros, animais: r.animais } : { erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    console.log(`[api] venda ${r.id}: ${r.codigos.join(", ")}; receita ${r.receitaId}${r.despesaId ? `; despesa ${r.despesaId}` : ""}`);
+    res.status(201).location(`/api/vendas/${r.id}`).json({ id: r.id, receitaId: r.receitaId, despesaId: r.despesaId, codigos: r.codigos, valorTotalCentavos: r.valorTotalCentavos });
+  });
+
+  app.delete("/api/vendas/:id", (_req, res) => {
+    res.status(405).set("allow", "GET").json({ erro: "A venda nunca é apagada: o animal vendido e a receita ficam no histórico." });
+  });
+
+  app.get("/api/compras", (req, res) => {
+    const p = req.query.periodo;
+    const periodo = p === undefined || p === "" ? 90 : p === "todos" ? "todos" : ["30", "90", "365"].includes(p) ? Number(p) : null;
+    if (periodo === null) {
+      res.status(400).json({ erro: "Período inválido: use 30, 90, 365 ou todos." });
+      return;
+    }
+    res.json(listarCompras(db, periodo, hoje()));
+  });
+
+  app.get("/api/fornecedores", (_req, res) => {
+    res.json({ ...listarFornecedores(db), ...opcoesFornecedores() });
+  });
+
+  app.get("/api/fornecedores/:id", (req, res) => {
+    const id = idValido(req.params.id);
+    const d = id === null ? null : detalheFornecedor(db, id);
+    if (!d) {
+      res.status(404).json(FORNECEDOR_NAO_ENCONTRADO);
+      return;
+    }
+    res.json({ ...d, ...opcoesFornecedores() });
+  });
+
+  app.post("/api/fornecedores", soJson, lerJson, corpoObjeto, (req, res) => {
+    const r = criarFornecedor(db, req.body, contexto(req));
+    if (!r.ok) {
+      res.status(400).json({ erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    console.log(`[api] fornecedor ${r.id} cadastrado`);
+    res.status(201).location(`/api/fornecedores/${r.id}`).json({ id: r.id });
+  });
+
+  app.put("/api/fornecedores/:id", soJson, lerJson, corpoObjeto, (req, res) => {
+    const id = idValido(req.params.id);
+    const r = id === null ? null : editarFornecedor(db, id, req.body, contexto(req));
+    if (r === null) {
+      res.status(404).json(FORNECEDOR_NAO_ENCONTRADO);
+      return;
+    }
+    if (!r.ok) {
+      res.status(400).json({ erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    if (r.alterado) console.log(`[api] fornecedor ${r.id} editado`);
+    res.json({ id: r.id });
+  });
+
+  app.delete("/api/fornecedores/:id", (_req, res) => {
+    res.status(405).set("allow", "GET, PUT").json({ erro: "O fornecedor nunca é apagado: sem uso, inative o fornecedor." });
   });
 
   app.use((_req, res) => {
