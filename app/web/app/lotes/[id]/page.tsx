@@ -170,7 +170,38 @@ export default async function DetalheDoLote({ params, searchParams }: Props) {
               <span className="valor-dado">{moeda(custoAlimentacao.totalCentavos)}</span>
             </Dado>
           </dl>
-          <p className="bloco-nota">Custo completo do lote (aquisição + alimentação + outros): Parte 7.</p>
+          {r.dados.custoConsolidado ? (
+            <>
+              <h3>Custo consolidado (estimado)</h3>
+              <dl className="lista-dados">
+                <Dado rotulo="Aquisição">
+                  <span className="valor-dado">{moeda(r.dados.custoConsolidado.aquisicaoCentavos)}</span>
+                  {r.dados.custoConsolidado.animaisComprados > 0 ? (
+                    <span className="texto-suave"> · {contagemAnimais(r.dados.custoConsolidado.animaisComprados).toLowerCase()} comprados para o lote</span>
+                  ) : null}
+                </Dado>
+                <Dado rotulo="Alimentação">
+                  <span className="valor-dado">{moeda(r.dados.custoConsolidado.alimentacaoCentavos)}</span>
+                </Dado>
+                <Dado rotulo="Sanidade">
+                  <span className="valor-dado">{moeda(r.dados.custoConsolidado.sanidadeCentavos)}</span>
+                </Dado>
+                <Dado rotulo="Outros custos">
+                  <span className="valor-dado">{moeda(r.dados.custoConsolidado.outrosCentavos)}</span>
+                </Dado>
+                <Dado rotulo="Total">
+                  <strong className="valor-dado">{moeda(r.dados.custoConsolidado.totalCentavos)}</strong>
+                </Dado>
+                {r.dados.custoConsolidado.vendas.animais > 0 ? (
+                  <Dado rotulo="Vendas do lote">
+                    <span className="valor-dado">{moeda(r.dados.custoConsolidado.vendas.receitaCentavos)}</span>
+                    <span className="texto-suave"> · {contagemAnimais(r.dados.custoConsolidado.vendas.animais).toLowerCase()} vendidos</span>
+                  </Dado>
+                ) : null}
+              </dl>
+              <p className="bloco-nota">{r.dados.custoConsolidado.nota}</p>
+            </>
+          ) : null}
         </section>
       </div>
 

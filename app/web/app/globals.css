@@ -2091,3 +2091,180 @@ tr[data-anulada] th {
   color: var(--texto-suave);
   overflow-wrap: anywhere;
 }
+
+/* ---------- Parte 7: financeiro, vendas, compras e fornecedores ---------- */
+
+/* Tabela larga só a partir de 900 px de conteúdo; antes, cartões (como na lista de animais). */
+.so-largo {
+  display: none;
+}
+
+@container conteudo (min-width: 900px) {
+  .so-largo {
+    display: block;
+  }
+
+  .so-estreito {
+    display: none;
+  }
+}
+
+.tabela-financeiro {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.tabela-financeiro th,
+.tabela-financeiro td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--grade);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tabela-financeiro th {
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+}
+
+.tabela-financeiro td.num,
+.tabela-financeiro th.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+[data-cancelado] {
+  color: var(--texto-suave);
+}
+
+[data-cancelado] .valor-dado {
+  text-decoration: line-through;
+}
+
+.valor-receita {
+  color: var(--destaque);
+}
+
+.valor-despesa {
+  color: var(--texto);
+}
+
+.valor-negativo {
+  color: var(--negativo);
+}
+
+.etiqueta-lanc-pago {
+  border: 1px solid var(--folha);
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.etiqueta-lanc-pendente,
+.etiqueta-lanc-previsto {
+  border: 1px solid var(--alerta);
+  background: var(--alerta-fundo);
+  color: var(--alerta-texto);
+}
+
+.etiqueta-lanc-cancelado {
+  border: 1px solid var(--borda);
+  color: var(--texto-suave);
+  text-decoration: line-through;
+}
+
+.barras-categoria {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.barra-categoria-texto {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.barra-categoria-texto > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.barra-categoria-trilha {
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--grade);
+  overflow: hidden;
+}
+
+.barra-categoria-cheia {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.barra-receita {
+  background: var(--serie-1);
+}
+
+.barra-despesa {
+  background: var(--serie-2);
+}
+
+.lista-venda {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-venda li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie);
+}
+
+.pesos-venda {
+  margin-top: 12px;
+}
+
+.grade-pesos {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@container conteudo (min-width: 560px) {
+  .grade-pesos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container conteudo (min-width: 900px) {
+  .grade-pesos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.bloco-consolidado {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--borda);
+}
+
+.resultado-venda {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--destaque-fundo);
+}

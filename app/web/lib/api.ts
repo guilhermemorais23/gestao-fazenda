@@ -24,7 +24,18 @@ import type {
   OpcoesFiltro,
   OpcoesLotes,
   OpcoesPesagens,
+  DetalheFornecedor,
+  DetalheLancamento,
+  DetalheVenda,
+  ListaCompras,
+  ListaFinanceiro,
+  ListaFornecedores,
+  ListaVendas,
+  OpcoesFinanceiro,
+  OpcoesVendas,
 } from "./tipos.ts";
+import { queryApiFinanceiro } from "./financeiro.ts";
+import type { FiltrosFinanceiro, PeriodoFinanceiro } from "./financeiro.ts";
 
 const API = urlDaApi(process.env.API_URL);
 const ESPERA_MS = 5000;
@@ -153,4 +164,43 @@ export function buscarProduto(id: number): Promise<Resultado<DetalheProduto>> {
 /** Fornecimentos e custo por lote no período (a espécie não filtra aqui). */
 export function buscarAlimentacao(filtros: Filtros): Promise<ListaAlimentacao | null> {
   return buscar<ListaAlimentacao>(`/api/alimentacao${montarQuery({ ...filtros, especie: null }).slice(1)}`);
+}
+
+// ---------- Financeiro, vendas e compras (Parte 7) ----------
+
+export function buscarFinanceiro(f: FiltrosFinanceiro): Promise<ListaFinanceiro | null> {
+  return buscar<ListaFinanceiro>(`/api/financeiro${queryApiFinanceiro(f)}`);
+}
+
+export function buscarOpcoesFinanceiro(): Promise<OpcoesFinanceiro | null> {
+  return buscar<OpcoesFinanceiro>("/api/financeiro/opcoes");
+}
+
+/** Lançamento: { dados }, { naoEncontrado } ou null (API fora do ar). */
+export function buscarLancamento(id: number): Promise<Resultado<DetalheLancamento>> {
+  return buscarComStatus<DetalheLancamento>(`/api/financeiro/lancamentos/${encodeURIComponent(String(id))}`);
+}
+
+export function buscarVendas(): Promise<ListaVendas | null> {
+  return buscar<ListaVendas>("/api/vendas");
+}
+
+export function buscarOpcoesVendas(): Promise<OpcoesVendas | null> {
+  return buscar<OpcoesVendas>("/api/vendas/opcoes");
+}
+
+export function buscarVenda(id: number): Promise<Resultado<DetalheVenda>> {
+  return buscarComStatus<DetalheVenda>(`/api/vendas/${encodeURIComponent(String(id))}`);
+}
+
+export function buscarCompras(periodo: PeriodoFinanceiro): Promise<ListaCompras | null> {
+  return buscar<ListaCompras>(`/api/compras?periodo=${encodeURIComponent(String(periodo))}`);
+}
+
+export function buscarFornecedores(): Promise<ListaFornecedores | null> {
+  return buscar<ListaFornecedores>("/api/fornecedores");
+}
+
+export function buscarFornecedor(id: number): Promise<Resultado<DetalheFornecedor>> {
+  return buscarComStatus<DetalheFornecedor>(`/api/fornecedores/${encodeURIComponent(String(id))}`);
 }

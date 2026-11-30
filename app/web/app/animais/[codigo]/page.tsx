@@ -25,6 +25,7 @@ import { hrefEntrada } from "../../../lib/entradas.ts";
 import { hrefRegistrarPesagem, pesagensValidas, rotuloTipoPesagem } from "../../../lib/pesagens.ts";
 import { hrefLote } from "../../../lib/lotes.ts";
 import { hrefTransferir } from "../../../lib/transferencia.ts";
+import { hrefLancamento, hrefNovaVenda, hrefVenda } from "../../../lib/financeiro.ts";
 import type { FichaAnimal, MovimentacaoDaFicha, OpcoesAnimais, Parente } from "../../../lib/tipos.ts";
 import AbasFicha from "../../../components/animais/AbasFicha";
 import HistoricoAlteracoes from "../../../components/HistoricoAlteracoes";
@@ -126,6 +127,9 @@ export default async function FichaDoAnimal({ params, searchParams }: Props) {
               <Link href={hrefTransferir([a.codigo])} className="botao botao-secundario">
                 Transferir
               </Link>
+              <Link href={hrefNovaVenda([a.codigo])} className="botao botao-secundario">
+                Vender
+              </Link>
             </>
           ) : null}
           <Link href={`${ficha(a.codigo)}/editar`} className="botao botao-principal">
@@ -226,6 +230,14 @@ function Resumo({ f, opcoes, lote }: { f: FichaAnimal; opcoes: OpcoesAnimais | n
               <Dado rotulo="Saída">
                 {data(a.dataSaida)}
                 {a.motivoSaida ? ` — ${a.motivoSaida}` : ""}
+              </Dado>
+            ) : null}
+            {a.venda ? (
+              <Dado rotulo="Venda">
+                <Link href={hrefVenda(a.venda.id)}>
+                  {data(a.venda.data)} · {a.venda.comprador}
+                </Link>
+                <span className="texto-suave"> · {moeda(a.venda.valorCentavos)}</span>
               </Dado>
             ) : null}
             <Dado rotulo="Pai">
@@ -530,9 +542,59 @@ function Custos({ f }: { f: FichaAnimal }) {
           </ul>
         </>
       ) : null}
-      <p className="bloco-nota">
-        Estimado: em cada fornecimento ao lote, o custo dividido pelos animais que estavam nele naquele dia. Custo consolidado (aquisição + alimentação + outros): Parte 7.
-      </p>
+      <p className="bloco-nota">Estimado: em cada fornecimento ao lote, o custo dividido pelos animais que estavam nele naquele dia.</p>
+      <CustoConsolidado c={f.custoConsolidado} />
     </div>
+  );
+}
+
+// Parte 7 (spec 13.6): aquisição + alimentação + sanidade + outros, e o resultado da venda.
+function CustoConsolidado({ c }: { c: FichaAnimal["custoConsolidado"] }) {
+  return (
+    <section className="bloco-consolidado" aria-labelledby="t-consolidado">
+      <h3 id="t-consolidado">Custo consolidado (estimado)</h3>
+      <dl className="lista-dados">
+        <Dado rotulo="Aquisição">
+          <span className="valor-dado">{moeda(c.aquisicaoCentavos)}</span>
+        </Dado>
+        <Dado rotulo="Alimentação">
+          <span className="valor-dado">{moeda(c.alimentacaoCentavos)}</span>
+        </Dado>
+        <Dado rotulo="Sanidade">
+          <span className="valor-dado">{moeda(c.sanidadeCentavos)}</span>
+        </Dado>
+        <Dado rotulo="Outros custos">
+          <span className="valor-dado">{moeda(c.outrosCentavos)}</span>
+        </Dado>
+        <Dado rotulo="Total">
+          <strong className="valor-dado">{moeda(c.totalCentavos)}</strong>
+        </Dado>
+      </dl>
+      {c.outros.length > 0 ? (
+        <ul className="lista">
+          {c.outros.map((o) => (
+            <li key={o.lancamentoId} className="item-linha">
+              <span>
+                <Link href={hrefLancamento(o.lancamentoId)}>{o.descricao}</Link>
+                <span className="texto-suave">
+                  {" "}
+                  · {o.categoria} · {data(o.data)}
+                  {o.rateado ? " · parte do lote" : ""}
+                </span>
+              </span>
+              <span className="valor-dado">{moeda(o.valorCentavos)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {c.venda ? (
+        <p className="resultado-venda">
+          <Link href={hrefVenda(c.venda.id)}>Venda de {data(c.venda.data)}</Link> para {c.venda.comprador}: receita {moeda(c.venda.receitaCentavos)}
+          {c.venda.despesasCentavos > 0 ? `, despesas ${moeda(c.venda.despesasCentavos)}` : ""}. Resultado estimado:{" "}
+          <strong className={c.venda.resultadoCentavos < 0 ? "valor-negativo" : "valor-receita"}>{moeda(c.venda.resultadoCentavos)}</strong>
+        </p>
+      ) : null}
+      <p className="bloco-nota">{c.nota}</p>
+    </section>
   );
 }

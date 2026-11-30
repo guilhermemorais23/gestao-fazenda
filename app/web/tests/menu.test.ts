@@ -83,9 +83,9 @@ test("partes de cada módulo seguem o design", () => {
   });
 });
 
-test("rotasEmConstrucao devolve as 10 páginas (tudo menos /, /animais, /lotes, /pesagens, /locais, /estoque, /manejo/alimentacao e o grupo Manejo)", () => {
+test("rotasEmConstrucao devolve as 7 páginas que faltam (tudo menos as prontas e o grupo Manejo)", () => {
   const rotas = rotasEmConstrucao();
-  assert.equal(rotas.length, 10);
+  assert.equal(rotas.length, 7);
   const caminhos = rotas.map((r) => "/" + r.slug.join("/"));
   assert.ok(!caminhos.includes("/"));
   assert.ok(!caminhos.includes("/animais"), "Animais tem tela própria desde a Parte 3");
@@ -94,6 +94,7 @@ test("rotasEmConstrucao devolve as 10 páginas (tudo menos /, /animais, /lotes, 
   assert.ok(!caminhos.includes("/pesagens"), "Pesagens tem tela própria desde a Parte 5");
   assert.ok(!caminhos.includes("/estoque"), "Estoque tem tela própria desde a Parte 6");
   assert.ok(!caminhos.includes("/manejo/alimentacao"), "Alimentação tem tela própria desde a Parte 6");
+  for (const p of ["/financeiro", "/compras", "/vendas"]) assert.ok(!caminhos.includes(p), `${p} tem tela própria desde a Parte 7`);
   assert.ok(!caminhos.includes("/manejo"));
   assert.ok(caminhos.includes("/manejo/sanidade"));
   assert.ok(caminhos.includes("/configuracoes"));
@@ -108,7 +109,7 @@ test("encontrarPorSlug acha a página certa", () => {
   assert.equal(sanidade?.rotulo, "Sanidade");
   assert.equal(sanidade?.parte, 8);
   assert.ok(sanidade?.resumo);
-  assert.equal(encontrarPorSlug(["financeiro"])?.parte, 7);
+  assert.equal(encontrarPorSlug(["financeiro"]), null, "Financeiro tem tela própria desde a Parte 7");
   assert.equal(encontrarPorSlug(["configuracoes"])?.rotulo, "Configurações / Integrações");
 });
 

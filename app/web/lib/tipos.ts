@@ -171,6 +171,8 @@ export type AnimalDaFicha = {
   filhos: { codigo: string; nome: string | null; sexo: Sexo; nascimento: string | null }[];
   /** Evento de entrada (Parte 5): a compra, o nascimento ou a transferência que criou o animal. */
   entrada?: EntradaDoAnimal | null;
+  /** Parte 7: a venda do animal (a parte dele no valor). */
+  venda?: { id: number; data: string; comprador: string; valorCentavos: number } | null;
 };
 
 export type EntradaDoAnimal = {
@@ -207,7 +209,7 @@ export type PesagemDaFicha = {
 
 export type Mudanca = { campo: string; rotulo: string; antes: unknown; depois: unknown };
 
-export type RegistroAuditoria = { dataHora: string; acao: "criado" | "editado"; usuario: string; mudancas: Mudanca[] };
+export type RegistroAuditoria = { dataHora: string; acao: "criado" | "editado" | "anulado"; usuario: string; mudancas: Mudanca[] };
 
 /** Ponta de uma transferência (Parte 4): lote e local de origem ou de destino. */
 export type PontaMovimentacao = { loteId: number | null; loteNome: string | null; localId: number | null; localNome: string | null };
@@ -237,6 +239,8 @@ export type FichaAnimal = {
   linhaDoTempo: { data: string; tipo: string; texto: string }[];
   /** Parte 6 (D3). */
   custoAlimentacao: CustoAlimentacaoAnimal;
+  /** Parte 7 (spec 13.6). */
+  custoConsolidado: CustoConsolidadoAnimal;
   auditoria: RegistroAuditoria[];
 };
 
@@ -303,6 +307,8 @@ export type DetalheLote = {
   consumo: { totalKg: number; produtos: { produtoId: number; nome: string; kg: number }[] };
   /** Parte 6: custo dos fornecimentos ao lote (custo médio móvel de cada consumo, D1). */
   custoAlimentacao: CustoAlimentacaoLote;
+  /** Parte 7 (spec 13.6): custo consolidado estimado. */
+  custoConsolidado: CustoConsolidadoLote;
   auditoria: RegistroAuditoria[];
 };
 
@@ -518,4 +524,199 @@ export type ListaAlimentacao = {
   totalCentavos: number;
   porLote: { loteId: number; loteNome: string; especie: Especie; custoCentavos: number; fornecimentos: number; produtos: ConsumoPorProduto[] }[];
   fornecimentos: Fornecimento[];
+};
+
+// ---------- Financeiro, vendas e compras (Parte 7: app/api/src/financeiro.mjs, vendas.mjs e compras.mjs) ----------
+
+export type TipoLancamento = "receita" | "despesa";
+export type StatusLancamento = "previsto" | "pendente" | "pago" | "cancelado";
+export type OrigemLancamento = "manual" | "compra_animais" | "compra_estoque" | "venda_animal" | "despesa_venda";
+export type Opcao = { valor: string; rotulo: string };
+
+export type Lancamento = {
+  id: number;
+  tipo: TipoLancamento;
+  categoria: string;
+  descricao: string;
+  valorCentavos: number;
+  dataCompetencia: string;
+  status: StatusLancamento;
+  statusRotulo: string;
+  dataPagamento: string | null;
+  formaPagamento: string | null;
+  formaPagamentoRotulo: string | null;
+  contraparte: string | null;
+  observacao: string | null;
+  loteId: number | null;
+  loteNome: string | null;
+  animalId: number | null;
+  animalCodigo: string | null;
+  origem: { tipo: OrigemLancamento; rotulo: string; href: string | null };
+  automatico: boolean;
+  usuario: string;
+  registradoEm: string | null;
+};
+
+export type CustoDoLoteNaLista = {
+  loteId: number;
+  loteNome: string;
+  especie: Especie;
+  status: string;
+  animaisAtivos: number;
+  aquisicaoCentavos: number;
+  alimentacaoCentavos: number;
+  sanidadeCentavos: number;
+  outrosCentavos: number;
+  totalCentavos: number;
+  receitaVendasCentavos: number;
+};
+
+export type ListaFinanceiro = {
+  periodo: { dias: number | null; inicio: string; fim: string; todos: boolean };
+  filtros: { periodo: number | "todos"; tipo: string | null; categoria: string | null; status: string | null; origem: string | null };
+  resumo: {
+    receitasCentavos: number;
+    despesasCentavos: number;
+    resultadoCentavos: number;
+    recebidoCentavos: number;
+    pagoCentavos: number;
+    lancamentos: number;
+    aReceberCentavos: number;
+    aPagarCentavos: number;
+    emAberto: number;
+    rotulo: string;
+  };
+  porCategoria: { receitas: { categoria: string; valorCentavos: number; lancamentos: number }[]; despesas: { categoria: string; valorCentavos: number; lancamentos: number }[] };
+  custosPorLote: CustoDoLoteNaLista[];
+  total: number;
+  lancamentos: Lancamento[];
+};
+
+export type OpcoesFinanceiro = {
+  hoje: string;
+  categorias: { receita: (Opcao & { manual: boolean })[]; despesa: (Opcao & { manual: boolean })[] };
+  status: Opcao[];
+  formas: Opcao[];
+  origens: Opcao[];
+  lotes: { id: number; nome: string; especie: Especie; status: string }[];
+  limites: { descricao: number; contraparte: number; observacao: number; valorMaxCentavos: number };
+};
+
+export type DetalheLancamento = { lancamento: Lancamento; auditoria: RegistroAuditoria[] };
+
+export type CustoConsolidadoAnimal = {
+  estimado: true;
+  aquisicaoCentavos: number;
+  alimentacaoCentavos: number;
+  sanidadeCentavos: number;
+  outrosCentavos: number;
+  totalCentavos: number;
+  sanidade: { eventoId: number; data: string; tipo: string; produto: string | null; valorCentavos: number; rateado: boolean }[];
+  outros: { lancamentoId: number; data: string; categoria: string; descricao: string; valorCentavos: number; rateado: boolean }[];
+  venda: { id: number; data: string; comprador: string; receitaCentavos: number; despesasCentavos: number; resultadoCentavos: number } | null;
+  nota: string;
+};
+
+export type CustoConsolidadoLote = {
+  estimado: true;
+  aquisicaoCentavos: number;
+  animaisComprados: number;
+  alimentacaoCentavos: number;
+  sanidadeCentavos: number;
+  outrosCentavos: number;
+  totalCentavos: number;
+  outros: { lancamentoId: number; data: string; categoria: string; descricao: string; valorCentavos: number }[];
+  vendas: { animais: number; receitaCentavos: number; despesasCentavos: number };
+  nota: string;
+};
+
+export type Venda = {
+  id: number;
+  data: string;
+  comprador: string;
+  documento: string | null;
+  responsavel: string | null;
+  observacoes: string | null;
+  modoPreco: "total" | "cabeca" | "kg";
+  modoPrecoRotulo: string;
+  precoUnitarioCentavos: number | null;
+  valorTotalCentavos: number;
+  despesasCentavos: number;
+  despesasDescricao: string | null;
+  liquidoCentavos: number;
+  recebimento: "pendente" | "recebido";
+  quantidade: number;
+  pesoTotalKg: number | null;
+  animais: { codigo: string; nome: string | null; especie: Especie; loteNome: string | null; pesoKg: number | null; valorCentavos: number; despesasCentavos: number }[];
+  receitaLancamentoId: number | null;
+  despesaLancamentoId: number | null;
+  usuario: string;
+  registradoEm: string;
+};
+
+export type ListaVendas = {
+  total: number;
+  totais: { animais: number; valorCentavos: number; despesasCentavos: number; pendenteCentavos: number };
+  vendas: Venda[];
+};
+
+export type OpcoesVendas = {
+  hoje: string;
+  animais: { codigo: string; nome: string | null; especie: Especie; loteId: number | null; loteNome: string | null; pesoAtualKg: number | null; dataUltimaPesagem: string | null }[];
+  lotes: { id: number; nome: string; especie: Especie }[];
+  modos: Opcao[];
+  formas: Opcao[];
+  limites: { animais: number; comprador: number; documento: number; responsavel: number; observacoes: number; despesasDescricao: number };
+};
+
+export type DetalheVenda = { venda: Venda; auditoria: RegistroAuditoria[] };
+
+export type Compra = {
+  tipo: "animais" | "estoque";
+  id: string;
+  data: string;
+  descricao: string;
+  fornecedor: string | null;
+  fornecedorId: number | null;
+  documento: string | null;
+  valorCentavos: number;
+  lancamentoId: number | null;
+  status: StatusLancamento | null;
+  statusRotulo: string | null;
+  href: string;
+};
+
+export type Fornecedor = {
+  id: number;
+  nome: string;
+  documento: string | null;
+  contato: string | null;
+  telefone: string | null;
+  email: string | null;
+  categoria: string;
+  categoriaRotulo: string;
+  observacoes: string | null;
+  status: "ativo" | "inativo";
+};
+
+export type FornecedorDaLista = Fornecedor & { compras: number; comprasCentavos: number; ultimaCompra: string | null };
+
+export type ListaCompras = {
+  periodo: { dias: number | null; inicio: string; fim: string; todos: boolean };
+  totais: { compras: number; valorCentavos: number; animaisCentavos: number; estoqueCentavos: number };
+  porFornecedor: { fornecedor: string; fornecedorId: number | null; compras: number; valorCentavos: number }[];
+  compras: Compra[];
+  fornecedores: FornecedorDaLista[];
+};
+
+export type ListaFornecedores = { total: number; itens: FornecedorDaLista[]; categorias: Opcao[]; limites: Record<string, number> };
+
+export type DetalheFornecedor = {
+  fornecedor: Fornecedor;
+  compras: Compra[];
+  lancamentos: { id: number; tipo: TipoLancamento; categoria: string; descricao: string; valorCentavos: number; data: string; status: StatusLancamento; statusRotulo: string; origem: OrigemLancamento }[];
+  totais: { comprasCentavos: number; lancamentosCentavos: number };
+  auditoria: RegistroAuditoria[];
+  categorias: Opcao[];
+  limites: Record<string, number>;
 };
