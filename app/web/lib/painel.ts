@@ -45,6 +45,8 @@ export function semaforo(d: Dashboard): Luz[] {
       }
     : { chave: "estoque", rotulo: "Estoque", estado: "ok", valor: "Em dia", frase: "Todos os produtos acima do mínimo.", href: "/estoque" };
   const r = c.resultado;
+  // Perfil sem dinheiro: o semáforo mostra só Rebanho e Estoque.
+  if (d.semDinheiro) return [rebanho, estoque];
   const caixa: Luz = {
     chave: "caixa",
     rotulo: "Caixa",
@@ -75,6 +77,8 @@ export function manchete(d: Dashboard): string {
   const temSerie = d.blocos.peso.series.some((s) => s.pontos.length >= 2);
   const peso = !temSerie ? "Ainda faltam pesagens para ver a evolução" : perderam.length ? `${perderam.join(" e ")} ${perderam.length === 1 ? "perdeu" : "perderam"} peso no último mês` : "Os lotes ganharam peso no último mês";
   const r = d.cards.resultado;
+  const n0 = d.blocos.estoqueCritico.length;
+  if (d.semDinheiro) return `${peso}${n0 ? `; ${plural(n0, "produto está", "produtos estão")} abaixo do estoque mínimo` : ""}.`;
   const caixa = r.negativo ? `as despesas passaram as receitas em ${reais(-r.valorCentavos)}` : r.valorCentavos === 0 ? "o caixa do período ficou empatado" : `o caixa do período fechou positivo em ${reais(r.valorCentavos)}`;
   const n = d.blocos.estoqueCritico.length;
   const estoque = n ? `; ${plural(n, "produto está", "produtos estão")} abaixo do estoque mínimo` : "";

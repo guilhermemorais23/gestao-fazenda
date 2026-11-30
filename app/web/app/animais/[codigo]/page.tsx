@@ -133,7 +133,7 @@ export default async function FichaDoAnimal({ params, searchParams }: Props) {
               </Link>
             </>
           ) : null}
-          <Link href={`${ficha(a.codigo)}/editar`} className="botao botao-principal">
+          <Link href={`${ficha(a.codigo)}/editar`} className="botao botao-principal so-admin">
             Editar
           </Link>
         </div>

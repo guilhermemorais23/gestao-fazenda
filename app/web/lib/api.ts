@@ -81,6 +81,12 @@ async function chamar(caminho: string): Promise<Response | null> {
 export const COOKIE_SESSAO = "fazenda_sessao";
 
 /** Quem está logado (null = sem sessão ou API fora). Não redireciona: o layout usa em toda página. */
+/** Telas de cadastro (B3): quem não é administrador vai para "Sem acesso" antes de ver o formulário. */
+export async function exigirAdministrador(): Promise<void> {
+  const s = await buscarSessao();
+  if (s?.login && s.usuario.perfil !== "administrador") redirect("/sem-acesso");
+}
+
 export async function buscarSessao(): Promise<Sessao | null> {
   const sessao = (await cookies()).get(COOKIE_SESSAO)?.value;
   if (!sessao) return null;

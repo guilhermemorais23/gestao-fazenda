@@ -24,14 +24,17 @@ export function numero(n: number): string {
 }
 
 /** Centavos -> "R$ 12.345,67"; negativo "−R$ 1.234,00". */
-export function moeda(centavos: number): string {
+/** Centavos -> "R$ 1.234,56". Sem valor (null: perfil sem acesso a dinheiro) -> "—". */
+export function moeda(centavos: number | null | undefined): string {
+  if (typeof centavos !== "number" || !Number.isFinite(centavos)) return "—";
   const abs = Math.abs(Math.round(centavos));
   const texto = `R$ ${milhar(Math.floor(abs / 100))},${String(abs % 100).padStart(2, "0")}`;
   return centavos < 0 ? MENOS + texto : texto;
 }
 
 /** Centavos -> rótulo curto para eixo: "R$ 950", "R$ 25 mil", "R$ 1,5 mi". */
-export function moedaCompacta(centavos: number): string {
+export function moedaCompacta(centavos: number | null | undefined): string {
+  if (typeof centavos !== "number" || !Number.isFinite(centavos)) return "—";
   const reais = centavos / 100;
   const abs = Math.abs(reais);
   if (abs >= 1_000_000) return `R$ ${decimal(reais / 1_000_000, 1)} mi`;

@@ -80,7 +80,7 @@ export function valoresDosCards(d: Dashboard | null): Record<ChaveCard, ValorCar
     },
     estoque: {
       valor: kg(c.estoque.saldoKg),
-      aux: `Valor estimado ${moeda(c.estoque.valorEstimadoCentavos)}`,
+      aux: d.semDinheiro ? undefined : `Valor estimado ${moeda(c.estoque.valorEstimadoCentavos)}`,
       fazendaToda: c.estoque.fazendaToda,
     },
     despesas: { valor: moeda(c.despesas.valorCentavos), fazendaToda: c.despesas.fazendaToda },
@@ -103,3 +103,11 @@ export const VER_MAIS_DOS_BLOCOS: Record<string, { href: string; rotulo: string 
   "Agenda e alertas": { href: "/alertas", rotulo: "Ver mais em Alertas" },
   "Atividades recentes": { href: "/manejo/atividades", rotulo: "Ver mais em Atividades" },
 };
+
+/** Cards com dinheiro: escondidos de quem não é administrador. */
+export const CARDS_DE_DINHEIRO: readonly ChaveCard[] = ["despesas", "receitas", "resultado"];
+
+/** Os 4 cards de cara. Sem dinheiro (perfil Campo), "Resultado" dá lugar a "Em confinamento". */
+export function cardsPrincipais(semDinheiro: boolean): readonly ChaveCard[] {
+  return semDinheiro ? ["animaisAtivos", "pesoMedio", "estoque", "confinamento"] : CARDS_PRINCIPAIS;
+}

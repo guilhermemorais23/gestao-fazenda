@@ -86,7 +86,7 @@ export default async function ResumoDaEntrada({ params, searchParams }: Props) {
           </p>
         </div>
         <div className="acoes-cabecalho">
-          <Link href="/animais/entrada" className="botao botao-principal">
+          <Link href="/animais/entrada" className="botao botao-principal so-admin">
             Nova entrada
           </Link>
         </div>

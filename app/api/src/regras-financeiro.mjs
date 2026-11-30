@@ -162,12 +162,19 @@ export function validarLancamento(entrada, ctx) {
       else {
         const a = ctx.animal(codigo.trim().toUpperCase());
         if (!a) erro("animalCodigo", `Não existe animal ${codigo.trim().toUpperCase()}.`);
+        // B4: lançamento novo (ou vínculo trocado) só com animal ativo; o antigo continua editável.
+        else if (a.status !== "ativo" && (criar || a.id !== atual.animalId)) erro("animalCodigo", `${a.codigo} não está ativo (${a.status}): escolha um animal ativo.`);
         else v.animalId = a.id;
       }
     } else v.animalId = null;
     if (!vazio(v.loteId)) {
       if (!Number.isInteger(v.loteId) || v.loteId < 1) erro("loteId", "Escolha um lote da lista.");
-      else if (!ctx.lote(v.loteId)) erro("loteId", "Esse lote não existe.");
+      else {
+        const l = ctx.lote(v.loteId);
+        if (!l) erro("loteId", "Esse lote não existe.");
+        // B4: lote encerrado não recebe lançamento novo (o antigo continua editável).
+        else if (l.status !== "ativo" && (criar || v.loteId !== atual.loteId)) erro("loteId", `O lote ${l.nome} está encerrado: escolha um lote ativo.`);
+      }
     } else v.loteId = null;
     if (v.loteId !== null && v.animalId !== null) erro("loteId", "Ligue o lançamento a um animal ou a um lote, não aos dois.");
   }

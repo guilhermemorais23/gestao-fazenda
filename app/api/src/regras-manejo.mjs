@@ -315,16 +315,25 @@ export function validarPonto(entrada, ctx) {
   }
   if (v.entrada === null && !vazio(entrada.saida)) erro("entrada", "Registre a entrada antes da saída.");
   else if (v.entrada === null) erro("entrada", "Informe a hora de entrada.");
-  if (v.entrada && v.saida && v.saida <= v.entrada) erro("saida", "A saída precisa ser depois da entrada.");
+  // Saída menor que a entrada = turno que vira a noite (ex.: 22:00 -> 06:00); igual não vale.
+  if (v.entrada && v.saida && v.saida === v.entrada) erro("saida", "A saída precisa ser diferente da entrada.");
+  else if (v.entrada && v.saida && minutosTrabalhados(v.entrada, v.saida) > TURNO_MAXIMO_MIN) {
+    erro("saida", v.saida < v.entrada ? "A saída precisa ser depois da entrada (turno da noite: até 16 horas)." : "Turno acima de 16 horas: confira os horários.");
+  }
   if (atual?.saida && v.saida === null) v.saida = atual.saida;
   return fim(v);
 }
 
 /** "07:00"–"16:30" -> 570 minutos; sem saída -> null. */
+/** Turno mais longo aceito (a saída antes da entrada só vale como turno da noite até esse limite). */
+export const TURNO_MAXIMO_MIN = 16 * 60;
+
 export function minutosTrabalhados(entrada, saida) {
   if (!entrada || !saida) return null;
   const m = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
-  return Math.max(0, m(saida) - m(entrada));
+  const d = m(saida) - m(entrada);
+  // Saída antes da entrada no relógio = saiu no dia seguinte (turno da noite).
+  return d < 0 ? d + 24 * 60 : d;
 }
 
 // ---------- Alertas (spec 18) ----------

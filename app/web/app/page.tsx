@@ -1,4 +1,4 @@
-import { BLOCOS, CARDS, CARDS_PRINCIPAIS, VER_MAIS_DOS_BLOCOS, dicaDoCard, valoresDosCards } from "../lib/dashboard.ts";
+import { BLOCOS, CARDS, CARDS_DE_DINHEIRO, VER_MAIS_DOS_BLOCOS, cardsPrincipais, dicaDoCard, valoresDosCards } from "../lib/dashboard.ts";
 import { buscarDashboard, buscarFiltros } from "../lib/api.ts";
 import { lerFiltros } from "../lib/filtros.ts";
 import type { ParametrosUrl } from "../lib/filtros.ts";
@@ -31,6 +31,10 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
   const d = opcoes ? await buscarDashboard(filtros) : null;
   const valores = valoresDosCards(d);
   const [rebanho, peso, financeiro, estoque, alertas, atividades] = BLOCOS;
+  // Perfil Campo (B2): sem cards, semáforo nem painel de dinheiro.
+  const semDinheiro = d?.semDinheiro === true;
+  const visiveis = CARDS.filter((c) => !semDinheiro || !CARDS_DE_DINHEIRO.includes(c.chave));
+  const principais = cardsPrincipais(semDinheiro);
 
   return (
     <div className="dashboard">
@@ -69,14 +73,14 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
         </h2>
         {d && !d.semResultado ? <p className="manchete">{manchete(d)}</p> : null}
         <div className="grade-cards">
-          {CARDS.filter((c) => CARDS_PRINCIPAIS.includes(c.chave)).map((card) => (
+          {visiveis.filter((c) => principais.includes(c.chave)).map((card) => (
             <CardIndicador key={card.chave} titulo={card.titulo} dica={dicaDoCard(card, filtros)} valor={valores[card.chave]} />
           ))}
         </div>
         {/* Dashboard simples: o resto dos números fica a um toque, sem encher a tela. */}
-        <Recolhivel className="mais-numeros" resumo={`Ver mais números (${CARDS.length - CARDS_PRINCIPAIS.length})`}>
+        <Recolhivel className="mais-numeros" resumo={`Ver mais números (${visiveis.length - principais.length})`}>
           <div className="grade-cards">
-            {CARDS.filter((c) => !CARDS_PRINCIPAIS.includes(c.chave)).map((card) => (
+            {visiveis.filter((c) => !principais.includes(c.chave)).map((card) => (
               <CardIndicador key={card.chave} titulo={card.titulo} dica={dicaDoCard(card, filtros)} valor={valores[card.chave]} />
             ))}
           </div>
@@ -113,6 +117,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
             )}
           </Bloco>
 
+{semDinheiro ? null : (
           <Bloco recolhivel verMais={VER_MAIS_DOS_BLOCOS[financeiro.titulo]} {...financeiro} nota={d?.blocos.financeiro.fazendaToda ? AVISO_FAZENDA_TODA : undefined}>
             {d ? (
               <LinhasFinanceiras barras={d.blocos.financeiro.barras} agrupamento={d.blocos.financeiro.agrupamento} />
@@ -120,6 +125,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
               <SemDados texto={SEM_API} />
             )}
           </Bloco>
+          )}
 
           <Bloco recolhivel verMais={VER_MAIS_DOS_BLOCOS[estoque.titulo]} {...estoque} nota={d?.cards.estoque.fazendaToda ? AVISO_FAZENDA_TODA : undefined}>
             {d ? <ListaEstoque itens={d.blocos.estoqueCritico} /> : <SemDados texto={SEM_API} />}

@@ -348,14 +348,16 @@ test("bloco peso com filtro: espécie e lote continuam valendo dentro da janela 
   assert.deepEqual(conf.series.map((s) => s.chave), [`lote-${lote}`]);
 });
 
-test("blocos: estoque crítico = [Suplemento mineral]; 5 alertas; atividades <= 8, mais novas primeiro", async () => {
+test("blocos: estoque crítico = [Suplemento mineral]; 6 alertas (5 do seed + 1 calculado, como na tela de Alertas); atividades <= 8, mais novas primeiro", async () => {
   const { corpo } = await pegar();
   assert.deepEqual(corpo.blocos.estoqueCritico.map((p) => p.nome), ["Suplemento mineral"]);
   const sup = corpo.blocos.estoqueCritico[0];
   assert.deepEqual([sup.saldoKg, sup.minimoKg, sup.faltaKg, sup.unidade], [150, 300, 150, "kg"]);
 
   const alertas = corpo.blocos.alertas;
-  assert.equal(alertas.length, 5);
+  // B7: o Dashboard sincroniza os alertas calculados, então mostra o mesmo que a tela de Alertas.
+  assert.equal(alertas.length, 6);
+  assert.equal(alertas.filter((a) => ["atividade", "sem_pesagem", "despesa_limite"].includes(a.tipo)).length, 2);
   assert.ok(alertas.every((a) => a.status === "novo" || a.status === "visto"));
   const vacina = alertas.find((a) => a.tipo === "vacina");
   assert.equal(vacina.diasParaPrazo, 5);
@@ -363,7 +365,7 @@ test("blocos: estoque crítico = [Suplemento mineral]; 5 alertas; atividades <= 
   assert.equal(alertas.find((a) => a.tipo === "sem_pesagem").animalCodigo, "EQU-003");
   assert.equal(alertas.find((a) => a.tipo === "estoque_minimo").produtoNome, "Suplemento mineral");
   // Sem prazo primeiro (já estão valendo), depois por prazo crescente.
-  assert.deepEqual(alertas.map((a) => a.tipo), ["estoque_minimo", "sem_pesagem", "vacina", "vermifugacao", "parto"]);
+  assert.deepEqual(alertas.map((a) => a.tipo), ["estoque_minimo", "sem_pesagem", "atividade", "vacina", "vermifugacao", "parto"]);
 
   const at = corpo.blocos.atividades;
   assert.ok(at.length > 0 && at.length <= 8);

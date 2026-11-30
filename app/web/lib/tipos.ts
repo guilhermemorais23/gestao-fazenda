@@ -66,6 +66,8 @@ export type Atividade = {
 };
 
 export type Dashboard = {
+  /** true para quem não é administrador: os valores em R$ vêm null e a tela esconde o dinheiro. */
+  semDinheiro?: boolean;
   ficticio: boolean;
   fazenda: { nome: string; municipio: string; uf: string; areaHa: number } | null;
   dataReferencia: string | null;

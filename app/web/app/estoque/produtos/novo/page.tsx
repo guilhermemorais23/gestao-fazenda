@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { buscarOpcoesEstoque } from "../../../../lib/api.ts";
+import { buscarOpcoesEstoque, exigirAdministrador } from "../../../../lib/api.ts";
 import FormProduto from "../../../../components/estoque/FormProduto";
 
 export const metadata: Metadata = { title: "Novo produto — Estoque — Fazenda Horizonte" };
 
 // Novo produto (Parte 6). O produto nasce ativo e com saldo zero; o saldo vem das entradas.
 export default async function NovoProduto() {
+  await exigirAdministrador(); // B3: cadastro só para o administrador.
   await connection();
   const opcoes = await buscarOpcoesEstoque();
   return (

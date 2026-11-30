@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { buscarLote, buscarOpcoesLotes } from "../../../../lib/api.ts";
+import { buscarLote, buscarOpcoesLotes, exigirAdministrador } from "../../../../lib/api.ts";
 import { hojeLocal } from "../../../../lib/formato.ts";
 import { hrefLote, idValido } from "../../../../lib/lotes.ts";
 import FormLote from "../../../../components/lotes/FormLote";
@@ -22,6 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function EditarLote({ params }: Props) {
+  await exigirAdministrador(); // B3: cadastro só para o administrador.
   const id = idValido((await params).id);
   if (id === null) notFound();
   const [r, opcoes] = await Promise.all([loteDoId(id), buscarOpcoesLotes()]);

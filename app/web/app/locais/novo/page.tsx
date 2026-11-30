@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { buscarLocais } from "../../../lib/api.ts";
+import { buscarLocais, exigirAdministrador } from "../../../lib/api.ts";
 import FormLocal from "../../../components/locais/FormLocal";
 
 export const metadata: Metadata = { title: "Novo local — Fazenda Horizonte" };
 
 // Os tipos e status vêm da API (GET /api/locais); o formulário envia JSON para /api/locais.
 export default async function NovoLocal() {
+  await exigirAdministrador(); // B3: cadastro só para o administrador.
   await connection();
   const lista = await buscarLocais();
   return (

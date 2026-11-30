@@ -134,7 +134,7 @@ export default async function Alimentacao({ searchParams }: { searchParams: Prom
                         <td>{qtd(f.quantidade, f.unidade)}</td>
                         <td>{moeda(f.custoCentavos)}</td>
                         <td>{numero(f.animaisNoLote)}</td>
-                        <td>{f.animaisNoLote > 0 ? moeda(multDiv(f.custoCentavos, 1, f.animaisNoLote)) : "—"}</td>
+                        <td>{f.animaisNoLote > 0 && f.custoCentavos !== null ? moeda(multDiv(f.custoCentavos, 1, f.animaisNoLote)) : "—"}</td>
                         <td className="col-texto">{f.responsavel ?? "—"}</td>
                       </tr>
                     ))}

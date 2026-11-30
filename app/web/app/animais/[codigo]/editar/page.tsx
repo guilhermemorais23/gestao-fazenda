@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { buscarFicha, buscarOpcoesAnimais, buscarTodosAnimais } from "../../../../lib/api.ts";
+import { buscarFicha, buscarOpcoesAnimais, buscarTodosAnimais, exigirAdministrador } from "../../../../lib/api.ts";
 import { candidatos, codigoValido } from "../../../../lib/animais.ts";
 import FormAnimal from "../../../../components/animais/FormAnimal";
 
@@ -21,6 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function EditarAnimal({ params }: Props) {
+  await exigirAdministrador(); // B3: cadastro só para o administrador.
   const { codigo } = await params;
   if (!codigoValido(codigo)) notFound();
   const [resultado, opcoes, todos] = await Promise.all([fichaDoCodigo(codigo), buscarOpcoesAnimais(), buscarTodosAnimais()]);

@@ -17,7 +17,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const sessao = await buscarSessao();
   return (
     <html lang="pt-BR">
-      <body>
+      {/* data-perfil: os botões de cadastro (.so-admin) somem para quem não é administrador (B3). */}
+      <body data-perfil={sessao?.login ? sessao.usuario.perfil : undefined}>
         <Shell versao={rotuloVersao(pacote.version)} usuario={sessao?.usuario ?? null}>{children}</Shell>
       </body>
     </html>

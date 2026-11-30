@@ -16,7 +16,7 @@ function Acoes({ l }: { l: LoteDaLista }) {
       <Link href={hrefLote(l.id)} className="botao botao-secundario botao-pequeno" aria-label={`Ver lote ${l.nome}`}>
         Ver lote
       </Link>
-      <Link href={`${hrefLote(l.id)}/editar`} className="botao botao-secundario botao-pequeno" aria-label={`Editar lote ${l.nome}`}>
+      <Link href={`${hrefLote(l.id)}/editar`} className="botao botao-secundario botao-pequeno so-admin" aria-label={`Editar lote ${l.nome}`}>
         Editar
       </Link>
     </div>
@@ -38,7 +38,7 @@ export default async function Lotes() {
             <h1>Lotes</h1>
             <span className="selo">DADOS FICTÍCIOS</span>
           </div>
-          <Link href="/lotes/novo" className="botao botao-principal">
+          <Link href="/lotes/novo" className="botao botao-principal so-admin">
             Novo lote
           </Link>
         </div>

@@ -47,6 +47,12 @@ test("ponto: entrada, depois saída no mesmo dia (atualiza), horas calculadas; s
   const inativo = await enviar(s, "POST", "/api/equipe/ponto", { funcionarioId: 5, data: "2026-12-02", entrada: "07:00" });
   assert.ok(inativo.corpo.campos.funcionarioId);
   assert.equal(minutosTrabalhados("07:00", "11:30"), 270);
+  // Turno da noite: saída no dia seguinte, até 16 horas.
+  const noite = await enviar(s, "POST", "/api/equipe/ponto", { funcionarioId: 4, data: "2026-12-01", entrada: "22:00", saida: "06:00" });
+  assert.equal(noite.status, 200, JSON.stringify(noite.corpo));
+  assert.equal(noite.corpo.minutos, 480);
+  assert.equal(minutosTrabalhados("22:00", "06:00"), 480);
+  assert.ok((await enviar(s, "POST", "/api/equipe/ponto", { funcionarioId: 3, data: "2026-12-01", entrada: "05:00", saida: "22:00" })).corpo.campos.saida, "17 h recusado");
 });
 
 test("atividades: cria, conclui com auditoria; a atrasada vira alerta e se resolve ao concluir", async () => {

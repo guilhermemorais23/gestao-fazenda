@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { buscarOpcoesEntradas } from "../../../lib/api.ts";
+import { buscarOpcoesEntradas, exigirAdministrador } from "../../../lib/api.ts";
 import { hojeLocal } from "../../../lib/formato.ts";
 import FormEntrada from "../../../components/entradas/FormEntrada";
 
@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: "Nova entrada — Fazenda Horizonte" 
 // de um grupo. O servidor busca as opções; o formulário envia JSON para /api/entradas, que grava
 // tudo ou nada e, se for compra, lança uma única despesa.
 export default async function NovaEntrada() {
+  await exigirAdministrador(); // B3: cadastro só para o administrador.
   // Depende da API (lotes, locais, próximo código): só roda quando alguém abre, não no build.
   await connection();
   const opcoes = await buscarOpcoesEntradas();

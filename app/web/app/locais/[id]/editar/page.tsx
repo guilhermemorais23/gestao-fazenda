@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { buscarLocais, buscarLocal } from "../../../../lib/api.ts";
+import { buscarLocais, buscarLocal, exigirAdministrador } from "../../../../lib/api.ts";
 import { idValido } from "../../../../lib/lotes.ts";
 import { ocupacao, valorAuditoriaLocal } from "../../../../lib/locais.ts";
 import HistoricoAlteracoes from "../../../../components/HistoricoAlteracoes";
@@ -23,6 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function EditarLocal({ params }: Props) {
+  await exigirAdministrador(); // B3: cadastro só para o administrador.
   const id = idValido((await params).id);
   if (id === null) notFound();
   const [r, lista] = await Promise.all([localDoId(id), buscarLocais()]);

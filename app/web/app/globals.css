@@ -3089,3 +3089,8 @@ tr[data-anulada] th {
 :is(.tabela-animais, .tabela-dados, .tabela-financeiro) thead th.col-esq {
   text-align: left;
 }
+
+/* B3: botões de cadastro (Novo, Editar, Entrada) só para o administrador. */
+body:not([data-perfil="administrador"])[data-perfil] .so-admin {
+  display: none;
+}

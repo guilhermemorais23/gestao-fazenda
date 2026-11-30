@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 
 // Suba este número sempre que schema.sql mudar: o banco antigo é apagado e recriado.
-export const VERSAO_ESQUEMA = 9;
+export const VERSAO_ESQUEMA = 10;
 
 const ESQUEMA = readFileSync(new URL("./schema.sql", import.meta.url), "utf8");
 
