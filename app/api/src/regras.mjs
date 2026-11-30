@@ -1024,3 +1024,239 @@ export function validarAnulacao(entrada) {
   if (motivo === null) erro("motivo", "Informe o motivo da anulação.");
   return fim({ motivo: motivo ?? null });
 }
+
+// ---------- Estoque e alimentação (Parte 6) ----------
+
+export const CATEGORIAS_PRODUTO = [
+  { valor: "racao", rotulo: "Ração" },
+  { valor: "suplemento", rotulo: "Suplemento" },
+  { valor: "sal_mineral", rotulo: "Sal mineral" },
+  { valor: "milho", rotulo: "Milho" },
+  { valor: "silagem", rotulo: "Silagem" },
+  { valor: "ingrediente", rotulo: "Ingrediente" },
+  { valor: "medicamento_vacina", rotulo: "Medicamento/vacina" },
+  { valor: "outro", rotulo: "Outro" },
+];
+// D2: sem conversão entre unidades. Quem compra em saco lança o peso em kg.
+export const UNIDADES = [
+  { valor: "kg", rotulo: "kg", inteira: false },
+  { valor: "litro", rotulo: "litro", inteira: false },
+  { valor: "unidade", rotulo: "unidade", inteira: true },
+];
+export const STATUS_PRODUTO = [
+  { valor: "ativo", rotulo: "Ativo" },
+  { valor: "inativo", rotulo: "Inativo" },
+];
+export const LIMITES_ESTOQUE = {
+  nome: 60,
+  observacoes: 500,
+  fornecedor: 100,
+  documento: 40,
+  responsavel: 60,
+  observacao: 500,
+  // Por movimentação (e para o estoque mínimo), em kg, litros ou unidades.
+  quantidadeMax: 1_000_000,
+  valorMaxCentavos: LIMITES_ENTRADA.valorMaxCentavos,
+};
+export const ROTULOS_PRODUTO = {
+  nome: "Nome",
+  categoria: "Categoria",
+  unidade: "Unidade",
+  estoqueMinimo: "Estoque mínimo",
+  observacoes: "Observações",
+  status: "Status",
+};
+
+const UNIDADE = Object.fromEntries(UNIDADES.map((u) => [u.valor, u]));
+// "150 kg", "1 unidade", "3 unidades", "12,5 litros".
+export function qtdBR(n, unidade) {
+  const t = n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+  if (unidade === "kg") return `${t} kg`;
+  return `${t} ${n === 1 ? unidade : `${unidade}s`}`;
+}
+
+// Título do alerta automático de estoque mínimo: "Suplemento mineral abaixo do mínimo (150 kg; mínimo 300 kg)".
+export const tituloEstoqueMinimo = (nome, saldo, minimo, unidade) => `${nome} abaixo do mínimo (${qtdBR(saldo, unidade)}; mínimo ${qtdBR(minimo, unidade)})`;
+
+// Quantidade com uma casa (unidade: inteira). Devolve { decimos } ou { erro }.
+// Em décimos inteiros as somas do saldo ficam exatas.
+export function lerQuantidade(x, unidade, { oque = "A quantidade", zeroPode = false } = {}) {
+  if (typeof x !== "number" || !Number.isFinite(x)) return { erro: `Informe ${oque.toLowerCase()} em número, por exemplo 412.5.` };
+  const decimos = Math.round(x * 10);
+  if (UNIDADE[unidade]?.inteira && !Number.isInteger(x)) return { erro: `${oque} é um número inteiro de unidades.` };
+  if (decimos < 0 || (!zeroPode && decimos === 0)) return { erro: `${oque} precisa ser maior que 0.` };
+  if (decimos > LIMITES_ESTOQUE.quantidadeMax * 10) return { erro: `${oque} pode ser no máximo ${qtdBR(LIMITES_ESTOQUE.quantidadeMax, unidade ?? "kg")}.` };
+  return { decimos };
+}
+
+// round(a × b / c) com meio para cima, sem perder precisão (BigInt). a, b, c inteiros >= 0; c > 0.
+export function multDiv(a, b, c) {
+  return Number((BigInt(a) * BigInt(b) * 2n + BigInt(c)) / (2n * BigInt(c)));
+}
+
+// D1: custo médio móvel. movs = [{ id, data, tipo, decimos, custoCentavos (só entrada) }], em
+// qualquer ordem; no mesmo dia as entradas vêm antes dos consumos e, entre iguais, vale o id.
+// Cada consumo custa quantidade × valor em estoque ÷ saldo naquele momento (meio centavo para
+// cima); o consumo que zera o saldo leva todo o valor que restou. Assim, centavo por centavo:
+// total comprado = valor em estoque + custo consumido.
+// Devolve { saldoDecimos, valorCentavos, custos: Map(id -> centavos), saldoApos: Map(id -> décimos),
+// abaixoDesde: data em que o saldo ficou abaixo do mínimo (e não voltou) | null, falha }.
+// falha = { id, data, saldoDecimos (antes dele), decimos } do primeiro consumo sem saldo, ou null.
+export function linhaDoTempoEstoque(movs, minimoDecimos = 0) {
+  const ordem = [...movs].sort(
+    (a, b) => a.data.localeCompare(b.data) || (a.tipo === b.tipo ? 0 : a.tipo === "entrada" ? -1 : 1) || a.id - b.id,
+  );
+  let saldo = 0;
+  let valor = 0;
+  let abaixoDesde = null;
+  const custos = new Map();
+  const saldoApos = new Map();
+  const resultado = (falha) => ({ saldoDecimos: saldo, valorCentavos: valor, custos, saldoApos, abaixoDesde, falha });
+  for (const m of ordem) {
+    if (m.tipo === "entrada") {
+      saldo += m.decimos;
+      valor += m.custoCentavos;
+    } else {
+      if (m.decimos > saldo) return resultado({ id: m.id, data: m.data, saldoDecimos: saldo, decimos: m.decimos });
+      const custo = m.decimos === saldo ? valor : multDiv(valor, m.decimos, saldo);
+      saldo -= m.decimos;
+      valor -= custo;
+      custos.set(m.id, custo);
+    }
+    saldoApos.set(m.id, saldo);
+    if (saldo < minimoDecimos) abaixoDesde ??= m.data;
+    else abaixoDesde = null;
+  }
+  return resultado(null);
+}
+
+// D3: em que lote o animal estava no dia, pelo histórico. animal = { data_entrada, data_saida,
+// lote_inicial }; movs = as movimentações dele em ordem (data, id), com lote_destino_id. No dia
+// da entrada e no da transferência ele já conta no lote de destino; no dia da saída não conta mais.
+export function loteNoDia(animal, movs, data) {
+  if (data < animal.data_entrada) return null;
+  if (animal.data_saida && data >= animal.data_saida) return null;
+  let lote = animal.lote_inicial;
+  for (const m of movs) {
+    if (m.data > data) break;
+    lote = m.lote_destino_id;
+  }
+  return lote;
+}
+
+const CAMPOS_PRODUTO = Object.keys(ROTULOS_PRODUTO);
+const ACEITOS_PRODUTO = new Set(CAMPOS_PRODUTO);
+
+// ctx = { modo: "criar"|"editar", atual (forma do corpo + id) | null, nomeEmUso(nome, excetoId) -> nome|null,
+//   temMovimentacao, saldoDecimos }. Devolve { ok: true, valores } ou { ok: false, erros }.
+export function validarProduto(entrada, ctx) {
+  const { erro, tem, texto, fim } = conferencia(entrada, ACEITOS_PRODUTO);
+  const criar = ctx.modo === "criar";
+  const atual = ctx.atual;
+  const v = criar
+    ? { nome: null, categoria: null, unidade: null, estoqueMinimo: 0, observacoes: null, status: "ativo" }
+    : Object.fromEntries(CAMPOS_PRODUTO.map((k) => [k, atual[k] ?? null]));
+  for (const k of CAMPOS_PRODUTO) if (tem(k)) v[k] = entrada[k];
+
+  const nome = texto("nome", v.nome, LIMITES_ESTOQUE.nome, "o nome");
+  if (nome === null) erro("nome", "Informe o nome do produto.");
+  else if (nome !== undefined) {
+    v.nome = nome;
+    const outro = ctx.nomeEmUso(nome, atual?.id ?? null);
+    if (outro) erro("nome", `Já existe um produto chamado ${outro}.`);
+  }
+  if (!CATEGORIAS_PRODUTO.some((c) => c.valor === v.categoria)) erro("categoria", `Escolha a categoria: ${CATEGORIAS_PRODUTO.map((c) => c.valor).join(", ")}.`);
+  if (!UNIDADE[v.unidade]) erro("unidade", "Escolha a unidade: kg, litro ou unidade.");
+  else if (!criar && v.unidade !== atual.unidade && ctx.temMovimentacao) erro("unidade", "A unidade não muda depois que o produto tem movimentação.");
+
+  if (v.estoqueMinimo === null || v.estoqueMinimo === "") v.estoqueMinimo = 0;
+  const min = lerQuantidade(v.estoqueMinimo, UNIDADE[v.unidade] ? v.unidade : "kg", { oque: "O estoque mínimo", zeroPode: true });
+  if (min.erro) erro("estoqueMinimo", min.erro);
+  else v.estoqueMinimo = min.decimos / 10;
+
+  const obs = texto("observacoes", v.observacoes, LIMITES_ESTOQUE.observacoes, "as observações");
+  if (obs !== undefined) v.observacoes = obs;
+
+  if (criar) {
+    if (v.status !== "ativo") erro("status", "O produto nasce ativo.");
+  } else if (!STATUS_PRODUTO.some((s) => s.valor === v.status)) erro("status", "Status inválido: use ativo ou inativo.");
+  else if (v.status === "inativo" && atual.status !== "inativo" && ctx.saldoDecimos !== 0) {
+    erro("status", `O produto ainda tem saldo de ${qtdBR(ctx.saldoDecimos / 10, atual.unidade)}: só é inativado com saldo zero.`);
+  }
+  return fim(v);
+}
+
+const ACEITOS_ENTRADA_ESTOQUE = new Set(["produtoId", "quantidade", "custoUnitarioCentavos", "custoTotalCentavos", "data", "fornecedor", "documento", "responsavel", "observacao"]);
+const ACEITOS_CONSUMO = new Set(["produtoId", "quantidade", "data", "loteId", "responsavel", "observacao"]);
+const ARTIGO_ESTOQUE = { fornecedor: "o fornecedor", documento: "o número do documento", responsavel: "o responsável", observacao: "a observação" };
+
+// Produto, quantidade, data e textos: comum à entrada e ao consumo. ctx.produto(id) -> {id,nome,unidade,status}|null.
+function camposDoMovimento(entrada, ctx, c, v, textos, rotuloData) {
+  const { erro, texto } = c;
+  let produto = null;
+  if (!Number.isInteger(entrada.produtoId) || entrada.produtoId < 1) erro("produtoId", "Escolha um produto da lista.");
+  else {
+    produto = ctx.produto(entrada.produtoId);
+    if (!produto) erro("produtoId", "Esse produto não existe.");
+    else if (produto.status === "inativo") erro("produtoId", `O produto ${produto.nome} está inativo: reative no cadastro antes.`);
+    else v.produtoId = produto.id;
+  }
+  const q = lerQuantidade(entrada.quantidade, produto?.unidade);
+  if (q.erro) erro("quantidade", q.erro);
+  else v.decimos = q.decimos;
+  if (semValor(entrada.data)) erro("data", `Informe a data ${rotuloData}.`);
+  else if (!dataValida(entrada.data)) erro("data", "Data inválida: use AAAA-MM-DD.");
+  else if (entrada.data > ctx.hoje) erro("data", `A data ${rotuloData} não pode ser no futuro.`);
+  else v.data = entrada.data;
+  for (const k of textos) {
+    const t = texto(k, entrada[k], LIMITES_ESTOQUE[k], ARTIGO_ESTOQUE[k]);
+    if (t !== undefined) v[k] = t;
+  }
+}
+
+// Entrada por compra (spec 8.2): custo unitário OU total, em centavos inteiros. Do unitário, o
+// total = quantidade × unitário com meio centavo para cima; do total, o unitário é só informativo.
+export function validarEntradaEstoque(entrada, ctx) {
+  const c = conferencia(entrada, ACEITOS_ENTRADA_ESTOQUE);
+  const { erro, tem, fim } = c;
+  const v = { produtoId: null, decimos: null, data: null, custoUnitarioCentavos: null, custoTotalCentavos: null, fornecedor: null, documento: null, responsavel: null, observacao: null };
+  camposDoMovimento(entrada, ctx, c, v, ["fornecedor", "documento", "responsavel", "observacao"], "da entrada");
+
+  const temU = tem("custoUnitarioCentavos") && entrada.custoUnitarioCentavos !== null;
+  const temT = tem("custoTotalCentavos") && entrada.custoTotalCentavos !== null;
+  if (temU && temT) erro("custoTotalCentavos", "Informe o custo unitário ou o custo total, não os dois.");
+  else if (!temU && !temT) erro("custoUnitarioCentavos", "Informe o custo da compra (unitário ou total).");
+  else {
+    const k = temU ? "custoUnitarioCentavos" : "custoTotalCentavos";
+    const x = entrada[k];
+    if (!Number.isSafeInteger(x) || x <= 0) erro(k, "Informe o custo em centavos (número inteiro maior que 0), por exemplo 185 para R$ 1,85.");
+    else if (v.decimos !== null) {
+      const total = temU ? multDiv(x, v.decimos, 10) : x;
+      if (total > LIMITES_ESTOQUE.valorMaxCentavos) erro(k, "Valor acima do limite aceito (R$ 1 bilhão no total).");
+      else {
+        v.custoTotalCentavos = total;
+        v.custoUnitarioCentavos = temU ? x : multDiv(total, 10, v.decimos);
+      }
+    }
+  }
+  return fim(v);
+}
+
+// Consumo/fornecimento por lote (spec 8.3, D4). O saldo no tempo e os animais do lote naquele
+// dia são conferidos em estoque.mjs. ctx.lote(id) -> {id,nome,status,data_formacao}|null.
+export function validarConsumo(entrada, ctx) {
+  const c = conferencia(entrada, ACEITOS_CONSUMO);
+  const { erro, fim } = c;
+  const v = { produtoId: null, decimos: null, data: null, loteId: null, responsavel: null, observacao: null };
+  camposDoMovimento(entrada, ctx, c, v, ["responsavel", "observacao"], "do consumo");
+  if (entrada.loteId === undefined || entrada.loteId === null) erro("loteId", "Escolha o lote que recebeu o alimento.");
+  else if (!Number.isInteger(entrada.loteId) || entrada.loteId < 1) erro("loteId", "Escolha um lote da lista.");
+  else {
+    const lote = ctx.lote(entrada.loteId);
+    if (!lote) erro("loteId", "Esse lote não existe.");
+    else if (lote.status === "encerrado") erro("loteId", `O lote ${lote.nome} está encerrado e não recebe consumo.`);
+    else if (v.data && v.data < lote.data_formacao) erro("data", `O lote ${lote.nome} foi formado em ${dataBR(lote.data_formacao)}; o consumo precisa ser nessa data ou depois.`);
+    else v.loteId = lote.id;
+  }
+  return fim(v);
+}

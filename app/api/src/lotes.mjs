@@ -4,6 +4,7 @@ import { ESPECIES, OBJETIVOS_LOTE, ROTULOS_LOTE, STATUS_LOTE, validarLote } from
 import { USUARIO_DEMO, chaveNome, emTransacao, gravarAuditoria, lerAuditoria, mudancasCriacao, mudancasEdicao } from "./auditoria.mjs";
 import { avisoCapacidade, gravarMovimentacoes, ultimaDataDosAtivosDoLote } from "./movimentacoes.mjs";
 import { SQL_ULTIMA_PESAGEM, ultimoGmdPorAnimal } from "./pesagens.mjs";
+import { custoAlimentacaoDoLote } from "./estoque.mjs";
 
 const RE_ID = /^[1-9]\d{0,8}$/;
 const ROTULO_OBJETIVO = Object.fromEntries(OBJETIVOS_LOTE.map((o) => [o.valor, o.rotulo]));
@@ -110,6 +111,8 @@ export function detalheLote(db, id) {
     },
     lancamentos,
     consumo: { totalKg: Math.round(produtos.reduce((t, p) => t + p.kg, 0) * 10) / 10, produtos },
+    // Parte 6: custo dos fornecimentos ao lote (custo médio móvel de cada consumo, D1).
+    custoAlimentacao: custoAlimentacaoDoLote(db, id),
     auditoria: lerAuditoria(db, "lote", id, ROTULOS_LOTE),
   };
 }

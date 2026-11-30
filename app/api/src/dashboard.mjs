@@ -2,6 +2,7 @@
 // Toda consulta é parametrizada; os filtros chegam aqui já validados (regras.mjs).
 import { ESPECIES, PERIODOS, PERIODO_PADRAO, intervaloPeriodo, janelaDeMeses, somarDias, diasEntre } from "./regras.mjs";
 import { SQL_ULTIMA_PESAGEM } from "./pesagens.mjs";
+import { resumoEstoque } from "./estoque.mjs";
 
 const umaCasa = (n) => Math.round(n * 10) / 10;
 const ROTULO_RESULTADO = "Resultado simplificado (receitas − despesas)";
@@ -62,26 +63,16 @@ function cardsDeRebanho(db, pa) {
   };
 }
 
+// Saldo e valor vêm de estoque.mjs (D1: valor em estoque = total comprado − custo consumido).
 function estoque(db) {
-  const linhas = db
-    .prepare(
-      `SELECT p.id, p.nome, p.unidade, p.estoque_minimo AS minimo,
-              COALESCE(SUM(CASE m.tipo WHEN 'entrada' THEN m.quantidade ELSE -m.quantidade END), 0) AS saldo,
-              COALESCE(SUM(CASE m.tipo WHEN 'entrada' THEN m.quantidade END), 0) AS qtd_entradas,
-              COALESCE(SUM(CASE m.tipo WHEN 'entrada' THEN m.quantidade * m.custo_unitario_centavos END), 0) AS custo_entradas
-         FROM produtos p LEFT JOIN movimentacoes_estoque m ON m.produto_id = p.id
-        GROUP BY p.id ORDER BY p.id`,
-    )
-    .all();
-  return linhas.map((r) => ({
-    id: r.id,
-    nome: r.nome,
-    unidade: r.unidade,
-    saldoKg: umaCasa(r.saldo),
-    minimoKg: r.minimo,
-    // Valor estimado = saldo × custo médio ponderado das entradas.
-    valorEstimadoCentavos: r.qtd_entradas ? Math.round((r.saldo * r.custo_entradas) / r.qtd_entradas) : 0,
-    abaixoMinimo: r.saldo < r.minimo,
+  return resumoEstoque(db).map((p) => ({
+    id: p.id,
+    nome: p.nome,
+    unidade: p.unidade,
+    saldoKg: p.saldo,
+    minimoKg: p.estoqueMinimo,
+    valorEstimadoCentavos: p.valorEstimadoCentavos,
+    abaixoMinimo: p.abaixoMinimo,
   }));
 }
 
@@ -164,6 +155,8 @@ function pesoPorGrupo(db, pa, hoje) {
   };
 }
 
+// Só os abertos (novo/visto). O de estoque mínimo é automático (estoque.mjs): abre quando o saldo
+// cai abaixo do mínimo e é resolvido quando volta, na mesma transação da movimentação.
 function alertas(db, hoje) {
   return db
     .prepare(
@@ -192,6 +185,8 @@ function alertas(db, hoje) {
 }
 
 const PLURAL = { bovino: "bovinos", ovino: "ovinos", equino: "equinos" };
+// Na linha de estoque a coluna "codigo" leva a unidade do produto.
+const unidadeTexto = (unidade, q) => (unidade === "kg" || q === 1 ? unidade : `${unidade}s`);
 
 // Últimas 8 atividades. Eventos de animal respeitam espécie/lote; estoque e lançamentos
 // manuais são da fazenda toda. Lançamentos automáticos (compra/venda) não entram de novo:
@@ -219,7 +214,7 @@ function atividades(db, pa, hoje) {
           GROUP BY p.data, a.especie, a.lote_id
          UNION ALL
          SELECT m.data, CASE m.tipo WHEN 'entrada' THEN 'estoque_entrada' ELSE 'estoque_consumo' END,
-                CASE m.tipo WHEN 'entrada' THEN 4 ELSE 5 END, m.id, NULL, m.lote_id, m.quantidade, NULL,
+                CASE m.tipo WHEN 'entrada' THEN 4 ELSE 5 END, m.id, NULL, m.lote_id, m.quantidade, pr.unidade,
                 pr.nome, le.valor_centavos, NULL
            FROM movimentacoes_estoque m
            JOIN produtos pr ON pr.id = m.produto_id
@@ -252,9 +247,9 @@ function atividades(db, pa, hoje) {
       animalCodigo = r.quantidade === 1 ? r.codigo : null;
       descricao = r.quantidade === 1 ? `Pesagem do ${r.codigo}` : `Pesagem de ${r.quantidade} ${PLURAL[r.especie]}`;
     } else if (r.tipo === "estoque_entrada") {
-      descricao = `Entrada de ${umaCasa(r.quantidade)} kg de ${r.detalhe}`;
+      descricao = `Entrada de ${umaCasa(r.quantidade)} ${unidadeTexto(r.codigo, r.quantidade)} de ${r.detalhe}`;
     } else if (r.tipo === "estoque_consumo") {
-      descricao = `Consumo de ${umaCasa(r.quantidade)} kg de ${r.detalhe}`;
+      descricao = `Consumo de ${umaCasa(r.quantidade)} ${unidadeTexto(r.codigo, r.quantidade)} de ${r.detalhe}`;
     } else {
       descricao = r.detalhe;
     }
@@ -283,6 +278,8 @@ export function montarDashboard(db, filtros, hoje) {
   const fazenda = db.prepare("SELECT nome, municipio, uf, area_ha, ficticio, data_referencia FROM fazenda WHERE id = 1").get();
   const rebanho = cardsDeRebanho(db, pa);
   const produtos = estoque(db);
+  // Card de ração: soma só o que é em kg (D2: sem conversão de litro ou unidade).
+  const saldoKg = umaCasa(produtos.filter((p) => p.unidade === "kg").reduce((s, p) => s + p.saldoKg, 0));
   const totais = db
     .prepare(
       `SELECT COALESCE(SUM(CASE tipo WHEN 'receita' THEN valor_centavos END), 0) AS receitas,
@@ -307,7 +304,7 @@ export function montarDashboard(db, filtros, hoje) {
       confinamento: { total: rebanho.confinamento },
       pesoMedio: { kg: rebanho.pesoMedioKg, animaisPesados: rebanho.animaisPesados },
       estoque: {
-        saldoKg: umaCasa(produtos.reduce((s, p) => s + p.saldoKg, 0)),
+        saldoKg,
         valorEstimadoCentavos: produtos.reduce((s, p) => s + p.valorEstimadoCentavos, 0),
         produtos,
         fazendaToda,

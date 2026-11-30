@@ -500,7 +500,7 @@ test("esquema v3: campos de lote e local da spec 6 e tabela movimentacoes_animal
   assert.throws(() => db.prepare("UPDATE lotes SET status = 'apagado' WHERE id = 1").run(), /CHECK/);
   assert.throws(() => db.prepare("UPDATE locais SET tipo = 'lago' WHERE id = 1").run(), /CHECK/);
   assert.throws(() => db.prepare("UPDATE locais SET capacidade = 0 WHERE id = 1").run(), /CHECK/);
-  assert.throws(() => db.prepare("INSERT INTO auditoria (data_hora, usuario, acao, entidade, registro_id, mudancas) VALUES ('x', 'demo', 'criado', 'produto', 1, '[]')").run(), /CHECK/);
+  assert.throws(() => db.prepare("INSERT INTO auditoria (data_hora, usuario, acao, entidade, registro_id, mudancas) VALUES ('x', 'demo', 'criado', 'fornecedor', 1, '[]')").run(), /CHECK/);
 });
 
 test("seed v3: lotes e locais com os campos novos; 10 movimentações (BOI-031..040) e só elas", () => {
@@ -534,7 +534,7 @@ test("banco da Parte 3 (esquema v2) é recriado no v3 e recebe o seed com as mov
 // ---------- Parte 5: entradas e pesagem manual (esquema v4) ----------
 
 test("esquema v4: tabela entradas, ligação da compra e campos novos da pesagem", () => {
-  assert.equal(VERSAO_ESQUEMA, 4);
+  assert.ok(VERSAO_ESQUEMA >= 4);
   const col = (t) => todos(`PRAGMA table_info(${t})`).map((c) => c.name);
   assert.deepEqual(col("entradas"), [
     "id", "tipo", "data", "especie", "lote_id", "local_id", "fornecedor", "responsavel", "documento", "observacoes", "valor_total_centavos", "usuario", "registrado_em",
@@ -577,13 +577,45 @@ test("seed v4: entrada dos garrotes ligada à despesa existente; custo de aquisi
   assert.equal(um("SELECT COUNT(*) n FROM pesagens WHERE anulada_em IS NOT NULL OR discrepancia_confirmada <> 0 OR origem_dado <> 'manual'").n, 0);
 });
 
-test("banco da Parte 4 (esquema v3) é recriado no v4 e recebe o seed com a entrada", () => {
+test("banco da Parte 4 (esquema v3) é recriado no esquema atual e recebe o seed com a entrada", () => {
   const v3 = abrirBanco(":memory:");
   aplicarSeed(v3, dados);
   v3.exec("PRAGMA user_version = 3");
   assert.equal(prepararEsquema(v3), true);
-  assert.equal(v3.prepare("PRAGMA user_version").get().user_version, 4);
+  assert.equal(v3.prepare("PRAGMA user_version").get().user_version, VERSAO_ESQUEMA);
   assert.equal(prepararDemo(v3, DATA), true);
   assert.equal(v3.prepare("SELECT COUNT(*) n FROM entradas").get().n, 1);
   v3.close();
+});
+
+// ---------- Parte 6: estoque e alimentação (esquema v5) ----------
+
+test("esquema v5: produto com categoria/status, movimentação com custo, lote, usuário; auditoria de produto", () => {
+  assert.equal(VERSAO_ESQUEMA, 5);
+  const p = um("SELECT * FROM produtos WHERE id = 3");
+  assert.deepEqual([p.categoria, p.unidade, p.status, p.observacoes], ["suplemento", "kg", "ativo", null]);
+  assert.throws(() => db.prepare("UPDATE produtos SET unidade = 'saco' WHERE id = 1").run(), /CHECK/);
+  assert.throws(() => db.prepare("UPDATE produtos SET categoria = 'pedra' WHERE id = 1").run(), /CHECK/);
+  // Consumo sem lote ou sem animais do dia, entrada com lote: recusados pelo banco.
+  const ins = (tipo, lote, animais, unit) =>
+    db.prepare("INSERT INTO movimentacoes_estoque (produto_id, tipo, quantidade, custo_unitario_centavos, custo_centavos, data, lote_id, animais_no_lote, usuario, registrado_em) VALUES (1, ?, 1, ?, 1, ?, ?, ?, 'demo', 'x')").run(tipo, unit, DATA, lote, animais);
+  assert.throws(() => ins("consumo", null, 1, null), /CHECK/);
+  assert.throws(() => ins("consumo", 2, null, null), /CHECK/);
+  assert.throws(() => ins("entrada", 2, null, 100), /CHECK/);
+  db.prepare("INSERT INTO auditoria (data_hora, usuario, acao, entidade, registro_id, mudancas) VALUES ('x', 'demo', 'criado', 'produto', 1, '[]')").run();
+  db.prepare("DELETE FROM auditoria WHERE entidade = 'produto'").run();
+  // Seed: todo consumo tem custo e quantos animais o lote tinha no dia.
+  assert.equal(um("SELECT COUNT(*) n FROM movimentacoes_estoque WHERE tipo = 'consumo' AND (animais_no_lote IS NULL OR animais_no_lote < 1)").n, 0);
+  assert.deepEqual(todos("SELECT DISTINCT lote_id, animais_no_lote FROM movimentacoes_estoque WHERE tipo = 'consumo' AND lote_id = 3").map((r) => r.animais_no_lote), [20]);
+});
+
+test("banco da Parte 5 (esquema v4) é recriado no v5 e recebe o seed com custo de cada consumo", () => {
+  const v4 = abrirBanco(":memory:");
+  aplicarSeed(v4, dados);
+  v4.exec("PRAGMA user_version = 4");
+  assert.equal(prepararEsquema(v4), true);
+  assert.equal(v4.prepare("PRAGMA user_version").get().user_version, 5);
+  assert.equal(prepararDemo(v4, DATA), true);
+  assert.equal(v4.prepare("SELECT COUNT(*) n FROM movimentacoes_estoque WHERE tipo = 'consumo' AND custo_centavos > 0").get().n, 35);
+  v4.close();
 });

@@ -7,6 +7,16 @@ import { criarLocal, detalheLocal, editarLocal, listarLocais } from "./locais.mj
 import { transferir } from "./movimentacoes.mjs";
 import { criarEntrada, detalheEntrada, opcoesEntradas } from "./entradas.mjs";
 import { anularPesagem, listarPesagens, opcoesPesagens, registrarPesagens } from "./pesagens.mjs";
+import {
+  criarProduto,
+  detalheProduto,
+  editarProduto,
+  listarAlimentacao,
+  listarEstoque,
+  opcoesEstoque,
+  registrarConsumo,
+  registrarEntrada,
+} from "./estoque.mjs";
 
 const LIMITE_CORPO = "16kb";
 // Entrada em grupo: 200 linhas de animal com brinco e nome passam de 16 KB.
@@ -16,6 +26,7 @@ const LOTE_NAO_ENCONTRADO = { erro: "Lote não encontrado" };
 const LOCAL_NAO_ENCONTRADO = { erro: "Local não encontrado" };
 const ENTRADA_NAO_ENCONTRADA = { erro: "Entrada não encontrada" };
 const PESAGEM_NAO_ENCONTRADA = { erro: "Pesagem não encontrada" };
+const PRODUTO_NAO_ENCONTRADO = { erro: "Produto não encontrado" };
 const NADA_GRAVADO = "Nada foi gravado: confira os animais destacados.";
 const CONFIRA = "Confira os campos destacados.";
 
@@ -305,6 +316,86 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
     }
     console.log(`[api] pesagem ${r.id} (${r.codigo}) anulada`);
     res.json({ id: r.id, codigo: r.codigo, anulada: true });
+  });
+
+  // ---------- Estoque e alimentação (Parte 6) ----------
+
+  app.get("/api/estoque", (_req, res) => {
+    res.json(listarEstoque(db));
+  });
+
+  app.get("/api/estoque/opcoes", (_req, res) => {
+    res.json(opcoesEstoque(db, hoje()));
+  });
+
+  app.get("/api/estoque/produtos/:id", (req, res) => {
+    const id = idDaRota(req.params.id);
+    const d = id === null ? null : detalheProduto(db, id);
+    if (!d) {
+      res.status(404).json(PRODUTO_NAO_ENCONTRADO);
+      return;
+    }
+    res.json(d);
+  });
+
+  app.post("/api/estoque/produtos", soJson, lerJson, corpoObjeto, (req, res) => {
+    const r = criarProduto(db, req.body, contexto());
+    if (!r.ok) {
+      res.status(400).json({ erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    console.log(`[api] produto ${r.id} cadastrado${r.alerta ? `; alerta de estoque mínimo ${r.alerta}` : ""}`);
+    res.status(201).location(`/api/estoque/produtos/${r.id}`).json({ id: r.id });
+  });
+
+  app.put("/api/estoque/produtos/:id", soJson, lerJson, corpoObjeto, (req, res) => {
+    const id = idDaRota(req.params.id);
+    const r = id === null ? null : editarProduto(db, id, req.body, contexto());
+    if (r === null) {
+      res.status(404).json(PRODUTO_NAO_ENCONTRADO);
+      return;
+    }
+    if (!r.ok) {
+      res.status(400).json({ erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    if (r.alterado) console.log(`[api] produto ${r.id} editado${r.alerta ? `; alerta de estoque mínimo ${r.alerta}` : ""}`);
+    res.json({ id: r.id });
+  });
+
+  app.delete("/api/estoque/produtos/:id", (_req, res) => {
+    res.status(405).set("allow", "GET, PUT").json({ erro: "O produto nunca é apagado: com saldo zero, inative o produto." });
+  });
+
+  // Compra: 1 movimentação de entrada + 1 despesa (origem compra_estoque), tudo ou nada.
+  app.post("/api/estoque/entradas", soJson, lerJson, corpoObjeto, (req, res) => {
+    const r = registrarEntrada(db, req.body, contexto());
+    if (!r.ok) {
+      res.status(400).json({ erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    console.log(`[api] entrada de estoque ${r.movimentacaoId}: ${r.descricao}; despesa ${r.lancamentoId} lançada${r.alerta ? `; alerta de estoque mínimo ${r.alerta}` : ""}${r.recalculados ? `; custo de ${r.recalculados} consumo(s) recalculado(s)` : ""}`);
+    res.status(201).json({ movimentacaoId: r.movimentacaoId, lancamentoId: r.lancamentoId, custoTotalCentavos: r.custoTotalCentavos });
+  });
+
+  // Consumo por lote: baixa o estoque, o custo vai para o lote, sem lançamento.
+  app.post("/api/estoque/consumos", soJson, lerJson, corpoObjeto, (req, res) => {
+    const r = registrarConsumo(db, req.body, contexto());
+    if (!r.ok) {
+      res.status(400).json({ erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    console.log(`[api] consumo ${r.movimentacaoId}: ${r.quantidade} de ${r.produtoNome} no lote ${r.loteNome} (${r.animaisNoLote} animais)${r.alerta ? `; alerta de estoque mínimo ${r.alerta}` : ""}${r.recalculados ? `; custo de ${r.recalculados} consumo(s) recalculado(s)` : ""}`);
+    res.status(201).json({ movimentacaoId: r.movimentacaoId, custoCentavos: r.custoCentavos, animaisNoLote: r.animaisNoLote });
+  });
+
+  app.get("/api/alimentacao", (req, res) => {
+    const v = validarFiltros({ periodo: req.query.periodo, lote: req.query.lote }, listarLotes(db).map((l) => l.id));
+    if (!v.ok) {
+      res.status(400).json({ erro: v.erro });
+      return;
+    }
+    res.json(listarAlimentacao(db, v.filtros, hoje()));
   });
 
   app.use((_req, res) => {
