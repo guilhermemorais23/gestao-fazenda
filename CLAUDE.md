@@ -68,9 +68,9 @@ Atualize esta tabela quando uma parte mudar de situação.
 
 ## Visual
 
-- **Cores:** claras e verdes. Fundo `#f4f8f2`, bordas `#d3e3cc`, destaque `#2f7a3d`, folha `#8cc084`, alerta `#b7791f`.
+- **Cores:** claras e verdes. Fundo `#f4f8f2`, bordas `#d3e3cc`, destaque `#2f7a3d`, folha `#8cc084`, alerta `#b7791f`. Barra lateral verde-escura (aprovada pelo usuário em 30/11/2026, seguindo a imagem de referência da Visão geral).
 - **Fontes:** Bricolage Grotesque, Figtree e JetBrains Mono.
-- **Gráficos:** sempre de linha, nunca pontos soltos.
+- **Gráficos:** de linha, nunca pontos soltos. Exceção aprovada pelo usuário em 30/11/2026: a rosca da "Composição do rebanho" na Visão geral.
 - **Layout:** responsivo em celular, tablet, notebook e desktop.
 
 ## Segurança
