@@ -19,6 +19,16 @@ before(() => {
 
 const painel = (periodo, especie = null, lote = null) => montarDashboard(db, { periodo, especie, lote }, HOJE);
 
+// Parte 6 (D1, autorizado pelo usuário em 30/11): com o custo médio móvel o valor do estoque
+// passou de R$ 6.654,90 para R$ 6.740,05 — só a Ração de confinamento (2 compras a preços
+// diferentes) muda: R$ 5.187,00 -> R$ 5.272,15. Só esses dois campos mudam; o resto do
+// Dashboard tem que continuar idêntico, então eles são conferidos à parte e voltam aos
+// valores antigos antes do hash.
+const ESTOQUE_ANTES = 665490;
+const ESTOQUE_AGORA = 674005;
+const RACAO_CONF_ANTES = 518700;
+const RACAO_CONF_AGORA = 527215;
+
 const ANTES = {
   "30|null|null": "9dd10433f6e4e57bdf6b35b49acba7c047c4956ade7dd9a44259e958346f16b3",
   "30|bovino|null": "67bf0a954326729e8207464e0ecd02859df6da62caebb5f14a8c849ffd19fa36",
@@ -47,6 +57,11 @@ test("Dashboard inteiro idêntico ao da Parte 2 em todas as combinações de per
   for (const [chave, hash] of Object.entries(ANTES)) {
     const [p, e, l] = chave.split("|");
     const corpo = painel(Number(p), e === "null" ? null : e, l === "null" ? null : Number(l));
+    assert.equal(corpo.cards.estoque.valorEstimadoCentavos, ESTOQUE_AGORA, `${chave} estoque`);
+    corpo.cards.estoque.valorEstimadoCentavos = ESTOQUE_ANTES;
+    const racao = corpo.cards.estoque.produtos.find((x) => x.id === 1);
+    assert.equal(racao.valorEstimadoCentavos, RACAO_CONF_AGORA, `${chave} ração de confinamento`);
+    racao.valorEstimadoCentavos = RACAO_CONF_ANTES;
     assert.equal(createHash("sha256").update(JSON.stringify(corpo)).digest("hex"), hash, chave);
   }
 });
@@ -60,7 +75,7 @@ test("números da Parte 2 por extenso (30/90/365 dias)", () => {
     assert.equal(c.confinamento.total, 14);
     assert.deepEqual(c.pesoMedio, { kg: 286.9, animaisPesados: 67 });
     assert.equal(c.estoque.saldoKg, 3279);
-    assert.equal(c.estoque.valorEstimadoCentavos, 665490);
+    assert.equal(c.estoque.valorEstimadoCentavos, ESTOQUE_AGORA);
     assert.equal(c.despesas.valorCentavos, despesas[p]);
     assert.equal(c.receitas.valorCentavos, 529348);
     assert.equal(c.resultado.valorCentavos, 529348 - despesas[p]);
