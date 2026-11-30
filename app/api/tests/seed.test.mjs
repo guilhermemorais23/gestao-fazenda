@@ -597,7 +597,8 @@ test("esquema v5: produto com categoria/status, movimentação com custo, lote, 
   const p = um("SELECT * FROM produtos WHERE id = 3");
   assert.deepEqual([p.categoria, p.unidade, p.status, p.observacoes], ["suplemento", "kg", "ativo", null]);
   assert.throws(() => db.prepare("UPDATE produtos SET unidade = 'saco' WHERE id = 1").run(), /CHECK/);
-  assert.throws(() => db.prepare("UPDATE produtos SET categoria = 'pedra' WHERE id = 1").run(), /CHECK/);
+  // Categoria: a lista (fixas + criadas pelo usuário) é conferida na API; o banco só barra vazio ou longo.
+  assert.throws(() => db.prepare("UPDATE produtos SET categoria = '' WHERE id = 1").run(), /CHECK/);
   // Consumo sem lote ou sem animais do dia, entrada com lote: recusados pelo banco.
   const ins = (tipo, lote, animais, unit) =>
     db.prepare("INSERT INTO movimentacoes_estoque (produto_id, tipo, quantidade, custo_unitario_centavos, custo_centavos, data, lote_id, animais_no_lote, usuario, registrado_em) VALUES (1, ?, 1, ?, 1, ?, ?, ?, 'demo', 'x')").run(tipo, unit, DATA, lote, animais);

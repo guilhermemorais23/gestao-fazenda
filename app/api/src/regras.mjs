@@ -264,9 +264,10 @@ export function validarAnimal(entrada, ctx) {
   if (!sexoOk) erro("sexo", "Escolha o sexo: M (macho) ou F (fêmea).");
   if (semValor(v.categoria)) erro("categoria", "Escolha a categoria.");
   else if (especieOk) {
-    const c = typeof v.categoria === "string" ? CATEGORIAS[v.especie].find((x) => x.valor === v.categoria) : undefined;
-    if (!c) erro("categoria", `Categoria inválida para ${v.especie}: use ${CATEGORIAS[v.especie].map((x) => x.valor).join(", ")}.`);
-    else if (sexoOk && c.sexo !== v.sexo) erro("categoria", `${c.rotulo} é categoria de ${nomeSexo(c.sexo)}; o animal é ${nomeSexo(v.sexo)}.`);
+    const lista = (ctx.categoriasPorEspecie ?? CATEGORIAS)[v.especie];
+    const c = typeof v.categoria === "string" ? lista.find((x) => x.valor === v.categoria) : undefined;
+    if (!c) erro("categoria", `Categoria inválida para ${v.especie}: use ${lista.map((x) => x.valor).join(", ")}.`);
+    else if (sexoOk && c.sexo && c.sexo !== v.sexo) erro("categoria", `${c.rotulo} é categoria de ${nomeSexo(c.sexo)}; o animal é ${nomeSexo(v.sexo)}.`);
   }
 
   // ---- Datas: nascimento <= entrada <= hoje ----
@@ -458,7 +459,7 @@ export function validarFiltrosAnimais(query, ctx) {
   daLista("especie", Object.keys(CATEGORIAS), "Espécie inválida: use bovino, ovino ou equino.");
   daLista("sexo", ["M", "F"], "Sexo inválido: use M ou F.");
   daLista("status", STATUS_FILTRO, "Status inválido: use ativo, vendido, morto, baixado ou todos.");
-  daLista("categoria", TODAS_CATEGORIAS, "Categoria inválida.");
+  daLista("categoria", [...TODAS_CATEGORIAS, ...(ctx.categoriasExtras ?? [])], "Categoria inválida.");
   daLista("ordem", ORDENS_ANIMAIS, "Ordenação inválida: use codigo, entrada ou peso.");
   daLista("dir", ["asc", "desc"], "Direção inválida: use asc ou desc.");
   if (query?.lote === "sem") f.semLote = true;
@@ -829,9 +830,10 @@ function validarLinha(linha, n, v, especieOk, brincos, ctx) {
   a.sexo = linha.sexo;
   if (semValor(linha.categoria)) return { erro: "Escolha a categoria." };
   if (especieOk) {
-    const c = typeof linha.categoria === "string" ? CATEGORIAS[v.especie].find((x) => x.valor === linha.categoria) : undefined;
-    if (!c) return { erro: `Categoria inválida para ${v.especie}: use ${CATEGORIAS[v.especie].map((x) => x.valor).join(", ")}.` };
-    if (c.sexo !== a.sexo) return { erro: `${c.rotulo} é categoria de ${nomeSexo(c.sexo)}; o animal é ${nomeSexo(a.sexo)}.` };
+    const lista = (ctx.categoriasPorEspecie ?? CATEGORIAS)[v.especie];
+    const c = typeof linha.categoria === "string" ? lista.find((x) => x.valor === linha.categoria) : undefined;
+    if (!c) return { erro: `Categoria inválida para ${v.especie}: use ${lista.map((x) => x.valor).join(", ")}.` };
+    if (c.sexo && c.sexo !== a.sexo) return { erro: `${c.rotulo} é categoria de ${nomeSexo(c.sexo)}; o animal é ${nomeSexo(a.sexo)}.` };
     a.categoria = c.valor;
   }
   for (const k of ["brinco", "nome"]) {
@@ -1167,7 +1169,8 @@ export function validarProduto(entrada, ctx) {
     const outro = ctx.nomeEmUso(nome, atual?.id ?? null);
     if (outro) erro("nome", `Já existe um produto chamado ${outro}.`);
   }
-  if (!CATEGORIAS_PRODUTO.some((c) => c.valor === v.categoria)) erro("categoria", `Escolha a categoria: ${CATEGORIAS_PRODUTO.map((c) => c.valor).join(", ")}.`);
+  const categorias = ctx.categorias ?? CATEGORIAS_PRODUTO;
+  if (!categorias.some((c) => c.valor === v.categoria)) erro("categoria", `Escolha a categoria: ${categorias.map((c) => c.valor).join(", ")}.`);
   if (!UNIDADE[v.unidade]) erro("unidade", "Escolha a unidade: kg, litro ou unidade.");
   else if (!criar && v.unidade !== atual.unidade && ctx.temMovimentacao) erro("unidade", "A unidade não muda depois que o produto tem movimentação.");
 

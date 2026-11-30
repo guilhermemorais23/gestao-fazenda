@@ -72,7 +72,7 @@ const reaisBR = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", cu
 // ---------- Filtros do Financeiro ----------
 
 // periodo: 30, 90, 365 ou "todos"; tipo, categoria, status e origem só da lista.
-export function validarFiltrosFinanceiro(query) {
+export function validarFiltrosFinanceiro(query, extras = []) {
   const q = query ?? {};
   const f = { periodo: 30, tipo: null, categoria: null, status: null, origem: null };
   const um = (k) => (typeof q[k] === "string" ? q[k] : undefined);
@@ -89,7 +89,7 @@ export function validarFiltrosFinanceiro(query) {
     f.tipo = um("tipo");
   }
   if (!vazio(q.categoria)) {
-    if (![...CATEGORIAS_RECEITA, ...CATEGORIAS_DESPESA].includes(um("categoria"))) return { ok: false, erro: "Categoria inválida." };
+    if (![...CATEGORIAS_RECEITA, ...CATEGORIAS_DESPESA, ...extras].includes(um("categoria"))) return { ok: false, erro: "Categoria inválida." };
     f.categoria = um("categoria");
   }
   if (!vazio(q.status)) {
@@ -135,7 +135,7 @@ export function validarLancamento(entrada, ctx) {
 
   if (!automatico) {
     if (!["receita", "despesa"].includes(v.tipo)) erro("tipo", "Escolha receita ou despesa.");
-    const lista = v.tipo === "receita" ? CATEGORIAS_RECEITA : CATEGORIAS_DESPESA;
+    const lista = v.tipo === "receita" ? (ctx.categorias?.receita ?? CATEGORIAS_RECEITA) : (ctx.categorias?.despesa ?? CATEGORIAS_DESPESA);
     if (vazio(v.categoria)) erro("categoria", "Escolha a categoria.");
     else if (typeof v.categoria !== "string" || !(v.tipo === "receita" || v.tipo === "despesa") || !lista.includes(v.categoria)) {
       erro("categoria", `Categoria inválida para ${v.tipo === "receita" ? "receita" : "despesa"}.`);
@@ -373,7 +373,7 @@ export function validarFornecedor(entrada, ctx) {
   if (typeof v.documento === "string" && !/^[\d./-]{11,20}$/.test(v.documento)) erro("documento", "CPF/CNPJ só com números, ponto, barra e traço (11 a 20 caracteres).");
   if (typeof v.telefone === "string" && !/^[\d ()+-]{8,20}$/.test(v.telefone)) erro("telefone", "Telefone só com números, espaço, parênteses, + e traço.");
   if (typeof v.email === "string" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) erro("email", "E-mail inválido, por exemplo vendas@fornecedor.com.br.");
-  if (!naLista(CATEGORIAS_FORNECEDOR, v.categoria)) erro("categoria", "Escolha a categoria do fornecedor.");
+  if (!naLista(ctx.categorias ?? CATEGORIAS_FORNECEDOR, v.categoria)) erro("categoria", "Escolha a categoria do fornecedor.");
   if (criar && v.status !== "ativo") erro("status", "O fornecedor nasce ativo.");
   else if (!["ativo", "inativo"].includes(v.status)) erro("status", "Status inválido: use ativo ou inativo.");
   return fim(v);

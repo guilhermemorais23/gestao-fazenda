@@ -1,6 +1,7 @@
 // Compras e fornecedores (Parte 7, spec 14). As compras já nascem nas telas próprias: entrada de
 // animal (Parte 5) e entrada de estoque (Parte 6), cada uma com UMA despesa. Aqui elas aparecem
 // juntas, com o fornecedor. O fornecedor das compras é texto; o cadastro liga pelo nome.
+import { categoriasFornecedorComExtras } from "./categorias.mjs";
 import { intervaloPeriodo } from "./regras.mjs";
 import { CATEGORIAS_FORNECEDOR, LIMITES_FORNECEDOR, ROTULOS_FORNECEDOR, STATUS_LANCAMENTO, validarFornecedor } from "./regras-financeiro.mjs";
 import { USUARIO_DEMO, chaveNome, emTransacao, gravarAuditoria, lerAuditoria, mudancasCriacao, mudancasEdicao } from "./auditoria.mjs";
@@ -118,7 +119,7 @@ export function listarFornecedores(db) {
       const minhas = compras.filter((c) => c.fornecedor && chaveNome(c.fornecedor) === chave);
       return {
         ...formaFornecedor(f),
-        categoriaRotulo: ROTULO_CATEGORIA[f.categoria],
+        categoriaRotulo: (ROTULO_CATEGORIA[f.categoria] ?? f.categoria),
         compras: minhas.length,
         comprasCentavos: minhas.reduce((t, c) => t + c.valorCentavos, 0),
         ultimaCompra: minhas[0]?.data ?? null,
@@ -127,8 +128,8 @@ export function listarFornecedores(db) {
   return { total: itens.length, itens };
 }
 
-export function opcoesFornecedores() {
-  return { categorias: CATEGORIAS_FORNECEDOR.map((c) => ({ ...c })), limites: { ...LIMITES_FORNECEDOR } };
+export function opcoesFornecedores(db) {
+  return { categorias: categoriasFornecedorComExtras(db), limites: { ...LIMITES_FORNECEDOR } };
 }
 
 export function detalheFornecedor(db, id) {
@@ -143,7 +144,7 @@ export function detalheFornecedor(db, id) {
     .filter((l) => chaveNome(l.contraparte) === chave)
     .map((l) => ({ id: l.id, tipo: l.tipo, categoria: l.categoria, descricao: l.descricao, valorCentavos: l.valor_centavos, data: l.data_competencia, status: l.status, statusRotulo: ROTULO_STATUS[l.status], origem: l.origem }));
   return {
-    fornecedor: { ...formaFornecedor(f), categoriaRotulo: ROTULO_CATEGORIA[f.categoria] },
+    fornecedor: { ...formaFornecedor(f), categoriaRotulo: (ROTULO_CATEGORIA[f.categoria] ?? f.categoria) },
     compras,
     lancamentos,
     totais: {
@@ -156,6 +157,7 @@ export function detalheFornecedor(db, id) {
 
 function contexto(db, modo, atual = null) {
   return {
+    categorias: categoriasFornecedorComExtras(db),
     modo,
     atual,
     nomeEmUso: (nome, excetoId) =>

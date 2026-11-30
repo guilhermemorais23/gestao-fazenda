@@ -1,4 +1,5 @@
 import express from "express";
+import { categoriasExtras, criarCategoria } from "./categorias.mjs";
 import { validarFiltros, validarFiltrosAnimais, hojeLocal } from "./regras.mjs";
 import { listarLotes, montarDashboard, montarFiltros } from "./dashboard.mjs";
 import { criarAnimal, editarAnimal, fichaAnimal, idsDeLotesELocais, listarAnimais, opcoesAnimais } from "./animais.mjs";
@@ -452,6 +453,17 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
     res.json(d);
   });
 
+  // "+ Nova categoria" nos campos Categoria (animal, produto, fornecedor, receita, despesa).
+  app.post("/api/categorias", soJson, lerJson, corpoObjeto, (req, res) => {
+    const r = criarCategoria(db, req.body, contexto(req));
+    if (!r.ok) {
+      res.status(r.status).json({ erro: r.erros.rotulo ?? CONFIRA, campos: r.erros, ...(r.categoria ? { categoria: r.categoria } : {}) });
+      return;
+    }
+    console.log(`[api] categoria nova: ${r.categoria.rotulo}`);
+    res.status(201).json({ categoria: r.categoria });
+  });
+
   app.post("/api/estoque/produtos", soJson, lerJson, corpoObjeto, (req, res) => {
     const r = criarProduto(db, req.body, contexto(req));
     if (!r.ok) {
@@ -515,7 +527,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
   // ---------- Financeiro, vendas e compras (Parte 7) ----------
 
   app.get("/api/financeiro", (req, res) => {
-    const v = validarFiltrosFinanceiro(req.query);
+    const v = validarFiltrosFinanceiro(req.query, [...categoriasExtras(db, "receita"), ...categoriasExtras(db, "despesa")].map((c) => c.valor));
     if (!v.ok) {
       res.status(400).json({ erro: v.erro });
       return;
@@ -610,7 +622,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
   });
 
   app.get("/api/fornecedores", (_req, res) => {
-    res.json({ ...listarFornecedores(db), ...opcoesFornecedores() });
+    res.json({ ...listarFornecedores(db), ...opcoesFornecedores(db) });
   });
 
   app.get("/api/fornecedores/:id", (req, res) => {
@@ -620,7 +632,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
       res.status(404).json(FORNECEDOR_NAO_ENCONTRADO);
       return;
     }
-    res.json({ ...d, ...opcoesFornecedores() });
+    res.json({ ...d, ...opcoesFornecedores(db) });
   });
 
   app.post("/api/fornecedores", soJson, lerJson, corpoObjeto, (req, res) => {

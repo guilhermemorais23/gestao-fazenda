@@ -1,6 +1,7 @@
 // Financeiro (Parte 7, spec 13): lista de lançamentos, resumo do período, receitas e despesas por
 // categoria, lançamento manual e edição. Nada é apagado: o lançamento manual errado é cancelado e
 // sai das contas. O automático (compra/venda) só muda status, pagamento e observação.
+import { categoriasLancamentoComExtras } from "./categorias.mjs";
 import { intervaloPeriodo } from "./regras.mjs";
 import {
   CATEGORIAS_DESPESA,
@@ -141,8 +142,8 @@ export function opcoesFinanceiro(db, hoje) {
   return {
     hoje,
     categorias: {
-      receita: CATEGORIAS_RECEITA.map((c) => ({ valor: c, rotulo: c, manual: !Object.hasOwn(CATEGORIAS_SO_AUTOMATICAS, c) })),
-      despesa: CATEGORIAS_DESPESA.map((c) => ({ valor: c, rotulo: c, manual: !Object.hasOwn(CATEGORIAS_SO_AUTOMATICAS, c) })),
+      receita: categoriasLancamentoComExtras(db).receita.map((c) => ({ valor: c, rotulo: c, manual: !Object.hasOwn(CATEGORIAS_SO_AUTOMATICAS, c) })),
+      despesa: categoriasLancamentoComExtras(db).despesa.map((c) => ({ valor: c, rotulo: c, manual: !Object.hasOwn(CATEGORIAS_SO_AUTOMATICAS, c) })),
     },
     status: STATUS_LANCAMENTO.map((s) => ({ ...s })),
     formas: FORMAS_PAGAMENTO.map((f) => ({ ...f })),
@@ -184,6 +185,7 @@ const forma = (l) => ({
 
 function contexto(db, modo, hoje, atual = null) {
   return {
+    categorias: categoriasLancamentoComExtras(db),
     modo,
     hoje,
     atual,
