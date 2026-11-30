@@ -3073,11 +3073,13 @@ a.paginacao-item:hover {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: rgb(255 255 255 / 0.12);
-  color: #b6e3a8;
+  width: 44px;
+  height: 40px;
+  color: #8cc084;
+}
+
+.menu-marca-texto {
+  display: grid;
 }
 
 .menu-lista,
@@ -3162,49 +3164,55 @@ a.paginacao-item:hover {
 
 .menu-ajuda {
   display: grid;
-  gap: 6px;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 2px;
   margin: 8px 14px 10px;
-  padding: 16px;
+  padding: 16px 14px 14px;
   border-radius: var(--raio-card);
-  background: rgb(255 255 255 / 0.08);
-  border: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(255 255 255 / 0.08);
 }
 
 .menu-ajuda-icone {
+  grid-row: span 2;
+  align-self: start;
   display: inline-grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.14);
-  color: #b6e3a8;
+  width: 26px;
+  height: 26px;
+  color: var(--menu-texto);
 }
 
 .menu-ajuda-titulo {
   font-weight: 700;
+  font-size: 0.95rem;
 }
 
 .menu-ajuda-texto {
-  font-size: 0.86rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
   color: var(--menu-suave);
 }
 
 .menu-ajuda-botao {
+  grid-column: 1 / -1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 42px;
-  margin-top: 6px;
-  border-radius: 10px;
-  background: #ffffff;
-  color: var(--menu-fundo);
+  margin-top: 12px;
+  border: 1px solid #5fae6b;
+  border-radius: 8px;
+  background: #1d6630;
+  color: var(--menu-texto);
   font-weight: 700;
   text-decoration: none;
 }
 
 .menu-ajuda-botao:hover {
-  background: #e9f5e5;
+  background: #23753a;
 }
 
 .menu-ajuda-botao-icone {
@@ -3623,12 +3631,12 @@ a.paginacao-item:hover {
   }
 
   .barra-topo {
-    padding: 10px clamp(20px, 2.5vw, 36px);
+    padding: 10px clamp(20px, 2vw, 28px);
     gap: 16px;
   }
 
   .conteudo {
-    padding: 28px clamp(20px, 2.5vw, 36px) 56px;
+    padding: 22px clamp(20px, 2vw, 28px) 48px;
   }
 
   /* Recolhida: só os ícones (o nome fica para o leitor de tela e no title). */
@@ -3688,7 +3696,7 @@ a.paginacao-item:hover {
 
 /* ---------- Visão geral ---------- */
 .visao {
-  gap: 22px;
+  gap: 16px;
 }
 
 .dashboard:has(.filtros[data-pendente]) :is(.grade-resumo, .grade-visao) {
@@ -3800,17 +3808,19 @@ a.paginacao-item:hover {
 @container conteudo (min-width: 1000px) {
   .grade-resumo {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 18px;
   }
 }
 
 .vg-card {
   container: vgcard / inline-size;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* Valor sem quebra; a pílula e o "vs. período anterior" ficam com o que sobra (a legenda
+     quebra em duas linhas antes de o valor apertar). */
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
-  gap: 14px;
-  padding: 18px;
+  gap: 12px;
+  min-height: 92px;
+  padding: 14px 16px;
   background: var(--superficie);
   border: 1px solid var(--borda);
   border-radius: var(--raio-card);
@@ -3834,8 +3844,8 @@ a.paginacao-item:hover {
 .vg-card-icone {
   display: inline-grid;
   place-items: center;
-  width: 50px;
-  height: 50px;
+  width: 46px;
+  height: 46px;
   border-radius: 12px;
 }
 
@@ -3866,17 +3876,22 @@ a.paginacao-item:hover {
 }
 
 .vg-card-titulo {
-  font-size: 0.92rem;
-  font-weight: 600;
-  color: var(--texto-suave);
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--texto);
 }
 
 .vg-card-valor {
   font-family: var(--fonte-titulo);
   font-weight: 700;
-  font-size: 1.55rem;
+  font-size: clamp(1.25rem, 9cqi, 1.6rem);
   line-height: 1.15;
   white-space: nowrap;
+}
+
+.vg-card-unidade {
+  font-size: 0.78em;
+  font-weight: 600;
 }
 
 .vg-card-valor[data-negativo] {
@@ -3886,23 +3901,33 @@ a.paginacao-item:hover {
 .variacao {
   display: inline-grid;
   justify-items: end;
-  gap: 4px;
+  gap: 6px;
 }
 
 .variacao-legenda {
-  font-size: 0.74rem;
+  font-size: 0.68rem;
+  line-height: 1.25;
   color: var(--texto-suave);
-  white-space: nowrap;
+  text-align: right;
+}
+
+.vg-card .variacao {
+  justify-self: end;
 }
 
 /* Card estreito: a pílula desce para baixo do valor. */
-@container vgcard (max-width: 290px) {
+@container vgcard (max-width: 200px) {
   .vg-card .variacao {
     grid-column: 2 / -1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-self: start;
     gap: 6px;
+  }
+
+  .vg-card .variacao-legenda {
+    text-align: left;
   }
 }
 
@@ -3933,20 +3958,20 @@ a.paginacao-item:hover {
   color: var(--texto-suave);
 }
 
-/* Painéis brancos */
+/* Painéis brancos (proporções da imagem aprovada: rosca 1 : peso 1,8; dinheiro 1 : alertas 1). */
 .grade-visao {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: 16px;
 }
 
 @container conteudo (min-width: 1000px) {
   .grade-visao-1 {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
   }
 
   .grade-visao-2 {
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 
@@ -3955,9 +3980,9 @@ a.paginacao-item:hover {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 16px;
+  gap: 14px;
   min-width: 0;
-  padding: 20px;
+  padding: 16px 18px;
   background: var(--superficie);
   border: 1px solid var(--borda);
   border-radius: var(--raio-card);
@@ -3965,7 +3990,16 @@ a.paginacao-item:hover {
 }
 
 .vg-painel h2 {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
+}
+
+.vg-painel .link-acao {
+  color: var(--destaque);
+  text-decoration: none;
+}
+
+.vg-painel .link-acao:hover {
+  text-decoration: underline;
 }
 
 .vg-painel-topo {
@@ -4000,30 +4034,31 @@ a.paginacao-item:hover {
 }
 
 /* Rosca */
+/* Três verdes, do escuro ao claro, como na imagem aprovada; a legenda traz os números. */
 .cor-especie-bovino {
-  --cor: #2f7a3d;
+  --cor: #1f6b30;
 }
 
 .cor-especie-ovino {
-  --cor: #8cc084;
+  --cor: #5cbf6a;
 }
 
 .cor-especie-equino {
-  --cor: #d9a441;
+  --cor: #a8dca0;
 }
 
 .cor-especie-outra {
-  --cor: #9fb3a3;
+  --cor: #cfe7c9;
 }
 
 .rosca {
   display: grid;
-  grid-template-columns: minmax(0, 210px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
   align-items: center;
-  gap: 24px;
+  gap: 22px;
 }
 
-@container painel (max-width: 440px) {
+@container painel (max-width: 320px) {
   .rosca {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
@@ -4034,10 +4069,19 @@ a.paginacao-item:hover {
   }
 }
 
+/* A rosca fica no meio do espaço que sobra quando o painel do peso é mais alto. */
+.vg-painel:has(> .rosca) {
+  grid-template-rows: auto 1fr;
+}
+
+.vg-painel > .rosca {
+  align-self: center;
+}
+
 .rosca-svg {
   display: block;
   width: 100%;
-  max-width: 210px;
+  max-width: 160px;
   height: auto;
 }
 
@@ -4063,7 +4107,7 @@ a.paginacao-item:hover {
 
 .rosca-lado {
   display: grid;
-  gap: 14px;
+  gap: 18px;
 }
 
 .rosca-legenda {
@@ -4079,10 +4123,11 @@ a.paginacao-item:hover {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
+  font-size: 0.92rem;
 }
 
 .rosca-legenda-nome {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .rosca-legenda-num {
@@ -4096,7 +4141,7 @@ a.paginacao-item:hover {
 }
 
 .rosca-link {
-  justify-self: start;
+  justify-self: end;
 }
 
 .bolinha {
@@ -4133,11 +4178,35 @@ a.paginacao-item:hover {
 }
 
 /* Linha com área */
+.grafico-area {
+  container: grafico-area / inline-size;
+  position: relative;
+}
+
+.grafico-area .grafico-eixo-texto {
+  font-size: 14px;
+}
+
 .grafico-area-svg {
   display: block;
   width: 100%;
   height: auto;
   overflow: visible;
+}
+
+/* Celular: troca para o desenho estreito (mais alto, letra do eixo legível). */
+.grafico-area-estreito {
+  display: none;
+}
+
+@container grafico-area (max-width: 480px) {
+  .grafico-area-largo {
+    display: none;
+  }
+
+  .grafico-area-estreito {
+    display: block;
+  }
 }
 
 .serie-verde {
@@ -4180,8 +4249,7 @@ a.paginacao-item:hover {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--grade);
+  padding: 7px 0;
 }
 
 .alerta-dia:first-child {
@@ -4196,9 +4264,9 @@ a.paginacao-item:hover {
 .alerta-dia-icone {
   display: inline-grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 11px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
 }
 
 .alerta-dia-texto {
@@ -4208,12 +4276,14 @@ a.paginacao-item:hover {
 }
 
 .alerta-dia-titulo {
+  font-size: 0.92rem;
   font-weight: 700;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .alerta-dia-quando {
-  font-size: 0.86rem;
+  font-size: 0.8rem;
   color: var(--texto-suave);
 }
 
@@ -4236,14 +4306,10 @@ a.paginacao-item:hover {
 }
 
 .assunto-tarefa,
-.assunto-pesagem {
+.assunto-pesagem,
+.assunto-manejo {
   background: var(--destaque-fundo);
   color: var(--destaque);
-}
-
-.assunto-manejo {
-  background: #e4ecf8;
-  color: #34558f;
 }
 
 .assunto-reproducao {
@@ -4267,9 +4333,16 @@ a.paginacao-item:hover {
   }
 }
 
-/* Ações rápidas: 2 por linha no celular, 3 no tablet, 6 em linha no PC. */
+/* Ações rápidas, fora de cartão (como na imagem): título e uma fileira de botões com o ícone
+   à esquerda. 2 por linha no celular, 3 no tablet, 6 em linha no PC. */
+.acoes-secao {
+  container: painel / inline-size;
+  display: grid;
+  gap: 12px;
+}
+
 .acoes-secao h2 {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
 }
 
 .acoes-rapidas {
@@ -4287,30 +4360,45 @@ a.paginacao-item:hover {
   }
 }
 
+/* PC: uma fileira só, cada botão do tamanho do texto e esticado até a borda. */
 @container painel (min-width: 940px) {
   .acoes-rapidas[data-quantas="6"] {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    display: flex;
+  }
+
+  .acoes-rapidas[data-quantas="6"] > li {
+    flex: 1 1 auto;
+  }
+
+  .acoes-rapidas[data-quantas="6"] .acao-rapida {
+    padding-inline: 14px;
+    white-space: nowrap;
   }
 }
 
 .acao-rapida {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   height: 100%;
-  min-height: 88px;
-  padding: 14px 10px;
+  min-height: 56px;
+  padding: 10px 12px;
   border: 1px solid var(--borda);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--superficie);
+  box-shadow: var(--sombra-card);
   color: var(--texto);
+  font-size: 0.92rem;
   font-weight: 600;
-  line-height: 1.25;
-  text-align: center;
+  line-height: 1.2;
+  text-align: left;
   text-decoration: none;
   transition: border-color 0.15s, background 0.15s;
+}
+
+.acao-rapida .icone {
+  flex: none;
 }
 
 .acao-rapida .icone {

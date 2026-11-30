@@ -35,10 +35,7 @@ export default function PainelAlertasDoDia({ alertas }: { alertas: Alerta[] | nu
                 </span>
                 <span className="alerta-dia-texto">
                   <span className="alerta-dia-titulo">{t.titulo}</span>
-                  <span className="alerta-dia-quando">
-                    {t.urgente ? <span aria-hidden="true">! </span> : null}
-                    {subtituloDoAlerta(a)}
-                  </span>
+                  <span className="alerta-dia-quando">{subtituloDoAlerta(a)}</span>
                 </span>
                 <span className={`etiqueta-assunto assunto-${e.chave}`}>{e.rotulo}</span>
               </li>

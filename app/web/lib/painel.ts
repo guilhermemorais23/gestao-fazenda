@@ -28,6 +28,7 @@ export type NomeIcone =
   | "relatorio"
   | "configuracoes"
   | "ajuda"
+  | "suporte"
   | "busca"
   | "sino"
   | "seta-baixo"
@@ -282,7 +283,7 @@ export const ACOES_RAPIDAS: readonly AcaoRapida[] = [
   { rotulo: "Registrar manejo", href: "/manejo/sanidade/novo", icone: "seringa", soAdmin: false },
   // Administrador: entrada (compra) de estoque; o Campo não lança entrada, então vai para o consumo.
   { rotulo: "Movimentar estoque", href: "/estoque/entrada", icone: "estoque", soAdmin: false },
-  { rotulo: "Novo animal", href: "/animais/novo", icone: "mais", soAdmin: true },
+  { rotulo: "Novo animal", href: "/animais/novo", icone: "bovino", soAdmin: true },
   { rotulo: "Criar lote", href: "/lotes/novo", icone: "lote", soAdmin: true },
   { rotulo: "Lançar financeiro", href: "/financeiro/novo", icone: "dinheiro", soAdmin: true },
 ];

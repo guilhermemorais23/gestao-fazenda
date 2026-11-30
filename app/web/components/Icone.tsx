@@ -150,6 +150,14 @@ const DESENHOS: Record<NomeIcone, ReactNode> = {
       <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6v.3M12 17v.01" />
     </>
   ),
+  suporte: (
+    <>
+      <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
+      <rect x="3" y="13" width="4" height="6" rx="1.5" />
+      <rect x="17" y="13" width="4" height="6" rx="1.5" />
+      <path d="M19 19c0 1.5-1.5 2.5-4 2.5h-2" />
+    </>
+  ),
   busca: (
     <>
       <circle cx="11" cy="11" r="6.5" />
@@ -173,9 +181,10 @@ const DESENHOS: Record<NomeIcone, ReactNode> = {
   ),
   colinas: (
     <>
-      <path d="M2.5 19c3-5.5 6-8 9-8s6 2.5 10 8" />
-      <path d="M8 19c2.5-3 4.5-4.5 7-4.5 2 0 3.5 1 5 2.5" />
-      <circle cx="17" cy="6.5" r="2.5" />
+      <path d="M2 18.5c3.5-4.5 7-6.5 10-6.5s6.5 2 10 6.5" />
+      <path d="M2 21c4-3 7.5-4.2 10.5-4.2 3.2 0 6.3 1.2 9.5 4.2" />
+      <path d="M7.5 12.2a4.5 4.5 0 0 1 9 0" />
+      <path d="M12 4.5v2M6.3 7.2l1.3 1.3M17.7 7.2l-1.3 1.3M3.8 11.5h1.8M18.4 11.5h1.8" />
     </>
   ),
   sair: (

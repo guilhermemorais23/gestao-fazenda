@@ -97,9 +97,11 @@ export default function Shell({ versao, usuario = null, alertasNovos = null, chi
         <div className="menu-marca">
           <Link href="/" className="menu-marca-link" onClick={fecharGaveta}>
             <span className="menu-logo">
-              <Icone nome="colinas" tamanho={24} />
+              <Icone nome="colinas" tamanho={40} />
             </span>
-            <span className="menu-texto menu-marca-texto">Fazenda Horizonte</span>
+            <span className="menu-texto menu-marca-texto">
+              <span>Fazenda</span> <span>Horizonte</span>
+            </span>
           </Link>
           {aberto ? (
             <button type="button" className="botao-icone menu-fechar" aria-label="Fechar o menu" onClick={() => { fecharGaveta(); botaoRef.current?.focus(); }}>
@@ -133,7 +135,7 @@ export default function Shell({ versao, usuario = null, alertasNovos = null, chi
 
         <div className="menu-ajuda">
           <span className="menu-ajuda-icone">
-            <Icone nome="ajuda" tamanho={22} />
+            <Icone nome="suporte" tamanho={24} />
           </span>
           <p className="menu-ajuda-titulo">Precisa de ajuda?</p>
           <p className="menu-ajuda-texto">Acesse a documentação ou fale com o suporte.</p>

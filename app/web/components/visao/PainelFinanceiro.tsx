@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { moeda } from "../../lib/formato.ts";
+import { reaisInteiros } from "../../lib/painel.ts";
 import type { Agrupamento, Variacao } from "../../lib/painel.ts";
 import type { PontoFinanceiroTopo } from "../../lib/tipos.ts";
 import Cartao from "./Cartao";
@@ -46,11 +47,11 @@ export default function PainelFinanceiro({ opcoes, receitas, despesas, variacao 
       <ul className="legenda-totais">
         <li>
           <span className="bolinha bolinha-verde" aria-hidden="true" />
-          Receitas <strong>{moeda(receitas)}</strong>
+          Receitas <strong>{reaisInteiros(receitas)}</strong>
         </li>
         <li>
           <span className="bolinha bolinha-vermelha" aria-hidden="true" />
-          Despesas <strong>{moeda(despesas)}</strong>
+          Despesas <strong>{reaisInteiros(despesas)}</strong>
         </li>
       </ul>
       {pontos.length ? (
@@ -58,6 +59,8 @@ export default function PainelFinanceiro({ opcoes, receitas, despesas, variacao 
           rotulos={pontos.map((p) => p.rotulo)}
           formato="moeda"
           doZero
+          largura={520}
+          altura={210}
           series={[
             { chave: "receitas", nome: "Receitas", cor: "verde", valores: pontos.map((p) => p.receitasCentavos) },
             { chave: "despesas", nome: "Despesas", cor: "vermelho", valores: pontos.map((p) => p.despesasCentavos) },
