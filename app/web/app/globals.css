@@ -3518,3 +3518,305 @@ body:not([data-perfil="administrador"])[data-perfil] .so-admin {
   height: 36px;
   border-radius: 9px;
 }
+
+/* ---------- Animais v2 (plano 2026-11-30) ---------- */
+/* Cabeçalho com ícone, abas por espécie (D7), filtros em linha no notebook, tabela com
+   ícone da espécie (D3) e GMD (D6), cartões no celular/tablet e paginação numerada. */
+
+.cabecalho-animais {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.cabecalho-animais .kpi-icone {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+}
+
+.cabecalho-subtitulo {
+  margin: 4px 0 0;
+  color: var(--texto-suave);
+}
+
+/* Abas-pílula por espécie, com a contagem */
+.abas-especie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aba-especie {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px 6px 16px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.aba-especie:hover {
+  border-color: var(--folha);
+}
+
+.aba-especie[aria-pressed="true"] {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: var(--superficie);
+}
+
+.aba-especie:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.aba-especie-num {
+  min-width: 2em;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+  font-family: var(--fonte-dado);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.aba-especie[aria-pressed="true"] .aba-especie-num {
+  background: var(--superficie);
+}
+
+/* Filtros: no celular, a busca em cima e os selects em 2 colunas (as duas linhas viram uma
+   grade só); a partir de 900 px, busca larga + Lote, Categoria, Status e Limpar numa linha,
+   e Sexo, Local e Ordenar numa segunda linha compacta. */
+.animais-v2-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+
+.animais-v2-linha1,
+.animais-v2-linha2 {
+  display: contents;
+}
+
+.animais-v2-campos .filtro {
+  max-width: none;
+  min-width: 0;
+}
+
+.animais-v2-campos .busca-animais {
+  grid-column: 1 / -1;
+  max-width: none;
+}
+
+.filtros-limpar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@container conteudo (min-width: 900px) {
+  .animais-v2-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .animais-v2-linha1 {
+    display: grid;
+    grid-template-columns: minmax(260px, 2.2fr) repeat(3, minmax(120px, 1fr)) auto;
+    align-items: end;
+    gap: 12px;
+  }
+
+  .animais-v2-linha1 > .busca-animais,
+  .animais-v2-linha1 > .filtros-limpar {
+    grid-column: auto;
+  }
+
+  .animais-v2-linha2 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px;
+  }
+
+  .animais-v2-linha2 .filtro {
+    flex: 0 1 190px;
+  }
+}
+
+/* Tabela */
+.tabela-animais-v2 th,
+.tabela-animais-v2 td {
+  padding: 10px 8px;
+}
+
+.tabela-animais-v2 thead th {
+  background: color-mix(in srgb, var(--fundo) 60%, var(--superficie));
+}
+
+.tabela-animais-v2 thead th:first-child {
+  border-top-left-radius: var(--raio);
+}
+
+.tabela-animais-v2 thead th:last-child {
+  border-top-right-radius: var(--raio);
+}
+
+.animal-celula {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.animal-icone {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.animal-textos {
+  display: grid;
+  min-width: 0;
+}
+
+.animal-sub {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.etiqueta-categoria {
+  display: inline-block;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.gmd {
+  white-space: nowrap;
+}
+
+.gmd[data-sinal="positivo"] {
+  color: var(--destaque);
+  font-weight: 600;
+}
+
+.gmd[data-sinal="negativo"] {
+  color: var(--alerta-texto);
+  font-weight: 600;
+}
+
+.ultima-pesagem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.ultima-pesagem .icone {
+  color: var(--texto-suave);
+}
+
+.tabela-animais-v2 .acoes-linha {
+  justify-content: center;
+}
+
+.botao-icone {
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+
+/* Cartões (celular e tablet) */
+.animais-v2 .cartao-topo {
+  flex-wrap: nowrap;
+}
+
+.animais-v2 .cartao-topo .animal-textos {
+  flex: 1 1 auto;
+}
+
+.cartao-numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--fundo);
+}
+
+.cartao-numeros dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+.cartao-numeros dd {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Paginação numerada */
+.paginacao-numeros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paginacao-item {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--superficie);
+  color: var(--texto);
+  font-family: var(--fonte-dado);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a.paginacao-item:hover {
+  border-color: var(--folha);
+  background: var(--destaque-fundo);
+}
+
+.paginacao-item[aria-current="page"] {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: var(--superficie);
+}
+
+.paginacao-item[data-desligado] {
+  visibility: hidden;
+}
+
+.paginacao-buraco {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 44px;
+  color: var(--texto-suave);
+}

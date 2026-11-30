@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { buscarAnimais, buscarOpcoesAnimais } from "../../lib/api.ts";
-import { contagemAnimais, lerFiltrosAnimais } from "../../lib/animais.ts";
+import { contagemAnimais, contagemPorEspecie, lerFiltrosAnimais } from "../../lib/animais.ts";
+import { hrefCsv } from "../../lib/manejo.ts";
 import type { ParametrosUrl } from "../../lib/filtros.ts";
 import FiltrosAnimais from "../../components/animais/FiltrosAnimais";
 import TabelaAnimais from "../../components/animais/TabelaAnimais";
 import Paginacao from "../../components/Paginacao";
 import { paginar } from "../../lib/paginacao.ts";
 import BotaoVoltar from "../../components/BotaoVoltar";
+import Icone from "../../components/Icone";
 
 export const metadata: Metadata = { title: "Animais — Fazenda Horizonte" };
 
@@ -32,26 +34,44 @@ export default async function Animais({ searchParams }: { searchParams: Promise<
     : null;
   const filtros = lerFiltrosAnimais(params, ctx);
   const lista = opcoes ? await buscarAnimais(filtros) : null;
+  // Abas por espécie (D7): a contagem usa os mesmos filtros, menos a espécie. Sem espécie
+  // escolhida, a própria lista serve; com espécie, uma 2ª busca sem ela.
+  const semEspecie = lista && filtros.especie !== null ? await buscarAnimais({ ...filtros, especie: null }) : lista;
+  const contagem = semEspecie ? contagemPorEspecie(semEspecie.itens) : null;
 
   return (
     <div className="pagina pagina-animais">
       <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-linha">
-          <div className="cabecalho-titulo">
-            <h1>Animais</h1>
-            <span className="selo">DADOS FICTÍCIOS</span>
+          <div className="cabecalho-animais">
+            <span className="kpi-icone" aria-hidden="true">
+              <Icone nome="rebanho" tamanho={24} />
+            </span>
+            <div>
+              <div className="cabecalho-titulo">
+                <h1>Animais</h1>
+                <span className="selo">DADOS FICTÍCIOS</span>
+              </div>
+              <p className="cabecalho-subtitulo">Gerencie o rebanho da fazenda</p>
+            </div>
           </div>
           <div className="acoes-cabecalho">
-            <Link href="/animais/entrada" className="botao botao-principal so-admin">
+            {/* Inventário em CSV: link fixo (sem dado da pessoa na URL); o Campo também pode. */}
+            <a href={hrefCsv("inventario")} className="botao botao-secundario" download>
+              <Icone nome="download" tamanho={18} />
+              Exportar CSV
+            </a>
+            <Link href="/animais/entrada" className="botao botao-secundario so-admin">
               Nova entrada
             </Link>
-            <Link href="/animais/novo" className="botao botao-secundario so-admin">
-              Novo animal
+            <Link href="/animais/novo" className="botao botao-principal so-admin">
+              <Icone nome="mais" tamanho={18} />
+              Cadastrar animal
             </Link>
           </div>
         </div>
-        <FiltrosAnimais opcoes={opcoes} atuais={filtros} />
+        <FiltrosAnimais opcoes={opcoes} atuais={filtros} contagem={contagem} />
       </header>
 
       {lista === null ? (
@@ -74,7 +94,7 @@ export default async function Animais({ searchParams }: { searchParams: Promise<
               return (
                 <>
                   <TabelaAnimais itens={p.itens} />
-                  <Paginacao p={p} base="/animais" params={params} />
+                  <Paginacao p={p} base="/animais" params={params} sempreMostrando />
                 </>
               );
             })()

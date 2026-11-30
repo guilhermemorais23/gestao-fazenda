@@ -5,7 +5,7 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LIMITE_BUSCA, ROTULO_ESPECIE, queryDosFiltros, trocarFiltroAnimais } from "../../lib/animais.ts";
-import type { CampoFiltroAnimais, FiltrosAnimais } from "../../lib/animais.ts";
+import type { CampoFiltroAnimais, ContagemEspecie, FiltrosAnimais } from "../../lib/animais.ts";
 import type { OpcoesAnimais } from "../../lib/tipos.ts";
 
 type Props = {
@@ -13,7 +13,16 @@ type Props = {
   opcoes: OpcoesAnimais | null;
   /** Filtros que a página leu da URL. */
   atuais: FiltrosAnimais;
+  /** Quantos animais de cada espécie com os outros filtros (abas); null = sem lista. */
+  contagem: ContagemEspecie | null;
 };
+
+const ABAS = [
+  { valor: "", chave: "todos", rotulo: "Todos" },
+  { valor: "bovino", chave: "bovino", rotulo: "Bovinos" },
+  { valor: "ovino", chave: "ovino", rotulo: "Ovinos" },
+  { valor: "equino", chave: "equino", rotulo: "Equinos" },
+] as const;
 
 const ESPERA_BUSCA_MS = 350;
 
@@ -36,7 +45,7 @@ const STATUS = [
 
 // Mesmo padrão do Dashboard: mudar um select muda a URL na hora (sem "Aplicar") e a página
 // do servidor busca a lista nova. A busca espera a pessoa parar de digitar (ou o Enter).
-export default function FiltrosAnimais({ opcoes, atuais }: Props) {
+export default function FiltrosAnimais({ opcoes, atuais, contagem }: Props) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
   const [mostrado, mostrar] = useOptimistic(atuais);
@@ -111,143 +120,147 @@ export default function FiltrosAnimais({ opcoes, atuais }: Props) {
   const filtrado = queryDosFiltros({ ...mostrado, ordem: "codigo", dir: "asc" }) !== "";
 
   return (
-    <div className="filtros-animais" data-pendente={pendente || undefined}>
-      <form role="search" className="busca-animais" onSubmit={aoEnviar}>
-        {/* "Atualizando…" fica na linha do rótulo: não ocupa altura própria e não empurra a lista. */}
-        <div className="busca-topo">
-          <label htmlFor="busca-animal">Buscar por código, brinco ou nome</label>
-          <p className="filtros-status" aria-live="polite">
-            {pendente ? "Atualizando…" : ""}
-          </p>
-        </div>
-        <div className="busca-linha">
-          <input
-            id="busca-animal"
-            type="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            maxLength={LIMITE_BUSCA}
-            placeholder="Ex.: BOI-012, BR-0030, Trovão"
-            value={texto}
-            disabled={desligado}
-            onChange={(e) => digitar(e.target.value)}
-          />
-          <button type="submit" className="botao botao-secundario" disabled={desligado}>
-            Buscar
-          </button>
-        </div>
-      </form>
-
-      <div className="filtros filtros-lista" role="group" aria-label="Filtros da lista">
-        <div className="filtro">
-          <label htmlFor="filtro-especie">Espécie</label>
-          <select id="filtro-especie" value={mostrado.especie ?? ""} disabled={desligado} onChange={(e) => trocar("especie", e.target.value)}>
-            <option value="">Todas</option>
-            {especies.map((e) => (
-              <option key={e.valor} value={e.valor}>
-                {e.rotulo}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filtro">
-          <label htmlFor="filtro-sexo">Sexo</label>
-          <select id="filtro-sexo" value={mostrado.sexo ?? ""} disabled={desligado} onChange={(e) => trocar("sexo", e.target.value)}>
-            <option value="">Todos</option>
-            <option value="M">Macho</option>
-            <option value="F">Fêmea</option>
-          </select>
-        </div>
-        <div className="filtro">
-          <label htmlFor="filtro-categoria">Categoria</label>
-          <select
-            id="filtro-categoria"
-            value={mostrado.categoria ?? ""}
-            disabled={desligado}
-            onChange={(e) => trocar("categoria", e.target.value)}
-          >
-            <option value="">Todas</option>
-            {categorias.map((g) => (
-              <optgroup key={g.especie} label={ROTULO_ESPECIE[g.especie]}>
-                {g.itens.map((c) => (
-                  <option key={c.valor} value={c.valor}>
-                    {c.rotulo}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
-        <div className="filtro">
-          <label htmlFor="filtro-lote">Lote</label>
-          <select
-            id="filtro-lote"
-            value={mostrado.lote === null ? "" : String(mostrado.lote)}
-            disabled={desligado}
-            onChange={(e) => trocar("lote", e.target.value)}
-          >
-            <option value="">Todos</option>
-            <option value="sem">Sem lote</option>
-            {lotes.map((l) => (
-              <option key={l.id} value={String(l.id)}>
-                {l.nome}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filtro">
-          <label htmlFor="filtro-local">Local</label>
-          <select
-            id="filtro-local"
-            value={mostrado.local === null ? "" : String(mostrado.local)}
-            disabled={desligado}
-            onChange={(e) => trocar("local", e.target.value)}
-          >
-            <option value="">Todos</option>
-            {(opcoes?.locais ?? []).map((l) => (
-              <option key={l.id} value={String(l.id)}>
-                {l.nome}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filtro">
-          <label htmlFor="filtro-status">Status</label>
-          <select id="filtro-status" value={mostrado.status} disabled={desligado} onChange={(e) => trocar("status", e.target.value)}>
-            {STATUS.map((s) => (
-              <option key={s.valor} value={s.valor}>
-                {s.rotulo}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filtro">
-          <label htmlFor="filtro-ordem">Ordenar por</label>
-          <select
-            id="filtro-ordem"
-            value={`${mostrado.ordem}-${mostrado.dir}`}
-            disabled={desligado}
-            onChange={(e) => {
-              const [ordem, dir] = e.target.value.split("-");
-              ir(trocarFiltroAnimais(trocarFiltroAnimais({ ...mostrado, q: qEnviado }, "ordem", ordem), "dir", dir));
-            }}
-          >
-            {ORDENS.map((o) => (
-              <option key={o.valor} value={o.valor}>
-                {o.rotulo}
-              </option>
-            ))}
-          </select>
-        </div>
+    <div className="filtros-animais animais-v2-filtros" data-pendente={pendente || undefined}>
+      {/* D7: as abas por espécie fazem o papel do select Espécie (mesmo caminho: trocar("especie")). */}
+      <div className="abas-especie" role="group" aria-label="Espécie">
+        {ABAS.filter((a) => a.valor === "" || desligado || especies.some((e) => e.valor === a.valor)).map((a) => {
+          const ativa = (mostrado.especie ?? "") === a.valor;
+          return (
+            <button key={a.chave} type="button" className="aba-especie" aria-pressed={ativa} disabled={desligado} onClick={() => trocar("especie", a.valor)}>
+              {a.rotulo}
+              {contagem ? <span className="aba-especie-num">{contagem[a.chave]}</span> : null}
+            </button>
+          );
+        })}
       </div>
 
-      {filtrado && !desligado ? (
-        <div className="filtros-rodape">
-          <Link href="/animais" className="link-acao" scroll={false}>
-            Limpar filtros
-          </Link>
+      <div className="animais-v2-campos" role="group" aria-label="Filtros da lista">
+        <div className="animais-v2-linha1">
+          <form role="search" className="busca-animais" onSubmit={aoEnviar}>
+            {/* "Atualizando…" fica na linha do rótulo: não ocupa altura própria e não empurra a lista. */}
+            <div className="busca-topo">
+              <label htmlFor="busca-animal">Buscar por brinco, código ou nome</label>
+              <p className="filtros-status" aria-live="polite">
+                {pendente ? "Atualizando…" : ""}
+              </p>
+            </div>
+            <div className="busca-linha">
+              <input
+                id="busca-animal"
+                type="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                maxLength={LIMITE_BUSCA}
+                placeholder="Ex.: BOI-012, BR-0030, Trovão"
+                value={texto}
+                disabled={desligado}
+                onChange={(e) => digitar(e.target.value)}
+              />
+              <button type="submit" className="botao botao-secundario" disabled={desligado}>
+                Buscar
+              </button>
+            </div>
+          </form>
+          <div className="filtro">
+            <label htmlFor="filtro-lote">Lote</label>
+            <select
+              id="filtro-lote"
+              value={mostrado.lote === null ? "" : String(mostrado.lote)}
+              disabled={desligado}
+              onChange={(e) => trocar("lote", e.target.value)}
+            >
+              <option value="">Todos</option>
+              <option value="sem">Sem lote</option>
+              {lotes.map((l) => (
+                <option key={l.id} value={String(l.id)}>
+                  {l.nome}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="filtro">
+            <label htmlFor="filtro-categoria">Categoria</label>
+            <select
+              id="filtro-categoria"
+              value={mostrado.categoria ?? ""}
+              disabled={desligado}
+              onChange={(e) => trocar("categoria", e.target.value)}
+            >
+              <option value="">Todas</option>
+              {categorias.map((g) => (
+                <optgroup key={g.especie} label={ROTULO_ESPECIE[g.especie]}>
+                  {g.itens.map((c) => (
+                    <option key={c.valor} value={c.valor}>
+                      {c.rotulo}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+          <div className="filtro">
+            <label htmlFor="filtro-status">Status</label>
+            <select id="filtro-status" value={mostrado.status} disabled={desligado} onChange={(e) => trocar("status", e.target.value)}>
+              {STATUS.map((s) => (
+                <option key={s.valor} value={s.valor}>
+                  {s.rotulo}
+                </option>
+              ))}
+            </select>
+          </div>
+          {filtrado && !desligado ? (
+            <div className="filtros-limpar">
+              <Link href="/animais" className="link-acao" scroll={false}>
+                Limpar filtros
+              </Link>
+            </div>
+          ) : null}
         </div>
-      ) : null}
+        <div className="animais-v2-linha2">
+          <div className="filtro">
+            <label htmlFor="filtro-sexo">Sexo</label>
+            <select id="filtro-sexo" value={mostrado.sexo ?? ""} disabled={desligado} onChange={(e) => trocar("sexo", e.target.value)}>
+              <option value="">Todos</option>
+              <option value="M">Macho</option>
+              <option value="F">Fêmea</option>
+            </select>
+          </div>
+          <div className="filtro">
+            <label htmlFor="filtro-local">Local</label>
+            <select
+              id="filtro-local"
+              value={mostrado.local === null ? "" : String(mostrado.local)}
+              disabled={desligado}
+              onChange={(e) => trocar("local", e.target.value)}
+            >
+              <option value="">Todos</option>
+              {(opcoes?.locais ?? []).map((l) => (
+                <option key={l.id} value={String(l.id)}>
+                  {l.nome}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="filtro">
+            <label htmlFor="filtro-ordem">Ordenar por</label>
+            <select
+              id="filtro-ordem"
+              value={`${mostrado.ordem}-${mostrado.dir}`}
+              disabled={desligado}
+              onChange={(e) => {
+                const [ordem, dir] = e.target.value.split("-");
+                ir(trocarFiltroAnimais(trocarFiltroAnimais({ ...mostrado, q: qEnviado }, "ordem", ordem), "dir", dir));
+              }}
+            >
+              {ORDENS.map((o) => (
+                <option key={o.valor} value={o.valor}>
+                  {o.rotulo}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
