@@ -3,10 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { agruparResultados, hrefSeguro, lerResultados, moverSelecao, termoDaBusca } from "../lib/busca.ts";
 
-test("termo: aparado, mínimo de 2 letras e no máximo 80", () => {
+test("termo: aparado, mínimo de 2 letras e no máximo 60", () => {
   assert.equal(termoDaBusca(" b"), null);
   assert.equal(termoDaBusca("  boi "), "boi");
-  assert.equal(termoDaBusca("x".repeat(200))?.length, 80);
+  assert.equal(termoDaBusca("x".repeat(200))?.length, 60);
 });
 
 test("href: só caminho interno", () => {

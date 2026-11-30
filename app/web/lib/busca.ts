@@ -2,7 +2,7 @@
 import type { ResultadoBusca, TipoResultadoBusca } from "./tipos.ts";
 
 export const MINIMO_BUSCA = 2;
-export const MAXIMO_BUSCA = 80;
+export const MAXIMO_BUSCA = 60;
 
 export const ROTULO_TIPO_BUSCA: Record<TipoResultadoBusca, string> = {
   animal: "Animais",

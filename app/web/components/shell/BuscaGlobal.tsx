@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent as TeclaReact } from "react";
-import { agruparResultados, lerResultados, moverSelecao, termoDaBusca } from "../../lib/busca.ts";
+import { MAXIMO_BUSCA, agruparResultados, lerResultados, moverSelecao, termoDaBusca } from "../../lib/busca.ts";
 import type { ResultadoBusca } from "../../lib/tipos.ts";
 import Icone from "../Icone";
 
@@ -160,7 +160,7 @@ export default function BuscaGlobal() {
           aria-activedescendant={mostrarLista && ativo >= 0 ? idOpcao(ativo) : undefined}
           placeholder="Buscar animal, lote, produto ou movimentação..."
           autoComplete="off"
-          maxLength={80}
+          maxLength={MAXIMO_BUSCA}
           value={texto}
           onChange={(e) => buscar(e.target.value)}
           onFocus={() => setAbertaEm(pathname)}
