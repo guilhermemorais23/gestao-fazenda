@@ -190,7 +190,7 @@ export default function TabelaAnimais({ itens, filtros, perfil, rodape }: Props)
                 <td className="col-caixa">{caixaAnimal(a)}</td>
                 <th scope="row">
                   <span className="animal-celula">
-                    <AvatarAnimal especie={a.especie} raca={a.raca} codigo={a.codigo} />
+                    <AvatarAnimal especie={a.especie} raca={a.raca} codigo={a.codigo} tamanho={36} />
                     <span className="animal-textos">
                       <Link href={ficha(a.codigo)} className="codigo-animal">
                         {a.codigo}

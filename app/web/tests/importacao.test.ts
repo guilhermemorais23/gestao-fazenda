@@ -141,3 +141,14 @@ test("mensagem da API: junta os erros por campo; sem eles, o erro geral", () => 
   assert.equal(mensagemDaApi("Erro geral"), "Erro geral");
   assert.match(mensagemDaApi(null), /API/);
 });
+
+test("conferir: origem nascimento usa a data de entrada como nascimento (regra da API) e avisa se vier diferente", () => {
+  const vazio = conferirCsv(lerCsv(`${CAB}\nbovino;F;novilha;nascimento;2026-11-20;Pasto Grande;;;;;;;;;;`), ctx);
+  assert.deepEqual(vazio.linhas[0].erros, []);
+  assert.equal(vazio.linhas[0].corpo?.nascimento, "2026-11-20");
+  const igual = conferirCsv(lerCsv(`${CAB}\nbovino;F;novilha;nascimento;20/11/2026;Pasto Grande;;;;;2026-11-20;;;;;`), ctx);
+  assert.deepEqual(igual.linhas[0].erros, []);
+  const outra = conferirCsv(lerCsv(`${CAB}\nbovino;F;novilha;nascimento;2026-11-20;Pasto Grande;;;;;2026-11-01;;;;;`), ctx);
+  assert.equal(outra.linhas[0].corpo, null);
+  assert.match(outra.linhas[0].erros.join(" "), /mesma data da entrada/);
+});

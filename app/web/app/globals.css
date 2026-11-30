@@ -4493,8 +4493,11 @@ a.paginacao-item:hover {
 
 .animais-v3 .aba-especie {
   flex: none;
-  min-height: 40px;
-  padding: 6px 16px;
+  gap: 4px;
+  min-height: 36px;
+  padding: 4px 16px;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .animais-v3 .aba-especie-num,
@@ -4521,8 +4524,38 @@ a.paginacao-item:hover {
   min-width: 0;
 }
 
+.animais-v3-campos .filtro {
+  position: relative;
+  gap: 0;
+  padding: 5px 10px 3px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--superficie);
+}
+
+.animais-v3-campos .filtro:focus-within {
+  border-color: var(--destaque);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--destaque) 22%, transparent);
+}
+
 .animais-v3-campos .filtro label {
-  font-size: 0.75rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.animais-v3-campos .filtro select {
+  min-height: 26px;
+  padding: 0 2px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.animais-v3-campos .filtro select:focus-visible {
+  outline: none;
 }
 
 .busca-v3 {
@@ -4533,7 +4566,7 @@ a.paginacao-item:hover {
 
 .busca-v3 input {
   width: 100%;
-  min-height: 44px;
+  min-height: 52px;
   padding: 8px 12px 8px 40px;
   border: 1px solid var(--borda);
   border-radius: 10px;
@@ -4547,28 +4580,74 @@ a.paginacao-item:hover {
   background: var(--fundo);
 }
 
-.busca-lupa {
+.busca-v3-lupa {
   position: absolute;
   left: 13px;
-  bottom: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  line-height: 0;
   color: var(--texto-suave);
   pointer-events: none;
 }
 
 .animais-v3-campos .filtros-limpar {
   grid-column: 1 / -1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
   min-height: 0;
 }
 
 .link-limpar {
   gap: 6px;
   color: var(--destaque);
+  text-decoration: none;
   white-space: nowrap;
+}
+
+.link-limpar:hover {
+  text-decoration: underline;
+}
+
+/* "Mais filtros": no notebook vira só o funil (com o número de filtros ligados), para a
+   linha caber como na imagem; no celular e tablet fica com o texto. */
+.mais-filtros-num:empty {
+  display: none;
+}
+
+@container conteudo (min-width: 900px) {
+  .mais-filtros-botao {
+    position: relative;
+    justify-content: center;
+    min-width: 40px;
+  }
+
+  .mais-filtros-botao .mais-filtros-texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .mais-filtros-num {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    min-width: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--destaque);
+    color: var(--superficie);
+    font-size: 0.68rem;
+    line-height: 16px;
+  }
 }
 
 @container conteudo (min-width: 900px) {
   .animais-v3-campos {
-    grid-template-columns: minmax(240px, 2.2fr) repeat(4, minmax(110px, 1fr)) minmax(130px, auto);
+    grid-template-columns: minmax(220px, 2.2fr) repeat(4, minmax(110px, 1fr)) auto;
   }
 
   .busca-v3,
@@ -4578,17 +4657,10 @@ a.paginacao-item:hover {
 
   .animais-v3-campos .filtros-limpar {
     display: flex;
+    flex-wrap: nowrap;
     justify-content: flex-end;
-    min-height: 44px;
+    min-height: 52px;
   }
-}
-
-.mais-filtros-linha {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
 }
 
 .botao-texto {
@@ -4613,10 +4685,6 @@ a.paginacao-item:hover {
 .botao-texto:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-.mais-filtros-botao .texto-suave {
-  font-weight: 500;
 }
 
 .mais-filtros {
@@ -4661,10 +4729,30 @@ a.paginacao-item:hover {
 
 .tabela-animais-v3 th,
 .tabela-animais-v3 td {
-  padding: 10px 8px;
+  padding: 7px 8px;
+  font-size: 0.875rem;
+}
+
+/* Números e datas na fonte do texto (como na imagem), com algarismos de mesma largura. */
+.tabela-animais-v3 .valor-dado {
+  font-family: var(--fonte-texto);
+  font-weight: 500;
+}
+
+.tabela-animais-v3 .gmd {
+  font-weight: 700;
+}
+
+.tabela-animais-v3 .animal-sub {
+  font-size: 0.75rem;
+}
+
+.tabela-animais-v3 .codigo-animal {
+  font-size: 0.875rem;
 }
 
 .tabela-animais-v3 thead th {
+  padding-block: 11px;
   background: color-mix(in srgb, var(--fundo) 60%, var(--superficie));
   color: var(--texto);
   font-size: 0.78rem;
@@ -4964,7 +5052,23 @@ a.paginacao-item:hover {
 
 /* Paginação com "‹ Anterior" e "Próxima ›" escritos; no celular fica só a seta. */
 .paginacao-texto .paginacao-item {
+  min-width: 36px;
+  height: 36px;
+  border-radius: 8px;
   font-family: var(--fonte-texto);
+  font-size: 0.875rem;
+}
+
+.paginacao-texto .paginacao-numeros {
+  gap: 6px;
+}
+
+/* Celular e tablet: alvo de 44 px para o dedo. */
+@container conteudo (max-width: 899px) {
+  .paginacao-texto .paginacao-item {
+    min-width: 44px;
+    height: 44px;
+  }
 }
 
 .paginacao-seta {

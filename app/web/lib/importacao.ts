@@ -216,6 +216,11 @@ export function conferirCsv(lido: CsvLido, ctx: ContextoImportacao): Conferencia
       if (!nascimento) erros.push("Nascimento: use AAAA-MM-DD ou DD/MM/AAAA.");
       else if (dataEntrada && nascimento > dataEntrada) erros.push("Nascimento depois da data de entrada.");
     }
+    // Nascido na fazenda: a API exige nascimento = data de entrada. Vazio, usa a entrada; diferente, avisa já na prévia.
+    if (origem === "nascimento" && dataEntrada) {
+      if (!v("nascimento")) nascimento = dataEntrada;
+      else if (nascimento && nascimento !== dataEntrada) erros.push("Origem nascimento: o nascimento é a mesma data da entrada.");
+    }
     const est = normalizarTexto(v("nascimento_estimado"));
     const nascimentoEstimado = SIM.has(est);
     if (!SIM.has(est) && !NAO.has(est)) erros.push("Nascimento estimado: use sim ou não.");

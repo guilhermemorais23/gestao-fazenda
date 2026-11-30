@@ -122,7 +122,6 @@ export default function FiltrosAnimais({ opcoes, atuais, contagem }: Props) {
           itens: opcoes.categoriasPorEspecie[e.valor].filter((c) => !mostrado.sexo || !c.sexo || c.sexo === mostrado.sexo),
         }))
     : [];
-  const alterado = queryDosFiltros(mostrado) !== "";
   const nMais = contarMaisFiltros(mostrado);
 
   return (
@@ -145,7 +144,7 @@ export default function FiltrosAnimais({ opcoes, atuais, contagem }: Props) {
           <label htmlFor="busca-animal" className="sr-only">
             Buscar por brinco, código ou nome
           </label>
-          <span className="busca-lupa" aria-hidden="true">
+          <span className="busca-v3-lupa" aria-hidden="true">
             <Icone nome="busca" tamanho={18} />
           </span>
           <input
@@ -218,32 +217,32 @@ export default function FiltrosAnimais({ opcoes, atuais, contagem }: Props) {
             ))}
           </select>
         </div>
+        {/* Fim da linha (imagem): "Limpar filtros" sempre à vista (volta à lista padrão, página 1)
+            e, ao lado, "Mais filtros" (sexo, local e ordem), que não cabem na linha. */}
         <div className="filtros-limpar">
-          {alterado && !desligado ? (
+          <button
+            type="button"
+            className="botao-texto mais-filtros-botao"
+            aria-expanded={maisAberto}
+            aria-controls="mais-filtros"
+            title="Mais filtros: sexo, local e ordem"
+            disabled={desligado}
+            onClick={() => setMaisAberto((a) => !a)}
+          >
+            <Icone nome="filtro" tamanho={16} />
+            <span className="mais-filtros-texto">Mais filtros</span>
+            <span className="mais-filtros-num">{nMais || ""}</span>
+          </button>
+          {!desligado ? (
             <Link href="/animais" className="link-acao link-limpar" scroll={false}>
               <Icone nome="atualizar" tamanho={16} />
               Limpar filtros
             </Link>
           ) : null}
+          <p className="filtros-status sr-only" aria-live="polite">
+            {pendente ? "Atualizando…" : ""}
+          </p>
         </div>
-      </div>
-
-      <div className="mais-filtros-linha">
-        <button
-          type="button"
-          className="botao-texto mais-filtros-botao"
-          aria-expanded={maisAberto}
-          aria-controls="mais-filtros"
-          disabled={desligado}
-          onClick={() => setMaisAberto((a) => !a)}
-        >
-          <Icone nome="filtro" tamanho={16} />
-          Mais filtros{nMais ? ` (${nMais})` : ""}
-          <span className="texto-suave texto-pequeno">· sexo, local e ordem</span>
-        </button>
-        <p className="filtros-status" aria-live="polite">
-          {pendente ? "Atualizando…" : ""}
-        </p>
       </div>
       <div id="mais-filtros" className="mais-filtros" hidden={!maisAberto}>
         <div className="filtro">
