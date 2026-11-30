@@ -1259,6 +1259,16 @@ a {
   white-space: nowrap;
 }
 
+/* Peso atual: a data da pesagem vai para a linha de baixo, e a coluna ganha folga antes
+   da "Entrada" — o peso não fica colado na data de entrada. */
+.tabela-animais .peso-data {
+  display: block;
+}
+
+.tabela-animais .col-numero {
+  padding-right: 24px;
+}
+
 .tabela-animais .col-nome {
   overflow-wrap: anywhere;
 }
