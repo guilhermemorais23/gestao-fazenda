@@ -169,15 +169,40 @@ export type AnimalDaFicha = {
   pai: Parente | null;
   mae: Parente | null;
   filhos: { codigo: string; nome: string | null; sexo: Sexo; nascimento: string | null }[];
+  /** Evento de entrada (Parte 5): a compra, o nascimento ou a transferência que criou o animal. */
+  entrada?: EntradaDoAnimal | null;
 };
 
+export type EntradaDoAnimal = {
+  id: number;
+  tipo: string;
+  tipoRotulo: string;
+  data: string;
+  quantidade: number;
+  fornecedor: string | null;
+  documento: string | null;
+  lancamentoId: number | null;
+  valorTotalCentavos: number | null;
+};
+
+/** Pesagem da ficha e da lista. Anulada (D3) vem marcada: fica na tabela, sai do gráfico e do GMD. */
 export type PesagemDaFicha = {
+  id: number;
   data: string;
   pesoKg: number;
   tipo: string;
+  tipoRotulo?: string;
   diasDesdeAnterior: number | null;
   ganhoKg: number | null;
   gmdDesdeAnterior: number | null;
+  equipamento?: string | null;
+  responsavel?: string | null;
+  observacao?: string | null;
+  usuario?: string | null;
+  registradoEm?: string | null;
+  discrepanciaConfirmada?: boolean;
+  anulada?: boolean;
+  anulacao?: { motivo: string; usuario: string; em: string } | null;
 };
 
 export type Mudanca = { campo: string; rotulo: string; antes: unknown; depois: unknown };
@@ -256,13 +281,22 @@ export type AnimalDoLote = {
   localNome: string | null;
   pesoAtualKg: number | null;
   dataUltimaPesagem: string | null;
+  /** Último GMD válido (duas pesagens válidas); null sem isso. */
+  gmdUltimo?: number | null;
 };
 
 /** GET /api/lotes/:id. */
 export type DetalheLote = {
   lote: LoteDaLista;
   animais: AnimalDoLote[];
-  resumo: { animais: number; pesoMedioKg: number | null; animaisPesados: number };
+  resumo: {
+    animais: number;
+    pesoMedioKg: number | null;
+    animaisPesados: number;
+    gmdMedioKgDia?: number | null;
+    animaisComGmd?: number;
+    ultimaPesagem?: { data: string; animais: number } | null;
+  };
   lancamentos: { id: number; data: string; tipo: "receita" | "despesa"; categoria: string; descricao: string; valorCentavos: number; origem: string }[];
   consumo: { totalKg: number; produtos: { produtoId: number; nome: string; kg: number }[] };
   auditoria: RegistroAuditoria[];
@@ -293,3 +327,79 @@ export type ListaLocais = {
 
 /** GET /api/locais/:id. */
 export type DetalheLocal = { local: LocalDaLista; auditoria: RegistroAuditoria[] };
+
+// ---------- Entrada e pesagem (Parte 5: app/api/src/entradas.mjs e pesagens.mjs) ----------
+
+/** GET /api/entradas/opcoes. */
+export type OpcoesEntradas = {
+  tipos: { valor: string; rotulo: string }[];
+  especies: { valor: Especie; rotulo: string }[];
+  sexos: { valor: Sexo; rotulo: string }[];
+  categoriasPorEspecie: Record<Especie, CategoriaOpcao[]>;
+  lotes: { id: number; nome: string; especie: Especie; localId: number | null }[];
+  locais: { id: number; nome: string; tipo: string }[];
+  proximoCodigo: Record<Especie, string>;
+  limites: { animais: number; pesoMaxKgPorEspecie: Record<Especie, number> } & Record<string, unknown>;
+};
+
+/** GET /api/entradas/:id. */
+export type DetalheEntrada = {
+  id: number;
+  tipo: string;
+  tipoRotulo: string;
+  data: string;
+  especie: Especie;
+  loteId: number | null;
+  loteNome: string | null;
+  localId: number | null;
+  localNome: string | null;
+  fornecedor: string | null;
+  responsavel: string | null;
+  documento: string | null;
+  observacoes: string | null;
+  valorTotalCentavos: number | null;
+  quantidade: number;
+  usuario: string;
+  registradoEm: string;
+  lancamento: { id: number; descricao: string; categoria: string; valorCentavos: number; dataCompetencia: string } | null;
+  animais: {
+    codigo: string;
+    brinco: string | null;
+    nome: string | null;
+    sexo: Sexo;
+    categoria: string;
+    nascimento: string | null;
+    status: StatusAnimal;
+    custoAquisicaoCentavos: number | null;
+    pesoEntradaKg: number | null;
+  }[];
+};
+
+/** GET /api/pesagens/opcoes. */
+export type OpcoesPesagens = {
+  hoje: string;
+  tipos: { valor: string; rotulo: string }[];
+  tipoPadrao: string;
+  especies: { valor: Especie; rotulo: string }[];
+  periodos: { valor: Periodo; rotulo: string }[];
+  lotes: { id: number; nome: string; especie: Especie; animais: number }[];
+  limites: { itens: number; pesoMaxKgPorEspecie: Record<Especie, number> } & Record<string, unknown>;
+};
+
+export type PesagemDaLista = PesagemDaFicha & {
+  codigo: string;
+  animalNome: string | null;
+  especie: Especie;
+  loteId: number | null;
+  loteNome: string | null;
+};
+
+/** GET /api/pesagens. Anuladas vêm marcadas e não entram no resumo. */
+export type ListaPesagens = {
+  filtros: { periodo: number; especie: Especie | null; lote: number | null };
+  periodo: { dias: number; inicio: string; fim: string };
+  total: number;
+  truncado: boolean;
+  resumo: { pesagens: number; animais: number; pesoMedioKg: number | null; anuladas: number };
+  itens: PesagemDaLista[];
+};

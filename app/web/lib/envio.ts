@@ -4,6 +4,7 @@
 export type RespostaEnvio =
   | { tipo: "ok"; json: Record<string, unknown> }
   | { tipo: "campos"; erro: string; campos: Record<string, string>; json: Record<string, unknown> }
+  | { tipo: "confirmar"; erro: string; avisos: Record<string, string> }
   | { tipo: "nao-encontrado" }
   | { tipo: "erro"; erro: string | null }
   | { tipo: "rede" };
@@ -21,8 +22,14 @@ export function interpretarResposta(status: number, corpo: unknown): RespostaEnv
     for (const [k, v] of Object.entries(json.campos)) if (typeof v === "string") campos[k] = v;
     return { tipo: "campos", erro: erro ?? "Confira os campos marcados.", campos, json };
   }
-  // 400 e 413 trazem uma mensagem em português; 415 e 5xx não dizem nada útil para a pessoa.
-  return { tipo: "erro", erro: status === 400 || status === 413 ? erro : null };
+  // 409 da pesagem (D2): peso fora da faixa; a tela mostra os avisos e pede confirmação.
+  if (status === 409 && json.precisaConfirmar === true && ehObjeto(json.avisos)) {
+    const avisos: Record<string, string> = Object.create(null);
+    for (const [k, v] of Object.entries(json.avisos)) if (typeof v === "string") avisos[k] = v;
+    return { tipo: "confirmar", erro: erro ?? "Confira os pesos e confirme.", avisos };
+  }
+  // 400, 409 e 413 trazem uma mensagem em português; 415 e 5xx não dizem nada útil para a pessoa.
+  return { tipo: "erro", erro: status === 400 || status === 409 || status === 413 ? erro : null };
 }
 
 export async function enviarJson(url: string, method: "POST" | "PUT", corpo: unknown): Promise<RespostaEnvio> {

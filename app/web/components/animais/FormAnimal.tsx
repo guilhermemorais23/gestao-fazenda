@@ -16,6 +16,7 @@ import {
 } from "../../lib/animais.ts";
 import type { Candidato, ErroDeCampo, ValoresForm } from "../../lib/animais.ts";
 import { data } from "../../lib/formato.ts";
+import { hrefRegistrarPesagem } from "../../lib/pesagens.ts";
 import { hrefTransferir } from "../../lib/transferencia.ts";
 import type { AnimalDaFicha, Especie, OpcoesAnimais, Sexo } from "../../lib/tipos.ts";
 import { Campo, Leitura, MensagemErro, idCampo, idDica, idErro } from "../form/Campos";
@@ -251,7 +252,7 @@ export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) 
         <div className="grade-form">
           {criar ? (
             <>
-              <Campo campo="origem" rotulo="Origem" obrigatorio erro={erroDe("origem")} dica="Compra entra pela Entrada de animal (Parte 5).">
+              <Campo campo="origem" rotulo="Origem" obrigatorio erro={erroDe("origem")} dica="Compra não entra aqui: use “Nova entrada”, na lista de Animais (lança a despesa).">
                 <select {...texto("origem")} {...ligar("origem", true)} aria-required="true">
                   <option value="">Escolha</option>
                   {opcoes.origens.map((o) => (
@@ -303,7 +304,15 @@ export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) 
               />
             </Campo>
           ) : (
-            <Leitura rotulo="Pesagens" valor="Ver na aba Pesagens da ficha" motivo="Registrar pesagem nova: Parte 5." />
+            <Leitura
+              rotulo="Pesagens"
+              valor="Ver na aba Pesagens da ficha"
+              motivo={
+                <Link href={hrefRegistrarPesagem(animal?.codigo)} className="link-acao">
+                  Registrar pesagem
+                </Link>
+              }
+            />
           )}
           {criar ? (
             <>

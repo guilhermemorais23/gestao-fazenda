@@ -13,9 +13,13 @@ import type {
   ListaAnimais,
   ListaLocais,
   ListaLotes,
+  DetalheEntrada,
+  ListaPesagens,
   OpcoesAnimais,
+  OpcoesEntradas,
   OpcoesFiltro,
   OpcoesLotes,
+  OpcoesPesagens,
 } from "./tipos.ts";
 
 const API = urlDaApi(process.env.API_URL);
@@ -105,4 +109,24 @@ export function buscarLocais(): Promise<ListaLocais | null> {
 /** Detalhe do local: { dados }, { naoEncontrado } ou null (API fora do ar). */
 export function buscarLocal(id: number): Promise<Resultado<DetalheLocal>> {
   return buscarComStatus<DetalheLocal>(`/api/locais/${encodeURIComponent(String(id))}`);
+}
+
+// ---------- Entrada e pesagem (Parte 5) ----------
+
+export function buscarOpcoesEntradas(): Promise<OpcoesEntradas | null> {
+  return buscar<OpcoesEntradas>("/api/entradas/opcoes");
+}
+
+/** Resumo da entrada: { dados }, { naoEncontrado } ou null (API fora do ar). */
+export function buscarEntrada(id: number): Promise<Resultado<DetalheEntrada>> {
+  return buscarComStatus<DetalheEntrada>(`/api/entradas/${encodeURIComponent(String(id))}`);
+}
+
+export function buscarOpcoesPesagens(): Promise<OpcoesPesagens | null> {
+  return buscar<OpcoesPesagens>("/api/pesagens/opcoes");
+}
+
+export function buscarPesagens(filtros: Filtros): Promise<ListaPesagens | null> {
+  // Mesmos parâmetros da URL da tela: "/pesagens?periodo=90" -> "/api/pesagens?periodo=90".
+  return buscar<ListaPesagens>(`/api/pesagens${montarQuery(filtros).slice(1)}`);
 }

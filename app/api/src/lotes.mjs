@@ -3,6 +3,7 @@
 import { ESPECIES, OBJETIVOS_LOTE, ROTULOS_LOTE, STATUS_LOTE, validarLote } from "./regras.mjs";
 import { USUARIO_DEMO, chaveNome, emTransacao, gravarAuditoria, lerAuditoria, mudancasCriacao, mudancasEdicao } from "./auditoria.mjs";
 import { avisoCapacidade, gravarMovimentacoes, ultimaDataDosAtivosDoLote } from "./movimentacoes.mjs";
+import { SQL_ULTIMA_PESAGEM, ultimoGmdPorAnimal } from "./pesagens.mjs";
 
 const RE_ID = /^[1-9]\d{0,8}$/;
 const ROTULO_OBJETIVO = Object.fromEntries(OBJETIVOS_LOTE.map((o) => [o.valor, o.rotulo]));
@@ -10,14 +11,14 @@ const CAMPOS = Object.keys(ROTULOS_LOTE);
 
 export const idDaRota = (x) => (typeof x === "string" && RE_ID.test(x) ? Number(x) : null);
 
-// Peso médio = média da última pesagem de cada animal ativo (mesma conta do Dashboard).
+// Peso médio = média da última pesagem válida de cada animal ativo (mesma conta do Dashboard).
 const SQL_LOTES = `
   SELECT l.*, lo.nome AS local_nome,
          (SELECT COUNT(*) FROM animais a WHERE a.lote_id = l.id AND a.status = 'ativo') AS n,
-         (SELECT COUNT(*) FROM animais a JOIN pesagens p ON p.id = (SELECT p2.id FROM pesagens p2 WHERE p2.animal_id = a.id ORDER BY p2.data DESC, p2.id DESC LIMIT 1)
+         (SELECT COUNT(*) FROM animais a JOIN pesagens p ON p.id = ${SQL_ULTIMA_PESAGEM}
            WHERE a.lote_id = l.id AND a.status = 'ativo') AS pesados,
          (SELECT SUM(CAST(ROUND(p.peso_kg * 10) AS INTEGER)) FROM animais a
-            JOIN pesagens p ON p.id = (SELECT p2.id FROM pesagens p2 WHERE p2.animal_id = a.id ORDER BY p2.data DESC, p2.id DESC LIMIT 1)
+            JOIN pesagens p ON p.id = ${SQL_ULTIMA_PESAGEM}
            WHERE a.lote_id = l.id AND a.status = 'ativo') AS decimos
     FROM lotes l LEFT JOIN locais lo ON lo.id = l.local_id`;
 
@@ -60,25 +61,31 @@ export function detalheLote(db, id) {
   const lote = item(r);
   const animais = db
     .prepare(
-      `SELECT a.codigo, a.brinco, a.nome, a.sexo, a.categoria, a.local_id, lo.nome AS local_nome, p.peso_kg, p.data AS data_pesagem
+      `SELECT a.id, a.codigo, a.brinco, a.nome, a.sexo, a.categoria, a.local_id, lo.nome AS local_nome, p.peso_kg, p.data AS data_pesagem
          FROM animais a
          LEFT JOIN locais lo ON lo.id = a.local_id
-         LEFT JOIN pesagens p ON p.id = (SELECT p2.id FROM pesagens p2 WHERE p2.animal_id = a.id ORDER BY p2.data DESC, p2.id DESC LIMIT 1)
+         LEFT JOIN pesagens p ON p.id = ${SQL_ULTIMA_PESAGEM}
         WHERE a.lote_id = ? AND a.status = 'ativo'
         ORDER BY a.codigo`,
     )
-    .all(id)
-    .map((a) => ({
-      codigo: a.codigo,
-      brinco: a.brinco,
-      nome: a.nome,
-      sexo: a.sexo,
-      categoria: a.categoria,
-      localId: a.local_id,
-      localNome: a.local_nome,
-      pesoAtualKg: a.peso_kg,
-      dataUltimaPesagem: a.data_pesagem,
-    }));
+    .all(id);
+  const gmds = ultimoGmdPorAnimal(db, animais.map((a) => a.id));
+  const linhas = animais.map((a) => ({
+    codigo: a.codigo,
+    brinco: a.brinco,
+    nome: a.nome,
+    sexo: a.sexo,
+    categoria: a.categoria,
+    localId: a.local_id,
+    localNome: a.local_nome,
+    pesoAtualKg: a.peso_kg,
+    dataUltimaPesagem: a.data_pesagem,
+    gmdUltimo: gmds[a.id],
+  }));
+  // GMD médio = média do último GMD dos animais com duas pesagens válidas (spec 7.2).
+  const comGmd = linhas.filter((a) => a.gmdUltimo !== null);
+  const gmdMedioKgDia = comGmd.length ? Math.round((comGmd.reduce((t, a) => t + a.gmdUltimo, 0) / comGmd.length) * 1000) / 1000 : null;
+  const ultimaData = linhas.reduce((m, a) => (a.dataUltimaPesagem && (!m || a.dataUltimaPesagem > m) ? a.dataUltimaPesagem : m), null);
   const lancamentos = db
     .prepare("SELECT id, data_competencia, tipo, categoria, descricao, valor_centavos, origem FROM lancamentos WHERE lote_id = ? ORDER BY data_competencia, id")
     .all(id)
@@ -92,8 +99,15 @@ export function detalheLote(db, id) {
     .map((p) => ({ produtoId: p.id, nome: p.nome, kg: Math.round(p.kg * 10) / 10 }));
   return {
     lote,
-    animais,
-    resumo: { animais: lote.animais, pesoMedioKg: lote.pesoMedioKg, animaisPesados: lote.animaisPesados },
+    animais: linhas,
+    resumo: {
+      animais: lote.animais,
+      pesoMedioKg: lote.pesoMedioKg,
+      animaisPesados: lote.animaisPesados,
+      gmdMedioKgDia,
+      animaisComGmd: comGmd.length,
+      ultimaPesagem: ultimaData ? { data: ultimaData, animais: linhas.filter((a) => a.dataUltimaPesagem === ultimaData).length } : null,
+    },
     lancamentos,
     consumo: { totalKg: Math.round(produtos.reduce((t, p) => t + p.kg, 0) * 10) / 10, produtos },
     auditoria: lerAuditoria(db, "lote", id, ROTULOS_LOTE),

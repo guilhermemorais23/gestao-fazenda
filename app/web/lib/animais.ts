@@ -322,10 +322,11 @@ export function contagemAnimais(n: number): string {
   return `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} ${n === 1 ? "animal" : "animais"}`;
 }
 
-/** Mensagem que a ficha mostra depois de salvar (?salvo=criado|editado). */
+/** Mensagem que a ficha mostra depois de salvar (?salvo=criado|editado|pesagem). */
 export function avisoSalvo(v: unknown): string | null {
   if (v === "criado") return "Animal cadastrado.";
   if (v === "editado") return "Alterações salvas.";
+  if (v === "pesagem") return "Pesagem registrada.";
   return null;
 }
 

@@ -2,7 +2,7 @@
 // Função pura e determinística: a mesma data de referência gera sempre os mesmos dados.
 // As datas são relativas à data de referência ("há 75 dias"); pesos e valores vêm de um
 // sorteio com semente fixa, então não mudam de um reset para outro.
-import { dataValida, somarDias, diasEntre } from "../regras.mjs";
+import { dataValida, somarDias, diasEntre, ratear } from "../regras.mjs";
 
 const SEMENTE = 20261202;
 
@@ -23,6 +23,7 @@ const codigo = (prefixo, n) => `${prefixo}-${String(n).padStart(3, "0")}`;
 const LOCAL = { pasto1: 1, pasto2: 2, piquete: 3, confinamento: 4, curral: 5, galpao: 6 };
 const LOTE = { recria: 1, confinamento: 2, ovinos: 3 };
 const PRODUTO = { racaoConf: 1, racaoOvi: 2, suplemento: 3 };
+const ENTRADA_GARROTES = 1;
 
 // ---- Cadastro (Parte 3): tudo derivado dos dados já sorteados, sem sorteio novo ----
 const NOMES_EQUINOS = ["Trovão", "Estrela", "Relâmpago", "Pérola", "Faísca", "Lua", "Bravo", "Aurora"];
@@ -328,19 +329,62 @@ export function gerarDadosDemo(dataReferencia) {
     movimentacao_id: l.movimentacao_id,
     animal_id: l.animal_id,
     lote_id: l.lote_id,
+    entrada_id: l.origem === "compra_animais" ? ENTRADA_GARROTES : null,
   }));
   const compraGarrotes = lancamentos.find((l) => l.origem === "compra_animais");
-  for (const a of animais) if (a.origem_entrada === "compra") a.compra_lancamento_id = compraGarrotes.id;
+  const garrotes = animais.filter((a) => a.origem_entrada === "compra");
+  // Parte 5: a compra que já existia vira UMA entrada, ligada à mesma despesa. Rateio exato
+  // (3.200.000 / 10 = 320.000 cada): nenhum valor muda. Sem sorteio.
+  const custos = ratear(compraGarrotes.valor_centavos, garrotes.length);
+  garrotes.forEach((a, i) => {
+    a.compra_lancamento_id = compraGarrotes.id;
+    a.entrada_id = ENTRADA_GARROTES;
+    a.custo_aquisicao_centavos = custos[i];
+  });
+  for (const a of animais) {
+    if (a.origem_entrada === "compra") continue;
+    a.entrada_id = null;
+    a.custo_aquisicao_centavos = null;
+  }
+  const entradas = [
+    {
+      id: ENTRADA_GARROTES,
+      tipo: "compra",
+      data: compraGarrotes.data_competencia,
+      especie: "bovino",
+      lote_id: LOTE.confinamento,
+      // Chegaram no Curral de manejo (quarentena) e foram para o Confinamento no dia seguinte.
+      local_id: LOCAL.curral,
+      fornecedor: "Fazenda Santa Rita (fictícia)",
+      responsavel: RESPONSAVEL,
+      documento: null,
+      observacoes: null,
+      valor_total_centavos: compraGarrotes.valor_centavos,
+      usuario: "demo",
+      registrado_em: `${compraGarrotes.data_competencia}T12:00:00.000Z`,
+    },
+  ];
 
   // Campos de cadastro da Parte 3 (brinco, nome, categoria, genealogia...). Vêm DEPOIS de todo
   // o sorteio e não chamam sorteio(): pesos, valores e alertas da Parte 2 ficam idênticos.
   completarCadastro(animais, R);
 
   const entradaDe = new Map(animais.map((a) => [a.id, a.data_entrada]));
+  // Parte 5: campos da spec 7.1. As do manejo são do tipo "acompanhamento"; valores e datas não mudam.
   const pesagensComId = pesagens.map((p, i) => ({
     id: i + 1,
     ...p,
-    tipo: p.data === entradaDe.get(p.animal_id) ? "entrada" : "rotina",
+    tipo: p.data === entradaDe.get(p.animal_id) ? "entrada" : "acompanhamento",
+    equipamento: null,
+    responsavel: null,
+    observacao: null,
+    origem_dado: "manual",
+    usuario: "demo",
+    registrado_em: `${p.data}T12:00:00.000Z`,
+    discrepancia_confirmada: 0,
+    anulada_em: null,
+    anulada_motivo: null,
+    anulada_por: null,
   }));
 
   // ---- Movimentações de animal (Parte 4) ----
@@ -435,6 +479,7 @@ export function gerarDadosDemo(dataReferencia) {
     fazenda,
     locais,
     lotes,
+    entradas,
     animais,
     pesagens: pesagensComId,
     produtos,

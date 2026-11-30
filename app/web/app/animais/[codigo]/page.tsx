@@ -15,13 +15,14 @@ import {
   lerLoteDeOrigem,
   lerAba,
   rotuloCategoria,
-  rotuloDe,
   textoIdade,
   valorDeAuditoria,
 } from "../../../lib/animais.ts";
 import type { ChaveAba, NomesPorId } from "../../../lib/animais.ts";
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import { data, kg, moeda } from "../../../lib/formato.ts";
+import { hrefEntrada } from "../../../lib/entradas.ts";
+import { hrefRegistrarPesagem, pesagensValidas, rotuloTipoPesagem } from "../../../lib/pesagens.ts";
 import { hrefTransferir } from "../../../lib/transferencia.ts";
 import type { FichaAnimal, MovimentacaoDaFicha, OpcoesAnimais, Parente } from "../../../lib/tipos.ts";
 import AbasFicha from "../../../components/animais/AbasFicha";
@@ -29,6 +30,7 @@ import HistoricoAlteracoes from "../../../components/HistoricoAlteracoes";
 import GraficoPesoAnimal from "../../../components/animais/GraficoPesoAnimal";
 import LinhaDoTempo from "../../../components/animais/LinhaDoTempo";
 import { EtiquetaStatus } from "../../../components/animais/TabelaAnimais";
+import AnularPesagem from "../../../components/pesagens/AnularPesagem";
 
 type Props = { params: Promise<{ codigo: string }>; searchParams: Promise<ParametrosUrl> };
 
@@ -116,9 +118,14 @@ export default async function FichaDoAnimal({ params, searchParams }: Props) {
         </div>
         <div className="acoes-cabecalho">
           {a.status === "ativo" ? (
-            <Link href={hrefTransferir([a.codigo])} className="botao botao-secundario">
-              Transferir
-            </Link>
+            <>
+              <Link href={hrefRegistrarPesagem(a.codigo)} className="botao botao-secundario">
+                Registrar pesagem
+              </Link>
+              <Link href={hrefTransferir([a.codigo])} className="botao botao-secundario">
+                Transferir
+              </Link>
+            </>
           ) : null}
           <Link href={`${ficha(a.codigo)}/editar`} className="botao botao-principal">
             Editar
@@ -190,7 +197,8 @@ function Resumo({ f, opcoes, lote }: { f: FichaAnimal; opcoes: OpcoesAnimais | n
     lotes: Object.fromEntries((opcoes?.lotes ?? []).map((l) => [l.id, l.nome])),
     locais: Object.fromEntries((opcoes?.locais ?? []).map((l) => [l.id, l.nome])),
   };
-  const ultima = f.pesagens.at(-1);
+  // Peso atual e data: só pesagens válidas (a anulada fica na tabela, fora das contas, D3).
+  const ultima = pesagensValidas(f.pesagens).at(-1);
   return (
     <div className="resumo-ficha">
       <div className="grade-ficha">
@@ -206,6 +214,11 @@ function Resumo({ f, opcoes, lote }: { f: FichaAnimal; opcoes: OpcoesAnimais | n
             <Dado rotulo="Idade">{textoIdade(a.idadeMeses)}</Dado>
             <Dado rotulo="Origem">{a.origemRotulo}</Dado>
             <Dado rotulo="Data de entrada">{data(a.dataEntrada)}</Dado>
+            {a.entrada ? (
+              <Dado rotulo="Entrada">
+                <LinkEntrada e={a.entrada} />
+              </Dado>
+            ) : null}
             <Dado rotulo="Lote">{a.loteNome ?? "Sem lote"}</Dado>
             <Dado rotulo="Local">{a.localNome ?? "—"}</Dado>
             {a.dataSaida ? (
@@ -276,10 +289,23 @@ function Resumo({ f, opcoes, lote }: { f: FichaAnimal; opcoes: OpcoesAnimais | n
   );
 }
 
-const TIPO_PESAGEM: Record<string, string> = { entrada: "Entrada", rotina: "Rotina" };
+/** "Compra de 10 animais em 01/10/2026" com link para o resumo da entrada. */
+function LinkEntrada({ e }: { e: NonNullable<FichaAnimal["animal"]["entrada"]> }) {
+  return (
+    <>
+      <Link href={hrefEntrada(e.id)}>
+        {e.tipoRotulo} {e.quantidade === 1 ? "de 1 animal" : `de ${e.quantidade} animais`} em {data(e.data)}
+      </Link>
+      {e.fornecedor ? <span className="texto-suave"> · {e.fornecedor}</span> : null}
+    </>
+  );
+}
 
 function Pesagens({ f }: { f: FichaAnimal }) {
   const p = f.pesagens;
+  // Gráfico e contagem só com as válidas; a tabela mostra todas, com a anulada marcada (D3).
+  const validas = pesagensValidas(p);
+  const ativo = f.animal.status === "ativo";
   return (
     <div className="aba-pesagens">
       <section className="bloco" aria-labelledby="t-grafico">
@@ -287,14 +313,23 @@ function Pesagens({ f }: { f: FichaAnimal }) {
           <h3 id="t-grafico">Evolução do peso</h3>
           <p className="bloco-descricao">Cada ponto é uma pesagem, na data em que foi feita.</p>
         </header>
-        {p.length === 0 ? (
+        {validas.length === 0 ? (
           <div className="bloco-vazio">
-            <p>Nenhuma pesagem registrada.</p>
+            <p>{p.length === 0 ? "Nenhuma pesagem registrada." : "Nenhuma pesagem válida: as que existem foram anuladas."}</p>
           </div>
         ) : (
-          <GraficoPesoAnimal codigo={f.animal.codigo} pesagens={p} />
+          <GraficoPesoAnimal codigo={f.animal.codigo} pesagens={validas} />
         )}
-        {p.length === 1 ? <p className="bloco-nota">GMD precisa de duas pesagens.</p> : null}
+        {validas.length === 1 ? <p className="bloco-nota">GMD precisa de duas pesagens.</p> : null}
+        {ativo ? (
+          <p>
+            <Link href={hrefRegistrarPesagem(f.animal.codigo)} className="botao botao-principal">
+              Registrar pesagem
+            </Link>
+          </p>
+        ) : (
+          <p className="bloco-nota">Animal fora do rebanho ativo: não recebe pesagem nova.</p>
+        )}
       </section>
 
       {p.length ? (
@@ -311,26 +346,47 @@ function Pesagens({ f }: { f: FichaAnimal }) {
                   <th scope="col">Dias</th>
                   <th scope="col">Ganho</th>
                   <th scope="col">GMD</th>
+                  <th scope="col">Situação</th>
                 </tr>
               </thead>
               <tbody>
-                {p.map((x, i) => (
-                  <tr key={`${x.data}-${i}`}>
+                {p.map((x) => (
+                  <tr key={x.id} data-anulada={x.anulada || undefined}>
                     <th scope="row">{data(x.data)}</th>
                     <td>{kg(x.pesoKg)}</td>
-                    <td className="col-texto">{rotuloDe(TIPO_PESAGEM, x.tipo, x.tipo)}</td>
+                    <td className="col-texto">{x.tipoRotulo ?? rotuloTipoPesagem(x.tipo)}</td>
                     <td>{x.diasDesdeAnterior ?? "—"}</td>
                     <td>{x.ganhoKg === null ? "—" : `${x.ganhoKg > 0 ? "+" : ""}${kg(x.ganhoKg)}`}</td>
                     <td>{gmdTexto(x.gmdDesdeAnterior)}</td>
+                    <td className="col-texto col-situacao">
+                      {x.anulada ? (
+                        <>
+                          <span className="etiqueta etiqueta-anulada">Anulada</span>
+                          {x.anulacao ? (
+                            <span className="motivo-anulacao">
+                              Motivo: {x.anulacao.motivo}
+                              {x.anulacao.usuario ? ` · por ${x.anulacao.usuario}` : ""}
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        <>
+                          {x.discrepanciaConfirmada ? <span className="etiqueta etiqueta-neutra">Discrepância confirmada</span> : "Válida"}
+                          {ativo ? <AnularPesagem id={x.id} dataPesagem={x.data} pesoKg={x.pesoKg} /> : null}
+                        </>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="bloco-descricao">GMD = (peso − peso anterior) ÷ dias entre as pesagens. Só aparece com duas pesagens e intervalo positivo.</p>
+          <p className="bloco-descricao">
+            GMD = (peso − peso anterior válido) ÷ dias entre as pesagens. Só aparece com duas pesagens e intervalo positivo. A pesagem anulada continua aqui, mas sai
+            do gráfico, do GMD e do Dashboard.
+          </p>
         </section>
       ) : null}
-      <EmBreve texto="Registrar pesagem: Parte 5" />
     </div>
   );
 }
@@ -348,6 +404,11 @@ function Movimentacoes({ f }: { f: FichaAnimal }) {
             <div>
               {m.tipo === "transferencia" && m.origem && m.destino ? <Transferencia m={m} /> : <p>{m.texto}</p>}
               {m.valorCentavos !== null && m.tipo === "entrada" ? <p className="item-meta">Custo de aquisição: {moeda(m.valorCentavos)}</p> : null}
+              {m.tipo === "entrada" && f.animal.entrada ? (
+                <p className="item-meta">
+                  <LinkEntrada e={f.animal.entrada} />
+                </p>
+              ) : null}
             </div>
           </li>
         ))}

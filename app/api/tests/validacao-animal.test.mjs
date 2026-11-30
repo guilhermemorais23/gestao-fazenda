@@ -99,8 +99,8 @@ test("datas: inválida, entrada no futuro, nascimento depois da entrada", () => 
   assert.equal(validarAnimal(ovino({ nascimento: null }), ctx()).ok, true, "nascimento é opcional");
 });
 
-test("origem: nascimento, transferência ou outro; compra vai para a Entrada de animal (Parte 5)", () => {
-  assert.match(erros(ovino({ origem: "compra" })).origem, /use a Entrada de animal \(Parte 5\)/);
+test("origem: nascimento, transferência ou outro; compra vai para a Nova entrada", () => {
+  assert.match(erros(ovino({ origem: "compra" })).origem, /use a Nova entrada/);
   assert.match(erros(ovino({ origem: "inicial" })).origem, /nascimento, transferência ou outro/);
   assert.equal(validarAnimal(ovino({ origem: "outro" }), ctx()).ok, true);
   // Nascido na fazenda: nasce no dia em que entra.
@@ -210,7 +210,7 @@ test("edição: código, espécie, origem, data de entrada, lote e local não mu
 });
 
 test("edição: peso de entrada só no cadastro", () => {
-  assert.match(erros({ pesoEntradaKg: 30 }, ed()).pesoEntradaKg, /Parte 5/);
+  assert.match(erros({ pesoEntradaKg: 30 }, ed()).pesoEntradaKg, /Registrar pesagem/);
 });
 
 test("edição: morto ou baixado exigem data e motivo; data entre a última pesagem e hoje", () => {

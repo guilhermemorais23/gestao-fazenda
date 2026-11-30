@@ -1953,3 +1953,141 @@ a {
   display: grid;
   gap: 14px;
 }
+
+/* ---------- Entrada de animal e pesagem (Parte 5) ---------- */
+
+.opcoes-valor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.previa-rateio {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--fundo);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.linhas-entrada {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linha-entrada {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--superficie);
+}
+
+.linha-entrada[data-erro] {
+  border: 2px solid var(--negativo);
+}
+
+.linha-entrada-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.linha-entrada-numero {
+  font-weight: 700;
+}
+
+/* Peso: campo grande para o polegar, número alinhado à direita (vence o ".campo input"). */
+.campo input.campo-peso:not([type="checkbox"]) {
+  min-height: 48px;
+  font-family: var(--fonte-dado);
+  font-size: 1.15rem;
+  text-align: right;
+}
+
+.item-pesagem {
+  flex-wrap: wrap;
+}
+
+.item-pesagem .campo-peso {
+  flex: 0 0 9rem;
+  max-width: 100%;
+}
+
+@container conteudo (max-width: 479px) {
+  .item-pesagem .campo-peso {
+    flex: 1 1 100%;
+  }
+}
+
+.item-selecao[data-aviso]:not([data-erro]) {
+  border: 2px solid var(--alerta);
+  background: var(--alerta-fundo);
+}
+
+.campo-aviso {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--alerta-texto);
+}
+
+.campo-aviso::before {
+  content: "⚠ ";
+}
+
+/* D2: aviso de discrepância com o botão "Confirmar mesmo assim". */
+.avisos-pesagem {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--alerta);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background: var(--alerta-fundo);
+  color: var(--alerta-texto);
+}
+
+.avisos-pesagem[hidden] {
+  display: none;
+}
+
+.avisos-pesagem ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* D3: pesagem anulada fica na tabela, riscada e marcada; o texto diz o que é. */
+.etiqueta-anulada {
+  border: 1px solid var(--negativo);
+  color: var(--negativo);
+  background: color-mix(in srgb, var(--negativo) 6%, var(--superficie));
+}
+
+tr[data-anulada] td:not(.col-situacao),
+tr[data-anulada] th {
+  color: var(--texto-suave);
+  text-decoration: line-through;
+}
+
+.form-anular {
+  display: grid;
+  gap: 8px;
+  min-width: 14rem;
+  text-align: left;
+}
+
+.motivo-anulacao {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+  overflow-wrap: anywhere;
+}

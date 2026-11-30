@@ -5,11 +5,18 @@ import { criarAnimal, editarAnimal, fichaAnimal, idsDeLotesELocais, listarAnimai
 import { criarLote, detalheLote, editarLote, idDaRota, listarLotesCompleto, opcoesLotes } from "./lotes.mjs";
 import { criarLocal, detalheLocal, editarLocal, listarLocais } from "./locais.mjs";
 import { transferir } from "./movimentacoes.mjs";
+import { criarEntrada, detalheEntrada, opcoesEntradas } from "./entradas.mjs";
+import { anularPesagem, listarPesagens, opcoesPesagens, registrarPesagens } from "./pesagens.mjs";
 
 const LIMITE_CORPO = "16kb";
+// Entrada em grupo: 200 linhas de animal com brinco e nome passam de 16 KB.
+const LIMITE_CORPO_ENTRADA = "64kb";
 const NAO_ENCONTRADO = { erro: "Animal não encontrado" };
 const LOTE_NAO_ENCONTRADO = { erro: "Lote não encontrado" };
 const LOCAL_NAO_ENCONTRADO = { erro: "Local não encontrado" };
+const ENTRADA_NAO_ENCONTRADA = { erro: "Entrada não encontrada" };
+const PESAGEM_NAO_ENCONTRADA = { erro: "Pesagem não encontrada" };
+const NADA_GRAVADO = "Nada foi gravado: confira os animais destacados.";
 const CONFIRA = "Confira os campos destacados.";
 
 // db = banco já aberto (abrirBanco). hoje = função que devolve "AAAA-MM-DD"
@@ -56,6 +63,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
     next();
   };
   const lerJson = express.json({ limit: LIMITE_CORPO, type: "application/json" });
+  const lerJsonEntrada = express.json({ limit: LIMITE_CORPO_ENTRADA, type: "application/json" });
   const corpoObjeto = (req, res, next) => {
     const b = req.body;
     if (b === null || typeof b !== "object" || Array.isArray(b)) {
@@ -222,6 +230,83 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
     res.status(201).json({ movimentacoes: r.movimentacoes, animais: r.animais, aviso: r.aviso });
   });
 
+  // ---------- Entrada de animal (Parte 5) ----------
+
+  app.get("/api/entradas/opcoes", (_req, res) => {
+    res.json(opcoesEntradas(db));
+  });
+
+  app.get("/api/entradas/:id", (req, res) => {
+    const id = idDaRota(req.params.id);
+    const d = id === null ? null : detalheEntrada(db, id);
+    if (!d) {
+      res.status(404).json(ENTRADA_NAO_ENCONTRADA);
+      return;
+    }
+    res.json(d);
+  });
+
+  // Tudo ou nada: uma linha com problema e nada é gravado; "animais" diz qual linha (1 = primeira).
+  app.post("/api/entradas", soJson, lerJsonEntrada, corpoObjeto, (req, res) => {
+    const r = criarEntrada(db, req.body, contexto());
+    if (!r.ok) {
+      res.status(400).json(r.animais ? { erro: NADA_GRAVADO, campos: r.erros, animais: r.animais } : { erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    const faixa = r.codigos.length === 1 ? r.codigos[0] : `${r.codigos[0]} a ${r.codigos.at(-1)}`;
+    console.log(`[api] entrada ${r.id}: ${r.codigos.length} animal(is) (${faixa})${r.lancamentoId !== null ? `; despesa ${r.lancamentoId} lançada` : "; sem lançamento"}`);
+    res.status(201).location(`/api/entradas/${r.id}`).json({ id: r.id, codigos: r.codigos, lancamentoId: r.lancamentoId });
+  });
+
+  // ---------- Pesagens (Parte 5) ----------
+
+  app.get("/api/pesagens/opcoes", (_req, res) => {
+    res.json(opcoesPesagens(db, hoje()));
+  });
+
+  app.get("/api/pesagens", (req, res) => {
+    const v = validarFiltros(req.query, listarLotes(db).map((l) => l.id));
+    if (!v.ok) {
+      res.status(400).json({ erro: v.erro });
+      return;
+    }
+    res.json(listarPesagens(db, v.filtros, hoje()));
+  });
+
+  // Um item = pesagem individual; vários = pesagem do lote. Tudo ou nada.
+  // D2: peso fora da faixa de GMD da espécie -> 409 com avisos; reenviar com confirmarDiscrepancia.
+  app.post("/api/pesagens", soJson, lerJson, corpoObjeto, (req, res) => {
+    const r = registrarPesagens(db, req.body, contexto());
+    if (!r.ok) {
+      if (r.precisaConfirmar) {
+        res.status(409).json({ erro: "Peso muito diferente do esperado: confira e confirme para gravar.", avisos: r.avisos, precisaConfirmar: true });
+        return;
+      }
+      res.status(400).json(r.animais ? { erro: NADA_GRAVADO, campos: r.erros, animais: r.animais } : { erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    const confirmadas = r.pesagens.filter((p) => p.discrepanciaConfirmada).map((p) => p.codigo);
+    console.log(`[api] ${r.quantidade} pesagem(ns) em ${r.pesagens[0].data}${confirmadas.length ? `; discrepância confirmada: ${confirmadas.join(", ")}` : ""}`);
+    res.status(201).json({ quantidade: r.quantidade, pesagens: r.pesagens });
+  });
+
+  // D3: a pesagem não é apagada; fica anulada com motivo e sai das contas.
+  app.post("/api/pesagens/:id/anular", soJson, lerJson, corpoObjeto, (req, res) => {
+    const id = idDaRota(req.params.id);
+    const r = id === null ? null : anularPesagem(db, id, req.body, contexto());
+    if (r === null) {
+      res.status(404).json(PESAGEM_NAO_ENCONTRADA);
+      return;
+    }
+    if (!r.ok) {
+      if (r.conflito) res.status(409).json({ erro: r.conflito });
+      else res.status(400).json({ erro: CONFIRA, campos: r.erros });
+      return;
+    }
+    console.log(`[api] pesagem ${r.id} (${r.codigo}) anulada`);
+    res.json({ id: r.id, codigo: r.codigo, anulada: true });
+  });
+
   app.use((_req, res) => {
     res.status(404).json({ erro: "Rota não encontrada" });
   });
@@ -234,7 +319,8 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
       return;
     }
     if (err.type === "entity.too.large") {
-      res.status(413).json({ erro: `Dados grandes demais (máximo ${LIMITE_CORPO.replace("kb", " KB")}).` });
+      const kb = Number.isFinite(err.limit) ? `${Math.round(err.limit / 1024)} KB` : LIMITE_CORPO.replace("kb", " KB");
+      res.status(413).json({ erro: `Dados grandes demais (máximo ${kb}).` });
       return;
     }
     console.error(`[api] erro em ${req.method} ${req.originalUrl}:`, err);
