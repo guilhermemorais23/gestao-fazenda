@@ -26,6 +26,7 @@ import { hrefRegistrarPesagem, pesagensValidas, rotuloTipoPesagem } from "../../
 import { hrefLote } from "../../../lib/lotes.ts";
 import { hrefTransferir } from "../../../lib/transferencia.ts";
 import { hrefLancamento, hrefNovaVenda, hrefVenda } from "../../../lib/financeiro.ts";
+import { hrefManejo, hrefNovoManejo } from "../../../lib/manejo.ts";
 import type { FichaAnimal, MovimentacaoDaFicha, OpcoesAnimais, Parente } from "../../../lib/tipos.ts";
 import AbasFicha from "../../../components/animais/AbasFicha";
 import HistoricoAlteracoes from "../../../components/HistoricoAlteracoes";
@@ -159,7 +160,7 @@ function ConteudoDaAba({ aba, f, opcoes, lote }: { aba: ChaveAba; f: FichaAnimal
     case "genealogia":
       return <Genealogia f={f} />;
     case "manejo":
-      return <EmBreve texto="Chega na Parte 8" detalhe="Vacinas, vermifugações e tratamentos deste animal." />;
+      return <Manejo f={f} />;
     case "custos":
       return <Custos f={f} />;
     case "documentos":
@@ -499,7 +500,7 @@ function Genealogia({ f }: { f: FichaAnimal }) {
           ))}
         </ul>
       )}
-      <EmBreve texto="Coberturas, prenhez e parto: Parte 8" />
+      <Reproducao f={f} />
     </div>
   );
 }
@@ -596,5 +597,86 @@ function CustoConsolidado({ c }: { c: FichaAnimal["custoConsolidado"] }) {
       ) : null}
       <p className="bloco-nota">{c.nota}</p>
     </section>
+  );
+}
+
+// Parte 8: manejos sanitários do animal e dos lotes em que ele estava no dia.
+function Manejo({ f }: { f: FichaAnimal }) {
+  const a = f.animal;
+  return (
+    <div className="aba-simples">
+      {a.status === "ativo" ? (
+        <p>
+          <Link href={hrefNovoManejo({ animal: a.codigo })} className="botao botao-secundario">
+            Registrar manejo
+          </Link>
+        </p>
+      ) : null}
+      {f.manejo.length === 0 ? (
+        <p className="lista-vazia">Nenhum manejo registrado para este animal.</p>
+      ) : (
+        <ol className="lista">
+          {f.manejo.map((m) => (
+            <li key={m.id} className="item-atividade" data-cancelado={m.anulado || undefined}>
+              <time dateTime={m.data} className="item-data">
+                {data(m.data)}
+              </time>
+              <div>
+                <p>
+                  <Link href={hrefManejo(m.id)}>
+                    <strong>{m.tipoRotulo}</strong>
+                    {m.produto ? `: ${m.produto}` : ""}
+                  </Link>
+                  {m.anulado ? <span className="etiqueta etiqueta-lanc-cancelado"> Anulado</span> : null}
+                </p>
+                <p className="item-meta">
+                  {m.animalCodigo ? "Neste animal" : `No lote ${m.loteNome}`}
+                  {m.veterinario ? ` · ${m.veterinario}` : ""}
+                  {m.proximaData ? ` · próximo em ${data(m.proximaData)}` : ""}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="bloco-nota">O custo dos manejos entra na aba Custos (os do lote, divididos pelos animais do dia).</p>
+    </div>
+  );
+}
+
+function Reproducao({ f }: { f: FichaAnimal }) {
+  const a = f.animal;
+  return (
+    <>
+      <h3>Reprodução</h3>
+      {f.reproducao.length === 0 ? (
+        <p className="lista-vazia">Nenhum evento reprodutivo registrado.</p>
+      ) : (
+        <ol className="lista">
+          {f.reproducao.map((e) => (
+            <li key={e.id} className="item-atividade">
+              <time dateTime={e.data} className="item-data">
+                {data(e.data)}
+              </time>
+              <div>
+                <p>
+                  <strong>{e.tipoRotulo}</strong>
+                  {e.femeaCodigo !== a.codigo ? ` · fêmea ${e.femeaCodigo}` : ""}
+                  {e.machoCodigo && e.machoCodigo !== a.codigo ? ` · reprodutor ${e.machoCodigo}` : ""}
+                </p>
+                <p className="item-meta">{[e.resultadoRotulo, e.previsaoParto ? `parto previsto ${data(e.previsaoParto)}` : null, e.filhoteCodigo ? `filhote ${e.filhoteCodigo}` : null, e.observacao].filter(Boolean).join(" · ")}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {a.sexo === "F" && a.status === "ativo" ? (
+        <p>
+          <Link href={`/manejo/reproducao/novo?animal=${encodeURIComponent(a.codigo)}`} className="botao botao-secundario">
+            Registrar evento reprodutivo
+          </Link>
+        </p>
+      ) : null}
+    </>
   );
 }

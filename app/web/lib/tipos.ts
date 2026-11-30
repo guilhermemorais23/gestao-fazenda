@@ -241,6 +241,9 @@ export type FichaAnimal = {
   custoAlimentacao: CustoAlimentacaoAnimal;
   /** Parte 7 (spec 13.6). */
   custoConsolidado: CustoConsolidadoAnimal;
+  /** Parte 8: manejos do animal (e dos lotes em que estava) e eventos reprodutivos. */
+  manejo: Manejo[];
+  reproducao: EventoReprodutivo[];
   auditoria: RegistroAuditoria[];
 };
 
@@ -719,4 +722,192 @@ export type DetalheFornecedor = {
   auditoria: RegistroAuditoria[];
   categorias: Opcao[];
   limites: Record<string, number>;
+};
+
+// ---------- Parte 8: login, sanidade, reprodução, equipe, atividades, alertas e relatórios ----------
+
+export type Perfil = "administrador" | "campo";
+export type Usuario = { login: string; nome: string; perfil: Perfil; funcionarioId: number | null };
+export type Sessao = { usuario: Usuario; perfis: Opcao[]; login: boolean };
+
+export type Manejo = {
+  id: number;
+  data: string;
+  tipo: string;
+  tipoRotulo: string;
+  produto: string | null;
+  dose: number | null;
+  unidadeDose: string | null;
+  animalCodigo: string | null;
+  loteId: number | null;
+  loteNome: string | null;
+  animaisNoLote: number | null;
+  alvo: string;
+  responsavel: string | null;
+  veterinario: string | null;
+  custoCentavos: number;
+  proximaData: string | null;
+  observacao: string | null;
+  usuario: string;
+  registradoEm: string | null;
+  anulado: boolean;
+  anuladoEm: string | null;
+  anuladoMotivo: string | null;
+  anuladoPor: string | null;
+  alerta: { id: number; status: StatusAlerta } | null;
+};
+export type ListaManejos = {
+  resumo: { registros: number; vacinacoes: number; custoCentavos: number; proximos: number };
+  proximos: { id: number; data: string; tipoRotulo: string; produto: string | null; alvo: string }[];
+  manejos: Manejo[];
+};
+export type OpcoesManejo = {
+  hoje: string;
+  tipos: Opcao[];
+  unidades: Opcao[];
+  lotes: { id: number; nome: string; especie: string }[];
+  limites: Record<string, number>;
+  nota: string;
+};
+export type DetalheManejo = { manejo: Manejo; auditoria: RegistroAuditoria[] };
+
+export type EventoReprodutivo = {
+  id: number;
+  data: string;
+  tipo: string;
+  tipoRotulo: string;
+  femeaCodigo: string;
+  femeaNome: string | null;
+  especie: string;
+  machoCodigo: string | null;
+  resultado: string | null;
+  resultadoRotulo: string | null;
+  previsaoParto: string | null;
+  filhoteCodigo: string | null;
+  responsavel: string | null;
+  observacao: string | null;
+  usuario: string;
+  registradoEm: string | null;
+};
+export type ListaReproducao = {
+  resumo: { eventos: number; prenhezes: number };
+  previstos: { femeaCodigo: string; previsaoParto: string; eventoId: number }[];
+  eventos: EventoReprodutivo[];
+};
+export type AnimalSimples = { codigo: string; nome: string | null; especie: string };
+export type OpcoesReproducao = {
+  hoje: string;
+  tipos: Opcao[];
+  resultados: (Opcao & { tipos: string[] })[];
+  femeas: AnimalSimples[];
+  machos: AnimalSimples[];
+  limites: Record<string, number>;
+  nota: string;
+};
+
+export type Funcionario = {
+  id: number;
+  nome: string;
+  funcao: string;
+  telefone: string | null;
+  email: string | null;
+  perfil: "administrador" | "campo" | "nenhum";
+  perfilRotulo: string;
+  status: "ativo" | "inativo";
+  admissao: string | null;
+  observacoes: string | null;
+};
+export type FuncionarioDaLista = Funcionario & {
+  atividadesPendentes: number;
+  minutosSemana: number;
+  diasSemana: number;
+  pontoHoje: { entrada: string; saida: string | null } | null;
+};
+export type ListaEquipe = {
+  hoje: string;
+  periodoPonto: { inicio: string; fim: string };
+  funcionarios: FuncionarioDaLista[];
+  perfis: Opcao[];
+  limites: Record<string, number>;
+  nota: string;
+};
+export type RegistroPonto = { id: number; funcionarioId: number; nome: string; data: string; entrada: string; saida: string | null; minutos: number | null; observacao: string | null };
+export type Tarefa = {
+  id: number;
+  titulo: string;
+  tipo: string;
+  tipoRotulo: string;
+  data: string;
+  hora: string | null;
+  responsavelId: number | null;
+  responsavelNome: string | null;
+  animalCodigo: string | null;
+  loteId: number | null;
+  loteNome: string | null;
+  localId: number | null;
+  localNome: string | null;
+  descricao: string | null;
+  status: "pendente" | "concluida";
+  atrasada: boolean;
+  concluidaEm: string | null;
+  concluidaPor: string | null;
+};
+export type DetalheFuncionario = {
+  funcionario: Funcionario;
+  usuario: { login: string; perfil: Perfil } | null;
+  ponto: { inicio: string; fim: string; registros: RegistroPonto[]; minutos: number };
+  atividades: Tarefa[];
+  auditoria: RegistroAuditoria[];
+};
+export type ListaAtividades = {
+  hoje: string;
+  resumo: { pendentes: number; atrasadas: number; hoje: number; concluidas: number };
+  atividades: Tarefa[];
+};
+export type OpcoesAtividades = {
+  hoje: string;
+  tipos: Opcao[];
+  funcionarios: { id: number; nome: string; funcao: string }[];
+  lotes: { id: number; nome: string }[];
+  locais: { id: number; nome: string }[];
+  limites: Record<string, number>;
+};
+
+export type StatusAlerta = "novo" | "visto" | "resolvido";
+export type AlertaCompleto = {
+  id: number;
+  tipo: string;
+  tipoRotulo: string;
+  titulo: string;
+  status: StatusAlerta;
+  dataPrevista: string | null;
+  diasParaPrazo: number | null;
+  criadoEm: string;
+  loteNome: string | null;
+  animalCodigo: string | null;
+  produtoNome: string | null;
+  automatico: boolean;
+  atualizadoEm: string | null;
+  atualizadoPor: string | null;
+  link: { href: string; rotulo: string } | null;
+};
+export type ListaAlertasCompleta = {
+  hoje: string;
+  filtros: { status: string; tipo: string | null };
+  contagem: Record<StatusAlerta, number>;
+  tipos: Opcao[];
+  status: Opcao[];
+  regras: { limiteDespesaMesCentavos: number; diasSemPesagem: number };
+  alertas: AlertaCompleto[];
+};
+
+export type InfoRelatorio = { chave: string; titulo: string; descricao: string; periodo: boolean; dinheiro: boolean };
+export type ColunaRelatorio = { chave: string; rotulo: string; tipo: "texto" | "numero" | "moeda" | "data" };
+export type Relatorio = InfoRelatorio & {
+  periodoEscolhido: number | "todos" | null;
+  inicio: string | null;
+  fim: string;
+  colunas: ColunaRelatorio[];
+  linhas: Record<string, string | number | null>[];
+  resumo: string[];
 };

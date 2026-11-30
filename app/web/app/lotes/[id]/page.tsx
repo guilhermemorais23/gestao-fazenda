@@ -10,6 +10,7 @@ import { data, kg, moeda } from "../../../lib/formato.ts";
 import { ocupacao } from "../../../lib/locais.ts";
 import { hrefPesarLote } from "../../../lib/pesagens.ts";
 import { hrefConsumo, qtd } from "../../../lib/estoque.ts";
+import { hrefNovoManejo } from "../../../lib/manejo.ts";
 import { avisoLoteSalvo, hrefLote, idValido, lerMovidos, pesoMedioTexto, rotuloObjetivo, valorAuditoriaLote } from "../../../lib/lotes.ts";
 import HistoricoAlteracoes from "../../../components/HistoricoAlteracoes";
 import { EtiquetaCapacidade, EtiquetaLote } from "../../../components/lotes/EtiquetaLote";
@@ -104,6 +105,11 @@ export default async function DetalheDoLote({ params, searchParams }: Props) {
           {ativo && animais.length > 0 ? (
             <Link href={hrefPesarLote(lote.id)} className="botao botao-secundario">
               Pesar lote
+            </Link>
+          ) : null}
+          {ativo && animais.length > 0 ? (
+            <Link href={hrefNovoManejo({ lote: lote.id })} className="botao botao-secundario">
+              Registrar manejo
             </Link>
           ) : null}
           <Link href={`${hrefLote(lote.id)}/editar`} className="botao botao-principal">

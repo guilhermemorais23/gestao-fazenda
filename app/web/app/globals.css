@@ -2268,3 +2268,245 @@ tr[data-anulada] th {
   border-radius: 8px;
   background: var(--destaque-fundo);
 }
+
+/* ---------- Parte 8: login, menu do usuário, manejo, atividades, equipe, alertas e relatórios ---------- */
+
+.conteudo-login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.pagina-login {
+  width: 100%;
+  max-width: 440px;
+}
+
+.cartao-login {
+  display: grid;
+  gap: 14px;
+  padding: 24px 20px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.cartao-login h1 {
+  margin: 0;
+}
+
+.form-login {
+  display: grid;
+  gap: 12px;
+}
+
+.form-login input {
+  width: 100%;
+}
+
+.contas-demo {
+  padding-top: 12px;
+  border-top: 1px solid var(--borda);
+  font-size: 0.9rem;
+}
+
+.contas-demo h2 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.contas-demo ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.contas-demo code {
+  font-family: var(--fonte-dado);
+  background: var(--destaque-fundo);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+.menu-usuario {
+  display: grid;
+  gap: 2px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--borda);
+}
+
+.menu-usuario-nome {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.menu-usuario-perfil {
+  font-size: 0.82rem;
+  color: var(--texto-suave);
+}
+
+.botao-sair {
+  justify-self: start;
+  margin-top: 6px;
+}
+
+.botao-acao {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.item-tarefa,
+.item-alerta-completo {
+  display: grid;
+  grid-template-columns: minmax(3.2rem, max-content) 1fr;
+  gap: 8px 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--grade);
+}
+
+.item-alerta-completo {
+  grid-template-columns: 1fr;
+}
+
+.item-tarefa-acao,
+.item-alerta-acoes {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@container conteudo (min-width: 640px) {
+  .item-tarefa {
+    grid-template-columns: minmax(3.2rem, max-content) 1fr auto;
+  }
+
+  .item-alerta-completo {
+    grid-template-columns: 1fr auto;
+  }
+
+  .item-tarefa-acao,
+  .item-alerta-acoes {
+    grid-column: auto;
+    justify-content: flex-end;
+    align-self: center;
+  }
+}
+
+.item-tarefa[data-concluida] .item-tarefa-texto strong {
+  color: var(--texto-suave);
+}
+
+.item-hora {
+  display: block;
+  font-weight: 400;
+}
+
+.lista-alertas-completa {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-alerta-completo[data-status="resolvido"] {
+  color: var(--texto-suave);
+}
+
+.item-alerta-texto p {
+  margin: 0 0 2px;
+}
+
+.cartoes-equipe {
+  display: grid;
+}
+
+.form-ponto {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.grade-ponto {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  align-items: end;
+}
+
+@container conteudo (min-width: 640px) {
+  .grade-ponto {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  }
+}
+
+.tabela-ponto,
+.tabela-relatorio {
+  min-width: 100%;
+}
+
+.tabela-relatorio td,
+.tabela-relatorio th {
+  white-space: nowrap;
+}
+
+.grade-relatorios {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container conteudo (min-width: 640px) {
+  .grade-relatorios {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container conteudo (min-width: 1100px) {
+  .grade-relatorios {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.cartao-relatorio {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 16px 18px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.cartao-relatorio h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.cartao-relatorio p {
+  margin: 0;
+}
+
+.cartao-relatorio-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.pagina-relatorio {
+  min-width: 0;
+}
+
+.resumo-relatorio {
+  margin: 0;
+  font-family: var(--fonte-dado);
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}

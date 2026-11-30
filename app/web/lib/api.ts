@@ -1,5 +1,7 @@
 // Chamadas do servidor do Next para a API local (nunca rodam no navegador).
 // Sem cache: cada abertura do Dashboard lê o banco de novo.
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { urlDaApi } from "./config.ts";
 import { montarQuery } from "./filtros.ts";
 import type { Filtros } from "./filtros.ts";
@@ -33,6 +35,19 @@ import type {
   ListaVendas,
   OpcoesFinanceiro,
   OpcoesVendas,
+  Sessao,
+  DetalheFuncionario,
+  DetalheManejo,
+  ListaAlertasCompleta,
+  ListaAtividades,
+  ListaEquipe,
+  ListaManejos,
+  ListaReproducao,
+  OpcoesAtividades,
+  OpcoesManejo,
+  OpcoesReproducao,
+  InfoRelatorio,
+  Relatorio,
 } from "./tipos.ts";
 import { queryApiFinanceiro } from "./financeiro.ts";
 import type { FiltrosFinanceiro, PeriodoFinanceiro } from "./financeiro.ts";
@@ -42,10 +57,45 @@ const ESPERA_MS = 5000;
 
 type Resultado<T> = { dados: T } | { naoEncontrado: true } | null;
 
+// Parte 8: o servidor do Next repassa o cookie da sessão para a API. Sem sessão (401) vai para o
+// login; perfil sem acesso (403) vai para "Sem acesso". O redirect fica fora do try (ele lança).
+async function chamar(caminho: string): Promise<Response | null> {
+  const sessao = (await cookies()).get(COOKIE_SESSAO)?.value;
+  let resposta: Response;
+  try {
+    resposta = await fetch(`${API}${caminho}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(ESPERA_MS),
+      headers: sessao ? { cookie: `${COOKIE_SESSAO}=${sessao}` } : {},
+    });
+  } catch (erro) {
+    console.error(`[web] API não respondeu em ${caminho}: ${(erro as Error).message}`);
+    return null;
+  }
+  if (resposta.status === 401) redirect("/login");
+  if (resposta.status === 403) redirect("/sem-acesso");
+  return resposta;
+}
+
+export const COOKIE_SESSAO = "fazenda_sessao";
+
+/** Quem está logado (null = sem sessão ou API fora). Não redireciona: o layout usa em toda página. */
+export async function buscarSessao(): Promise<Sessao | null> {
+  const sessao = (await cookies()).get(COOKIE_SESSAO)?.value;
+  if (!sessao) return null;
+  try {
+    const r = await fetch(`${API}/api/sessao`, { cache: "no-store", signal: AbortSignal.timeout(ESPERA_MS), headers: { cookie: `${COOKIE_SESSAO}=${sessao}` } });
+    return r.ok ? ((await r.json()) as Sessao) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** GET na API. null se ela estiver desligada, demorar ou responder erro; 404 vem separado. */
 async function buscarComStatus<T>(caminho: string): Promise<Resultado<T>> {
+  const resposta = await chamar(caminho);
+  if (!resposta) return null;
   try {
-    const resposta = await fetch(`${API}${caminho}`, { cache: "no-store", signal: AbortSignal.timeout(ESPERA_MS) });
     if (resposta.status === 404) return { naoEncontrado: true };
     if (!resposta.ok) {
       console.error(`[web] API respondeu ${resposta.status} em ${caminho}`);
@@ -60,8 +110,9 @@ async function buscarComStatus<T>(caminho: string): Promise<Resultado<T>> {
 
 /** GET na API; null se ela estiver desligada, demorar ou responder erro. */
 async function buscar<T>(caminho: string): Promise<T | null> {
+  const resposta = await chamar(caminho);
+  if (!resposta) return null;
   try {
-    const resposta = await fetch(`${API}${caminho}`, { cache: "no-store", signal: AbortSignal.timeout(ESPERA_MS) });
     if (!resposta.ok) {
       console.error(`[web] API respondeu ${resposta.status} em ${caminho}`);
       return null;
@@ -204,3 +255,25 @@ export function buscarFornecedores(): Promise<ListaFornecedores | null> {
 export function buscarFornecedor(id: number): Promise<Resultado<DetalheFornecedor>> {
   return buscarComStatus<DetalheFornecedor>(`/api/fornecedores/${encodeURIComponent(String(id))}`);
 }
+
+// ---------- Parte 8 ----------
+
+const q = (params: Record<string, string | null | undefined>) => {
+  const u = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v) u.set(k, v);
+  const t = u.toString();
+  return t ? `?${t}` : "";
+};
+
+export const buscarManejos = (tipo: string | null) => buscar<ListaManejos>(`/api/manejo/sanidade${q({ tipo })}`);
+export const buscarOpcoesManejo = () => buscar<OpcoesManejo>("/api/manejo/sanidade/opcoes");
+export const buscarManejo = (id: number) => buscarComStatus<DetalheManejo>(`/api/manejo/sanidade/${id}`);
+export const buscarReproducao = () => buscar<ListaReproducao>("/api/manejo/reproducao");
+export const buscarOpcoesReproducao = () => buscar<OpcoesReproducao>("/api/manejo/reproducao/opcoes");
+export const buscarAtividades = (status: string | null) => buscar<ListaAtividades>(`/api/atividades${q({ status })}`);
+export const buscarOpcoesAtividades = () => buscar<OpcoesAtividades>("/api/atividades/opcoes");
+export const buscarEquipe = () => buscar<ListaEquipe>("/api/equipe");
+export const buscarFuncionario = (id: number) => buscarComStatus<DetalheFuncionario>(`/api/equipe/${id}`);
+export const buscarAlertas = (status: string | null, tipo: string | null) => buscar<ListaAlertasCompleta>(`/api/alertas${q({ status, tipo })}`);
+export const buscarRelatorios = () => buscar<{ relatorios: InfoRelatorio[] }>("/api/relatorios");
+export const buscarRelatorio = (chave: string, periodo: string | null) => buscarComStatus<Relatorio>(`/api/relatorios/${encodeURIComponent(chave)}${q({ periodo })}`);

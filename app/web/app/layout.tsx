@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import pacote from "../package.json";
 import { rotuloVersao } from "../lib/menu.ts";
 import Shell from "../components/Shell";
+import { buscarSessao } from "../lib/api.ts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,12 +11,14 @@ export const metadata: Metadata = {
   description: "Demonstração do sistema de gestão da Fazenda Horizonte (dados fictícios).",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
   // A versão é lida aqui (servidor) e só o texto vai para o navegador.
+  // Parte 8: quem está logado define o menu (o Campo não vê as telas de dinheiro).
+  const sessao = await buscarSessao();
   return (
     <html lang="pt-BR">
       <body>
-        <Shell versao={rotuloVersao(pacote.version)}>{children}</Shell>
+        <Shell versao={rotuloVersao(pacote.version)} usuario={sessao?.usuario ?? null}>{children}</Shell>
       </body>
     </html>
   );
