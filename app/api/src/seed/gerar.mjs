@@ -466,7 +466,7 @@ export function gerarDadosDemo(dataReferencia) {
   // Estoque mínimo: mesma regra automática da API (Parte 6): abaixo do mínimo = um alerta aberto.
   const alertas = [];
   const alertar = (a) =>
-    alertas.push({ id: alertas.length + 1, data_prevista: null, produto_id: null, animal_id: null, lote_id: null, ...a });
+    alertas.push({ id: alertas.length + 1, data_prevista: null, produto_id: null, animal_id: null, lote_id: null, evento_sanitario_id: null, evento_reprodutivo_id: null, tarefa_id: null, chave: null, atualizado_em: null, atualizado_por: null, ...a });
 
   for (const p of produtos) {
     const t = linhaDoTempoEstoque(
@@ -553,6 +553,102 @@ export function gerarDadosDemo(dataReferencia) {
   // Conferência interna: nada no futuro (exceto prazos de alerta).
   for (const x of [...pesagensComId, ...movimentacoes, ...movimentacoesAnimal]) if (diasEntre(x.data, R) < 0) throw new Error("seed: data futura");
 
+  // ---- Parte 8: equipe, ponto, atividades, manejo sanitário e reprodução (fixos, sem sorteio) ----
+  const funcionario = (id, nome, funcao, telefone, perfil, status, admissao, observacoes = null) =>
+    ({ id, nome, funcao, telefone, email: null, perfil, status, admissao: dia(admissao), observacoes });
+  const funcionarios = [
+    funcionario(1, "Marina Alves (fictícia)", "Gerente da fazenda", "(67) 90000-0301", "administrador", "ativo", -900),
+    funcionario(2, "João Batista (fictício)", "Capataz", "(67) 90000-0302", "campo", "ativo", -1500, "Responsável pelo manejo diário."),
+    funcionario(3, "Pedro Santos (fictício)", "Vaqueiro", "(67) 90000-0303", "campo", "ativo", -400),
+    funcionario(4, "Lucas Ferreira (fictício)", "Tratorista", "(67) 90000-0304", "nenhum", "ativo", -300),
+    funcionario(5, "Ana Ribeiro (fictícia)", "Auxiliar de manejo", "(67) 90000-0305", "nenhum", "inativo", -700, "Saiu em outubro."),
+  ];
+  const NOME_RESP = { joao: RESPONSAVEL, pedro: "Pedro (vaqueiro)" };
+  const VETERINARIA = "Dra. Helena (fictícia)";
+
+  // Ponto: dias úteis dos últimos 9 dias, e hoje só a entrada do capataz (jornada aberta).
+  const ponto = [];
+  for (let d = -9; d <= -1; d++) {
+    const data = dia(d);
+    const semana = new Date(`${data}T12:00:00Z`).getUTCDay();
+    if (semana === 0) continue;
+    for (const f of [1, 2, 3, 4]) {
+      const entrada = `07:${String((f * 3 + (d + 20)) % 15).padStart(2, "0")}`;
+      const saida = semana === 6 ? "11:30" : `${16 + (f % 2)}:${String((f * 7 + (d + 20)) % 30).padStart(2, "0")}`;
+      ponto.push({ id: ponto.length + 1, funcionario_id: f, data, entrada, saida, observacao: null, usuario: "demo" });
+    }
+  }
+  ponto.push({ id: ponto.length + 1, funcionario_id: 2, data: R, entrada: "07:02", saida: null, observacao: null, usuario: "demo" });
+
+  const tarefa = (id, titulo, tipo, d, hora, responsavel_id, extra = {}) => {
+    const data = dia(d);
+    const concluida = extra.concluida ?? false;
+    return {
+      id, titulo, tipo, data, hora, responsavel_id, animal_id: null, lote_id: null, local_id: null, descricao: null,
+      status: concluida ? "concluida" : "pendente",
+      concluida_em: concluida ? `${data}T18:00:00.000Z` : null,
+      concluida_por: concluida ? "demo" : null,
+      usuario: "demo", registrado_em: `${dia(d - 2)}T12:00:00.000Z`,
+      ...Object.fromEntries(Object.entries(extra).filter(([k]) => k !== "concluida")),
+    };
+  };
+  const tarefas = [
+    tarefa(1, "Conferir bebedouros do Pasto 1", "manutencao", -3, "08:00", 2, { concluida: true, local_id: LOCAL.pasto1 }),
+    tarefa(2, "Pesagem do lote Confinamento bovinos", "pesagem", -1, "07:30", 3, { concluida: true, lote_id: LOTE.confinamento }),
+    tarefa(3, "Consertar a cerca do piquete", "manutencao", -2, null, 4, { local_id: LOCAL.piquete, descricao: "Dois mourões quebrados no canto do córrego." }),
+    tarefa(4, "Fornecer ração no confinamento", "alimentacao", 0, "07:00", 3, { lote_id: LOTE.confinamento }),
+    tarefa(5, "Separar os ovinos para a vermifugação", "sanidade", 9, "08:00", 2, { lote_id: LOTE.ovinos }),
+    tarefa(6, "Vacina aftosa do lote Recria bovinos", "sanidade", 5, "07:30", 2, { lote_id: LOTE.recria }),
+    tarefa(7, "Limpeza do curral de manejo", "limpeza", 2, null, 3, { local_id: LOCAL.curral }),
+  ];
+
+  // Manejo sanitário: custo atribuído ao animal/lote (sem despesa nova, D1 da Parte 8).
+  const noLote = (loteId, data) =>
+    animais.filter((a) => {
+      const ms = movsPorAnimal.get(a.id);
+      return a.data_entrada <= data && (a.data_saida === null || a.data_saida > data) && loteNoDia({ ...a, lote_inicial: ms[0]?.lote_origem_id ?? a.lote_id }, ms, data) === loteId;
+    }).length;
+  const animalPorCodigo = (c) => animais.find((a) => a.codigo === c).id;
+  const manejo = (id, d, tipo, produto, alvo, extra = {}) => {
+    const data = dia(d);
+    const loteId = alvo.lote ?? null;
+    const n = loteId ? noLote(loteId, data) : null;
+    if (loteId && n === 0) throw new Error(`seed: manejo ${id} num lote vazio`);
+    return {
+      id, data, tipo, produto, dose: null, unidade_dose: null,
+      animal_id: alvo.animal ? animalPorCodigo(alvo.animal) : null, lote_id: loteId, animais_no_lote: n,
+      responsavel: RESPONSAVEL, veterinario: null, custo_centavos: 0, movimentacao_id: null, proxima_data: null, observacao: null,
+      usuario: "demo", registrado_em: `${data}T12:00:00.000Z`, anulado_em: null, anulado_motivo: null, anulado_por: null,
+      ...extra,
+    };
+  };
+  const eventosSanitarios = [
+    manejo(1, -25, "vacinacao", "Vacina contra febre aftosa", { lote: LOTE.recria }, { dose: 2, unidade_dose: "ml", veterinario: VETERINARIA, custo_centavos: 7_500, proxima_data: dia(5), observacao: "Reforço: próxima dose no lote todo." }),
+    manejo(2, -20, "vermifugacao", "Vermífugo oral", { lote: LOTE.ovinos }, { dose: 5, unidade_dose: "ml", custo_centavos: 4_000, proxima_data: dia(10) }),
+    manejo(3, -40, "medicamento", "Antibiótico injetável", { animal: "BOI-030" }, { dose: 10, unidade_dose: "ml", veterinario: VETERINARIA, custo_centavos: 4_500, observacao: "Tosse e febre leve; recuperado em 5 dias." }),
+    manejo(4, -15, "exame", "Exame de anemia infecciosa equina", { animal: "EQU-002" }, { veterinario: VETERINARIA, custo_centavos: 18_000, observacao: "Resultado negativo." }),
+    manejo(5, -10, "consulta", "Avaliação do confinamento", { lote: LOTE.confinamento }, { veterinario: VETERINARIA, responsavel: NOME_RESP.pedro }),
+    manejo(6, -5, "vacinacao", "Vacina contra influenza equina", { animal: "EQU-001" }, { dose: 1, unidade_dose: "dose", custo_centavos: 6_500 }),
+  ];
+
+  // Reprodução: só registro (sem cálculo). A previsão de parto da OVI-007 é a do alerta de parto.
+  const reproducao = (id, femea, tipo, d, extra = {}) => ({
+    id, femea_id: animalPorCodigo(femea), macho_id: null, tipo, data: dia(d), resultado: null, previsao_parto: null, filhote_id: null,
+    responsavel: RESPONSAVEL, observacao: null, usuario: "demo", registrado_em: `${dia(d)}T12:00:00.000Z`, ...extra,
+  });
+  const eventosReprodutivos = [
+    reproducao(1, "OVI-007", "diagnostico", -30, { resultado: "prenhe", previsao_parto: dia(18), responsavel: VETERINARIA, observacao: "Ultrassom: gestação confirmada." }),
+    reproducao(2, "OVI-010", "cobertura", -60, { macho_id: animalPorCodigo("OVI-019"), observacao: "Monta natural." }),
+    reproducao(3, "OVI-010", "diagnostico", -20, { resultado: "vazia", responsavel: VETERINARIA }),
+    reproducao(4, "OVI-012", "cobertura", -45, { macho_id: animalPorCodigo("OVI-019"), observacao: "Monta natural." }),
+    reproducao(5, "OVI-012", "diagnostico", -8, { resultado: "inconclusivo", responsavel: VETERINARIA, observacao: "Repetir o ultrassom em 15 dias." }),
+  ];
+  for (const al of alertas) {
+    if (al.tipo === "vacina") al.evento_sanitario_id = 1;
+    if (al.tipo === "vermifugacao") al.evento_sanitario_id = 2;
+    if (al.tipo === "parto") al.evento_reprodutivo_id = 1;
+  }
+
   return {
     fazenda,
     locais,
@@ -568,5 +664,10 @@ export function gerarDadosDemo(dataReferencia) {
     vendas,
     vendaAnimais,
     fornecedores,
+    funcionarios,
+    ponto,
+    tarefas,
+    eventosSanitarios,
+    eventosReprodutivos,
   };
 }

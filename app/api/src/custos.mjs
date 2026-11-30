@@ -21,7 +21,8 @@ function eventosSanitarios(db) {
     .prepare(
       `SELECT e.id, e.data, e.tipo, e.produto, e.animal_id, e.lote_id,
               COALESCE(e.custo_centavos, 0) + COALESCE((SELECT m.custo_centavos FROM movimentacoes_estoque m WHERE m.id = e.movimentacao_id), 0) AS custo
-         FROM eventos_sanitarios e`,
+         FROM eventos_sanitarios e
+        WHERE e.anulado_em IS NULL`,
     )
     .all()
     .filter((e) => e.custo > 0);

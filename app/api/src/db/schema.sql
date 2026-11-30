@@ -258,18 +258,143 @@ CREATE TABLE movimentacoes_estoque (
 CREATE INDEX movimentacoes_produto ON movimentacoes_estoque (produto_id, data);
 CREATE INDEX movimentacoes_estoque_lote ON movimentacoes_estoque (lote_id, data);
 
+-- ---------- Parte 8 ----------
+
+-- Funcionário (spec 16). Nunca é apagado: sai, fica inativo.
+CREATE TABLE funcionarios (
+  id          INTEGER PRIMARY KEY,
+  nome        TEXT NOT NULL CHECK (length(nome) BETWEEN 1 AND 60),
+  funcao      TEXT NOT NULL CHECK (length(funcao) BETWEEN 1 AND 60),
+  telefone    TEXT CHECK (telefone IS NULL OR length(telefone) BETWEEN 1 AND 20),
+  email       TEXT CHECK (email IS NULL OR length(email) BETWEEN 3 AND 100),
+  perfil      TEXT NOT NULL CHECK (perfil IN ('administrador', 'campo', 'nenhum')),
+  status      TEXT NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'inativo')),
+  admissao    TEXT CHECK (admissao IS NULL OR date(admissao) = admissao),
+  observacoes TEXT CHECK (observacoes IS NULL OR length(observacoes) <= 500)
+);
+
+-- Usuários do login (2 perfis de demo). Só o hash scrypt da senha (sal próprio) fica no banco.
+CREATE TABLE usuarios (
+  id             INTEGER PRIMARY KEY,
+  login          TEXT NOT NULL UNIQUE CHECK (length(login) BETWEEN 3 AND 30),
+  nome           TEXT NOT NULL,
+  perfil         TEXT NOT NULL CHECK (perfil IN ('administrador', 'campo')),
+  senha_hash     TEXT NOT NULL,
+  funcionario_id INTEGER REFERENCES funcionarios (id),
+  ativo          INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0, 1))
+);
+
+-- Sessão: o cookie leva um token aleatório; aqui fica só o SHA-256 dele.
+CREATE TABLE sessoes (
+  token_hash TEXT PRIMARY KEY,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios (id),
+  criada_em  TEXT NOT NULL,
+  expira_em  TEXT NOT NULL
+);
+
+-- Manejo sanitário (spec 10): de um animal OU de um lote. O custo é atribuído ao animal/lote
+-- (custo consolidado) e não gera despesa: a compra do produto já foi lançada (D1). Registro errado
+-- é anulado com motivo, nunca apagado.
+CREATE TABLE eventos_sanitarios (
+  id              INTEGER PRIMARY KEY,
+  data            TEXT NOT NULL CHECK (date(data) = data),
+  tipo            TEXT NOT NULL CHECK (tipo IN ('vacinacao', 'vermifugacao', 'medicamento', 'exame', 'ocorrencia', 'consulta', 'procedimento', 'outro')),
+  produto         TEXT CHECK (produto IS NULL OR length(produto) BETWEEN 1 AND 100),
+  dose            REAL CHECK (dose IS NULL OR dose > 0),
+  unidade_dose    TEXT CHECK (unidade_dose IS NULL OR unidade_dose IN ('ml', 'mg', 'g', 'dose', 'comprimido', 'outro')),
+  animal_id       INTEGER REFERENCES animais (id),
+  lote_id         INTEGER REFERENCES lotes (id),
+  animais_no_lote INTEGER CHECK (animais_no_lote IS NULL OR animais_no_lote > 0),
+  responsavel     TEXT CHECK (responsavel IS NULL OR length(responsavel) BETWEEN 1 AND 60),
+  veterinario     TEXT CHECK (veterinario IS NULL OR length(veterinario) BETWEEN 1 AND 60),
+  custo_centavos  INTEGER NOT NULL DEFAULT 0 CHECK (typeof(custo_centavos) = 'integer' AND custo_centavos >= 0),
+  movimentacao_id INTEGER REFERENCES movimentacoes_estoque (id),
+  proxima_data    TEXT CHECK (proxima_data IS NULL OR (date(proxima_data) = proxima_data AND proxima_data > data)),
+  observacao      TEXT CHECK (observacao IS NULL OR length(observacao) <= 500),
+  usuario         TEXT NOT NULL DEFAULT 'demo',
+  registrado_em   TEXT,
+  anulado_em      TEXT,
+  anulado_motivo  TEXT CHECK (anulado_motivo IS NULL OR length(anulado_motivo) BETWEEN 1 AND 200),
+  anulado_por     TEXT,
+  CHECK ((animal_id IS NULL) <> (lote_id IS NULL)),
+  CHECK ((lote_id IS NULL) = (animais_no_lote IS NULL)),
+  CHECK ((anulado_em IS NULL) = (anulado_motivo IS NULL) AND (anulado_em IS NULL) = (anulado_por IS NULL))
+);
+CREATE INDEX eventos_sanitarios_animal ON eventos_sanitarios (animal_id, data);
+CREATE INDEX eventos_sanitarios_lote ON eventos_sanitarios (lote_id, data);
+
+-- Reprodução (spec 11), só registro: sem cálculo reprodutivo. Previsão de parto informada por
+-- quem registra (profissional), nunca calculada.
+CREATE TABLE eventos_reprodutivos (
+  id             INTEGER PRIMARY KEY,
+  femea_id       INTEGER NOT NULL REFERENCES animais (id),
+  macho_id       INTEGER REFERENCES animais (id),
+  tipo           TEXT NOT NULL CHECK (tipo IN ('cobertura', 'inseminacao', 'diagnostico', 'parto', 'outro')),
+  data           TEXT NOT NULL CHECK (date(data) = data),
+  resultado      TEXT CHECK (resultado IS NULL OR resultado IN ('prenhe', 'vazia', 'inconclusivo', 'nascido_vivo', 'natimorto', 'aborto')),
+  previsao_parto TEXT CHECK (previsao_parto IS NULL OR (date(previsao_parto) = previsao_parto AND previsao_parto > data)),
+  filhote_id     INTEGER REFERENCES animais (id),
+  responsavel    TEXT CHECK (responsavel IS NULL OR length(responsavel) BETWEEN 1 AND 60),
+  observacao     TEXT CHECK (observacao IS NULL OR length(observacao) <= 500),
+  usuario        TEXT NOT NULL DEFAULT 'demo',
+  registrado_em  TEXT,
+  CHECK (macho_id IS NULL OR macho_id <> femea_id)
+);
+CREATE INDEX eventos_reprodutivos_femea ON eventos_reprodutivos (femea_id, data);
+
+-- Atividades da equipe (spec 16; "tarefas" para não confundir com as "Últimas atividades" do Dashboard).
+CREATE TABLE tarefas (
+  id             INTEGER PRIMARY KEY,
+  titulo         TEXT NOT NULL CHECK (length(titulo) BETWEEN 1 AND 100),
+  tipo           TEXT NOT NULL CHECK (tipo IN ('alimentacao', 'pesagem', 'sanidade', 'manutencao', 'movimentacao', 'limpeza', 'outro')),
+  data           TEXT NOT NULL CHECK (date(data) = data),
+  hora           TEXT CHECK (hora IS NULL OR (length(hora) = 5 AND time(hora || ':00') = hora || ':00')),
+  responsavel_id INTEGER REFERENCES funcionarios (id),
+  animal_id      INTEGER REFERENCES animais (id),
+  lote_id        INTEGER REFERENCES lotes (id),
+  local_id       INTEGER REFERENCES locais (id),
+  descricao      TEXT CHECK (descricao IS NULL OR length(descricao) <= 500),
+  status         TEXT NOT NULL DEFAULT 'pendente' CHECK (status IN ('pendente', 'concluida')),
+  concluida_em   TEXT,
+  concluida_por  TEXT,
+  usuario        TEXT NOT NULL DEFAULT 'demo',
+  registrado_em  TEXT,
+  CHECK ((status = 'concluida') = (concluida_em IS NOT NULL))
+);
+CREATE INDEX tarefas_data ON tarefas (status, data);
+
+-- Ponto simplificado (spec 16): um registro por funcionário por dia, entrada e saída em HH:MM.
+CREATE TABLE ponto (
+  id             INTEGER PRIMARY KEY,
+  funcionario_id INTEGER NOT NULL REFERENCES funcionarios (id),
+  data           TEXT NOT NULL CHECK (date(data) = data),
+  entrada        TEXT NOT NULL CHECK (length(entrada) = 5 AND time(entrada || ':00') = entrada || ':00'),
+  saida          TEXT CHECK (saida IS NULL OR (length(saida) = 5 AND time(saida || ':00') = saida || ':00' AND saida > entrada)),
+  observacao     TEXT CHECK (observacao IS NULL OR length(observacao) <= 200),
+  usuario        TEXT NOT NULL DEFAULT 'demo',
+  UNIQUE (funcionario_id, data)
+);
+
 -- Alertas. O de estoque mínimo é automático (Parte 6, estoque.mjs): abre ("novo") quando o saldo
 -- cai abaixo do mínimo e vira "resolvido" quando volta, na mesma transação da movimentação.
 CREATE TABLE alertas (
   id           INTEGER PRIMARY KEY,
-  tipo         TEXT NOT NULL CHECK (tipo IN ('estoque_minimo', 'vacina', 'vermifugacao', 'sem_pesagem', 'parto')),
+  tipo         TEXT NOT NULL CHECK (tipo IN ('estoque_minimo', 'vacina', 'vermifugacao', 'sem_pesagem', 'parto', 'manejo', 'atividade', 'despesa_limite')),
   titulo       TEXT NOT NULL,
   status       TEXT NOT NULL CHECK (status IN ('novo', 'visto', 'resolvido')),
   data_prevista TEXT CHECK (data_prevista IS NULL OR date(data_prevista) = data_prevista),
   criado_em    TEXT NOT NULL CHECK (date(criado_em) = criado_em),
   produto_id   INTEGER REFERENCES produtos (id),
   animal_id    INTEGER REFERENCES animais (id),
-  lote_id      INTEGER REFERENCES lotes (id)
+  lote_id      INTEGER REFERENCES lotes (id),
+  -- Parte 8: de onde veio o alerta (manejo com próxima data, previsão de parto, atividade vencida)
+  -- e a chave dos calculados (um por atividade / por mês), para não abrir o mesmo duas vezes.
+  evento_sanitario_id   INTEGER REFERENCES eventos_sanitarios (id),
+  evento_reprodutivo_id INTEGER REFERENCES eventos_reprodutivos (id),
+  tarefa_id             INTEGER REFERENCES tarefas (id),
+  chave        TEXT UNIQUE,
+  atualizado_em TEXT,
+  atualizado_por TEXT
 );
 
 -- Auditoria mínima (spec 21): quem, o quê, quando, qual registro e o antes/depois dos
@@ -280,7 +405,7 @@ CREATE TABLE auditoria (
   data_hora   TEXT    NOT NULL,
   usuario     TEXT    NOT NULL,
   acao        TEXT    NOT NULL CHECK (acao IN ('criado', 'editado', 'anulado')),
-  entidade    TEXT    NOT NULL CHECK (entidade IN ('animal', 'lote', 'local', 'entrada', 'pesagem', 'produto', 'lancamento', 'venda', 'fornecedor')),
+  entidade    TEXT    NOT NULL CHECK (entidade IN ('animal', 'lote', 'local', 'entrada', 'pesagem', 'produto', 'lancamento', 'venda', 'fornecedor', 'manejo', 'reproducao', 'funcionario', 'tarefa', 'ponto', 'alerta', 'usuario')),
   registro_id INTEGER NOT NULL,
   mudancas    TEXT    NOT NULL CHECK (json_valid(mudancas))
 );

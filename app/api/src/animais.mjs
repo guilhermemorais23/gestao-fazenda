@@ -19,6 +19,7 @@ import { movimentacoesDoAnimal } from "./movimentacoes.mjs";
 import { SQL_ULTIMA_PESAGEM, historicoPesagens } from "./pesagens.mjs";
 import { custoAlimentacaoDoAnimal } from "./estoque.mjs";
 import { custoDoAnimal } from "./custos.mjs";
+import { listarManejos, listarReproducao } from "./manejo.mjs";
 
 export { USUARIO_DEMO };
 
@@ -312,6 +313,9 @@ export function fichaAnimal(db, codigo, hoje) {
     custoAlimentacao: custoAlimentacaoDoAnimal(db, a.id),
     // Parte 7 (spec 13.6): aquisição + alimentação + sanidade + outros, e o resultado se vendido.
     custoConsolidado: custoDoAnimal(db, a.id),
+    // Parte 8: manejos do animal (e dos lotes em que ele estava) e eventos reprodutivos.
+    manejo: listarManejos(db, { animalId: a.id }, hoje).manejos,
+    reproducao: listarReproducao(db, { animalId: a.id }, hoje).eventos,
     movimentacoes,
     linhaDoTempo: eventos.map(({ data, tipo, texto }) => ({ data, tipo, texto })),
     auditoria,

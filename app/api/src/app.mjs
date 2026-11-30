@@ -21,6 +21,13 @@ import { validarFiltrosFinanceiro, idValido } from "./regras-financeiro.mjs";
 import { criarLancamento, detalheLancamento, editarLancamento, listarFinanceiro, opcoesFinanceiro } from "./financeiro.mjs";
 import { detalheVenda, listarVendas, opcoesVendas, registrarVenda } from "./vendas.mjs";
 import { criarFornecedor, detalheFornecedor, editarFornecedor, listarCompras, listarFornecedores, opcoesFornecedores } from "./compras.mjs";
+import { COOKIE_SESSAO, PERFIS, checarHost, cookieSessao, entrar, lerCookie, podeAcessar, sair, usuarioDaSessao } from "./auth.mjs";
+import { TIPOS_MANEJO } from "./regras-manejo.mjs";
+import { anularManejo, detalheManejo, listarManejos, listarReproducao, opcoesManejo, opcoesReproducao, registrarManejo, registrarReproducao } from "./manejo.mjs";
+import { criarFuncionario, criarTarefa, detalheFuncionario, detalheTarefa, editarFuncionario, listarEquipe, listarTarefas, mudarStatusTarefa, opcoesTarefas, registrarPonto } from "./equipe.mjs";
+import { listarAlertas, mudarStatusAlerta } from "./alertas.mjs";
+import { validarFiltrosAlertas } from "./regras-manejo.mjs";
+import { RELATORIOS, gerarRelatorio, paraCsv, validarRelatorio } from "./relatorios.mjs";
 
 const LIMITE_CORPO = "16kb";
 // Entrada em grupo: 200 linhas de animal com brinco e nome passam de 16 KB.
@@ -40,10 +47,16 @@ const CONFIRA = "Confira os campos destacados.";
 // db = banco já aberto (abrirBanco). hoje = função que devolve "AAAA-MM-DD"
 // (os testes passam uma data fixa; na demo é a data do computador). agora = data e hora
 // ISO da auditoria (fixa nos testes).
-export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date().toISOString() } = {}) {
+// auth = login obrigatório (Parte 8). A API de verdade (server.mjs) sobe SEMPRE com auth: true;
+// os testes de rota das Partes 1 a 7 sobem sem login e o usuário fica "demo".
+export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date().toISOString(), auth = false } = {}) {
   if (!db) throw new Error("createApp: informe o banco ({ db })");
   const app = express();
   app.disable("x-powered-by");
+  app.set("trust proxy", false);
+
+  // DNS rebinding: só Host local; escrita com Origin só de origem local.
+  app.use("/api", checarHost);
 
   app.get("/api/health", (_req, res) => {
     try {
@@ -53,6 +66,79 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
       console.error(`[api] health: banco indisponível: ${err.message}`);
       res.status(503).json({ ok: false, servico: "api-fazenda", parte: 2, banco: "erro" });
     }
+  });
+
+  // ---------- Login (Parte 8) ----------
+
+  // Tentativas erradas por IP: no máximo 10 a cada 5 minutos (freio simples contra chute de senha).
+  const falhas = new Map();
+  const JANELA_MS = 5 * 60_000;
+  const bloqueado = (ip) => {
+    const agoraMs = Date.now();
+    const lista = (falhas.get(ip) ?? []).filter((t) => agoraMs - t < JANELA_MS);
+    falhas.set(ip, lista);
+    return lista.length >= 10;
+  };
+
+  app.post("/api/login", (req, res, next) => {
+    if (!req.is("application/json")) {
+      res.status(415).json({ erro: "Envie os dados como JSON (Content-Type: application/json)." });
+      return;
+    }
+    next();
+  }, express.json({ limit: "2kb", type: "application/json" }), (req, res) => {
+    const ip = req.socket.remoteAddress ?? "?";
+    if (bloqueado(ip)) {
+      res.status(429).json({ erro: "Muitas tentativas. Espere alguns minutos e tente de novo." });
+      return;
+    }
+    const b = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+    const r = entrar(db, b.login, b.senha, agora());
+    if (!r.ok) {
+      falhas.get(ip).push(Date.now());
+      res.status(401).json({ erro: "Login ou senha incorretos." });
+      return;
+    }
+    console.log(`[api] login: ${r.usuario.login}`);
+    res.set("set-cookie", cookieSessao(r.token)).set("cache-control", "no-store").json({ usuario: r.usuario });
+  });
+
+  app.post("/api/logout", (req, res) => {
+    sair(db, lerCookie(req.headers.cookie, COOKIE_SESSAO));
+    res.set("set-cookie", cookieSessao("", { apagar: true })).json({ ok: true });
+  });
+
+  const DEMO = { login: "demo", nome: "Demo", perfil: "administrador", funcionarioId: null };
+  app.get("/api/sessao", (req, res) => {
+    if (!auth) {
+      res.json({ usuario: DEMO, perfis: PERFIS, login: false });
+      return;
+    }
+    const u = usuarioDaSessao(db, lerCookie(req.headers.cookie, COOKIE_SESSAO), agora());
+    if (!u) {
+      res.status(401).json({ erro: "Entre com seu usuário." });
+      return;
+    }
+    res.set("cache-control", "no-store").json({ usuario: u, perfis: PERFIS, login: true });
+  });
+
+  // Daqui para baixo: só com sessão; o perfil Campo não abre o que é de dinheiro e cadastro (D4).
+  app.use("/api", (req, res, next) => {
+    if (!auth) {
+      next();
+      return;
+    }
+    const u = usuarioDaSessao(db, lerCookie(req.headers.cookie, COOKIE_SESSAO), agora());
+    if (!u) {
+      res.status(401).json({ erro: "Entre com seu usuário." });
+      return;
+    }
+    if (!podeAcessar(u, req.method, req.path === "/" ? "/api" : `/api${req.path}`)) {
+      res.status(403).json({ erro: "Seu perfil não tem acesso a esta função." });
+      return;
+    }
+    req.usuario = u;
+    next();
   });
 
   app.get("/api/filtros", (_req, res) => {
@@ -544,6 +630,156 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
 
   app.delete("/api/fornecedores/:id", (_req, res) => {
     res.status(405).set("allow", "GET, PUT").json({ erro: "O fornecedor nunca é apagado: sem uso, inative o fornecedor." });
+  });
+
+  // ---------- Parte 8: sanidade, reprodução, atividades, equipe, ponto, alertas, relatórios ----------
+
+  const ehAdmin = (req) => !auth || req.usuario?.perfil === "administrador";
+  // Resposta padrão de criar/editar: 404, 409 (conflito), 400 (campos) ou ok.
+  const responder = (res, r, naoEncontrado, ok) => {
+    if (r === null) res.status(404).json(naoEncontrado);
+    else if (r.conflito) res.status(409).json({ erro: r.conflito });
+    else if (!r.ok) res.status(400).json({ erro: CONFIRA, campos: r.erros });
+    else ok(r);
+  };
+  const MANEJO_NAO_ENCONTRADO = { erro: "Manejo não encontrado" };
+  const TAREFA_NAO_ENCONTRADA = { erro: "Atividade não encontrada" };
+  const FUNCIONARIO_NAO_ENCONTRADO = { erro: "Funcionário não encontrado" };
+  const ALERTA_NAO_ENCONTRADO = { erro: "Alerta não encontrado" };
+
+  app.get("/api/manejo/sanidade", (req, res) => {
+    const tipo = req.query.tipo;
+    if (tipo !== undefined && tipo !== "" && !TIPOS_MANEJO.some((t) => t.valor === tipo)) {
+      res.status(400).json({ erro: "Tipo de manejo inválido." });
+      return;
+    }
+    res.json(listarManejos(db, { tipo: tipo || null }, hoje()));
+  });
+  app.get("/api/manejo/sanidade/opcoes", (_req, res) => res.json(opcoesManejo(db, hoje())));
+  app.get("/api/manejo/sanidade/:id", (req, res) => {
+    const id = idValido(req.params.id);
+    const d = id === null ? null : detalheManejo(db, id);
+    if (!d) res.status(404).json(MANEJO_NAO_ENCONTRADO);
+    else res.json(d);
+  });
+  app.post("/api/manejo/sanidade", soJson, lerJson, corpoObjeto, (req, res) => {
+    responder(res, registrarManejo(db, req.body, contexto(req)), MANEJO_NAO_ENCONTRADO, (r) => {
+      console.log(`[api] manejo ${r.id} registrado`);
+      res.status(201).location(`/api/manejo/sanidade/${r.id}`).json({ id: r.id });
+    });
+  });
+  app.post("/api/manejo/sanidade/:id/anular", soJson, lerJson, corpoObjeto, (req, res) => {
+    const id = idValido(req.params.id);
+    responder(res, id === null ? null : anularManejo(db, id, req.body, contexto(req)), MANEJO_NAO_ENCONTRADO, (r) => res.json({ id: r.id }));
+  });
+  app.delete("/api/manejo/sanidade/:id", (_req, res) => {
+    res.status(405).set("allow", "GET").json({ erro: "O manejo nunca é apagado: anule com o motivo." });
+  });
+
+  app.get("/api/manejo/reproducao", (_req, res) => res.json(listarReproducao(db, {}, hoje())));
+  app.get("/api/manejo/reproducao/opcoes", (_req, res) => res.json(opcoesReproducao(db, hoje())));
+  app.post("/api/manejo/reproducao", soJson, lerJson, corpoObjeto, (req, res) => {
+    responder(res, registrarReproducao(db, req.body, contexto(req)), { erro: "Evento não encontrado" }, (r) => {
+      console.log(`[api] evento reprodutivo ${r.id} registrado`);
+      res.status(201).json({ id: r.id });
+    });
+  });
+
+  app.get("/api/atividades", (req, res) => {
+    const st = req.query.status;
+    if (st !== undefined && st !== "" && !["pendente", "concluida"].includes(st)) {
+      res.status(400).json({ erro: "Status inválido: pendente ou concluida." });
+      return;
+    }
+    res.json(listarTarefas(db, { status: st || null }, hoje()));
+  });
+  app.get("/api/atividades/opcoes", (_req, res) => res.json(opcoesTarefas(db, hoje())));
+  app.get("/api/atividades/:id", (req, res) => {
+    const id = idValido(req.params.id);
+    const d = id === null ? null : detalheTarefa(db, id, hoje());
+    if (!d) res.status(404).json(TAREFA_NAO_ENCONTRADA);
+    else res.json(d);
+  });
+  app.post("/api/atividades", soJson, lerJson, corpoObjeto, (req, res) => {
+    responder(res, criarTarefa(db, req.body, contexto(req)), TAREFA_NAO_ENCONTRADA, (r) => res.status(201).json({ id: r.id }));
+  });
+  app.patch("/api/atividades/:id", soJson, lerJson, corpoObjeto, (req, res) => {
+    const id = idValido(req.params.id);
+    responder(res, id === null ? null : mudarStatusTarefa(db, id, req.body, contexto(req)), TAREFA_NAO_ENCONTRADA, (r) => res.json({ id: r.id }));
+  });
+
+  app.get("/api/equipe", (_req, res) => res.json(listarEquipe(db, hoje())));
+  app.get("/api/equipe/:id", (req, res) => {
+    const id = idValido(req.params.id);
+    const d = id === null ? null : detalheFuncionario(db, id, hoje());
+    if (!d) res.status(404).json(FUNCIONARIO_NAO_ENCONTRADO);
+    else res.json(d);
+  });
+  app.post("/api/equipe", soJson, lerJson, corpoObjeto, (req, res) => {
+    responder(res, criarFuncionario(db, req.body, contexto(req)), FUNCIONARIO_NAO_ENCONTRADO, (r) => res.status(201).location(`/api/equipe/${r.id}`).json({ id: r.id }));
+  });
+  app.put("/api/equipe/:id", soJson, lerJson, corpoObjeto, (req, res) => {
+    const id = idValido(req.params.id);
+    responder(res, id === null ? null : editarFuncionario(db, id, req.body, contexto(req)), FUNCIONARIO_NAO_ENCONTRADO, (r) => res.json({ id: r.id }));
+  });
+  app.delete("/api/equipe/:id", (_req, res) => {
+    res.status(405).set("allow", "GET, PUT").json({ erro: "O funcionário nunca é apagado: quem sai fica inativo." });
+  });
+  // Ponto de qualquer funcionário (admin, em /api/equipe) ou o próprio (qualquer perfil).
+  app.post("/api/equipe/ponto", soJson, lerJson, corpoObjeto, (req, res) => {
+    responder(res, registrarPonto(db, req.body, contexto(req)), FUNCIONARIO_NAO_ENCONTRADO, (r) => res.json(r));
+  });
+  app.post("/api/ponto/meu", soJson, lerJson, corpoObjeto, (req, res) => {
+    const proprio = req.usuario?.funcionarioId ?? null;
+    if (auth && proprio === null) {
+      res.status(403).json({ erro: "Seu usuário não está ligado a um funcionário." });
+      return;
+    }
+    const { funcionarioId: _ignorado, ...corpo } = req.body;
+    responder(res, registrarPonto(db, corpo, { ...contexto(req), proprio: proprio ?? 1 }), FUNCIONARIO_NAO_ENCONTRADO, (r) => res.json(r));
+  });
+
+  const alertaPermitido = (req) => (a) => ehAdmin(req) || a.tipo !== "despesa_limite";
+  app.get("/api/alertas", (req, res) => {
+    const v = validarFiltrosAlertas(req.query);
+    if (!v.ok) {
+      res.status(400).json({ erro: "Filtro inválido.", campos: v.erros });
+      return;
+    }
+    res.json(listarAlertas(db, v.filtros, hoje(), { permitido: alertaPermitido(req) }));
+  });
+  app.patch("/api/alertas/:id", soJson, lerJson, corpoObjeto, (req, res) => {
+    const id = idValido(req.params.id);
+    const tipo = id === null ? null : db.prepare("SELECT tipo FROM alertas WHERE id = ?").get(id)?.tipo;
+    if (tipo === "despesa_limite" && !ehAdmin(req)) {
+      res.status(403).json({ erro: "Seu perfil não tem acesso a esta função." });
+      return;
+    }
+    responder(res, id === null || !tipo ? null : mudarStatusAlerta(db, id, req.body, contexto(req)), ALERTA_NAO_ENCONTRADO, (r) => res.json(r.alerta));
+  });
+
+  app.get("/api/relatorios", (req, res) => {
+    res.json({ relatorios: RELATORIOS.filter((r) => ehAdmin(req) || !r.dinheiro) });
+  });
+  app.get("/api/relatorios/:arquivo", (req, res) => {
+    const arquivo = String(req.params.arquivo);
+    const csv = arquivo.endsWith(".csv");
+    const v = validarRelatorio(csv ? arquivo.slice(0, -4) : arquivo, req.query);
+    if (v.naoEncontrado) {
+      res.status(404).json({ erro: "Relatório não encontrado" });
+      return;
+    }
+    if (!v.ok) {
+      res.status(400).json({ erro: v.erro });
+      return;
+    }
+    const rel = gerarRelatorio(db, v.relatorio, v.periodo, hoje());
+    if (!csv) {
+      res.json(rel);
+      return;
+    }
+    const nome = `${v.relatorio.chave}-${hoje()}.csv`;
+    res.set("content-type", "text/csv; charset=utf-8").set("content-disposition", `attachment; filename="${nome}"`).set("x-content-type-options", "nosniff").send(paraCsv(rel));
   });
 
   app.use((_req, res) => {

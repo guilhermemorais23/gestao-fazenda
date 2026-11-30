@@ -12,10 +12,11 @@ export const dados = gerarDadosDemo(HOJE);
 
 const servidores = [];
 
-export async function subir() {
+// auth: false (padrão) = rotas sem login, usuário "demo" (testes das Partes 1 a 7). auth: true = Parte 8.
+export async function subir({ auth = false } = {}) {
   const db = abrirBanco(":memory:");
   aplicarSeed(db, dados);
-  const server = createApp({ db, hoje: () => HOJE, agora: () => AGORA }).listen(0, "127.0.0.1");
+  const server = createApp({ db, hoje: () => HOJE, agora: () => AGORA, auth }).listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
   const s = { db, server, base: `http://127.0.0.1:${server.address().port}` };
   servidores.push(s);
@@ -29,19 +30,28 @@ export async function fecharTodos() {
   }
 }
 
-export async function get(s, caminho) {
-  const res = await fetch(`${s.base}${caminho}`);
-  return { status: res.status, corpo: await res.json() };
+// cookie: sessão do login (Parte 8), quando o teste sobe com auth.
+export async function get(s, caminho, cookie = null) {
+  const res = await fetch(`${s.base}${caminho}`, { headers: cookie ? { cookie } : {} });
+  const texto = await res.text();
+  let corpo = null;
+  try {
+    corpo = JSON.parse(texto);
+  } catch {
+    corpo = texto;
+  }
+  return { status: res.status, corpo, headers: res.headers };
 }
 
-export async function enviar(s, metodo, caminho, corpo, tipo = "application/json") {
+export async function enviar(s, metodo, caminho, corpo, tipo = "application/json", cookie = null) {
   const headers = tipo ? { "content-type": tipo } : {};
+  if (cookie) headers.cookie = cookie;
   const res = await fetch(`${s.base}${caminho}`, {
     method: metodo,
     headers,
     body: corpo === undefined ? undefined : typeof corpo === "string" ? corpo : JSON.stringify(corpo),
   });
-  return { status: res.status, corpo: await res.json(), location: res.headers.get("location") };
+  return { status: res.status, corpo: await res.json(), location: res.headers.get("location"), cookie: res.headers.get("set-cookie") };
 }
 
 export const cards = async (s, qs = "") => (await get(s, `/api/dashboard${qs}`)).corpo.cards;
@@ -73,3 +83,10 @@ export function conferirInvariante(db) {
 }
 
 export const contar = (db, sql, ...p) => db.prepare(sql).get(...p).n;
+
+/** Entra com um usuário da demo e devolve o cookie "fazenda_sessao=...". */
+export async function entrarComo(s, login, senha) {
+  const r = await enviar(s, "POST", "/api/login", { login, senha });
+  assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  return r.cookie.split(";")[0];
+}
