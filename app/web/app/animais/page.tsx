@@ -5,6 +5,8 @@ import { contagemAnimais, lerFiltrosAnimais } from "../../lib/animais.ts";
 import type { ParametrosUrl } from "../../lib/filtros.ts";
 import FiltrosAnimais from "../../components/animais/FiltrosAnimais";
 import TabelaAnimais from "../../components/animais/TabelaAnimais";
+import Paginacao from "../../components/Paginacao";
+import { paginar } from "../../lib/paginacao.ts";
 
 export const metadata: Metadata = { title: "Animais — Fazenda Horizonte" };
 
@@ -15,7 +17,8 @@ function sufixoStatus(status: string, n: number): string {
 }
 
 // Página de servidor: lê os filtros da URL (searchParams é assíncrono no Next 16) e busca a
-// lista na API, sem cache. Sem paginação: são 68 animais na demo.
+// lista na API, sem cache. Acerto da demo: 20 por página na tela (?pagina=N), para a lista
+// não virar uma rolagem sem fim no celular.
 export default async function Animais({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   const params = await searchParams;
   const opcoes = await buscarOpcoesAnimais();
@@ -64,7 +67,15 @@ export default async function Animais({ searchParams }: { searchParams: Promise<
               Nenhum animal com esses filtros.
             </p>
           ) : (
-            <TabelaAnimais itens={lista.itens} />
+            (() => {
+              const p = paginar(lista.itens, params.pagina);
+              return (
+                <>
+                  <TabelaAnimais itens={p.itens} />
+                  <Paginacao p={p} base="/animais" params={params} />
+                </>
+              );
+            })()
           )}
         </section>
       )}

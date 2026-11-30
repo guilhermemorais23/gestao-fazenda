@@ -31,7 +31,7 @@ export const CARDS: Card[] = [
 export const BLOCOS: Bloco[] = [
   { titulo: "Rebanho por espécie", descricao: "Animais ativos de cada espécie." },
   { titulo: "Peso e evolução", descricao: "Evolução do peso médio mês a mês (não muda com o filtro de período)." },
-  { titulo: "Movimentação financeira", descricao: "Receitas e despesas lado a lado no período." },
+  { titulo: "Movimentação financeira", descricao: "Receitas e despesas de cada semana (ou mês) do período, em linha." },
   { titulo: "Estoque crítico", descricao: "Produtos abaixo do estoque mínimo." },
   { titulo: "Agenda e alertas", descricao: "Vacinação, vermifugação, pesagem pendente, estoque e previsão de parto." },
   { titulo: "Atividades recentes", descricao: "Últimas movimentações de animais, pesagens, estoque e lançamentos." },

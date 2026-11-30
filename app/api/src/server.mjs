@@ -32,7 +32,8 @@ try {
   process.exit(1);
 }
 
-const server = createApp({ db }).listen(PORT, HOST, () => {
+// Login obrigatório (Parte 8).
+const server = createApp({ db, auth: true }).listen(PORT, HOST, () => {
   console.log(`[api] ouvindo em http://${HOST}:${PORT}`);
 });
 

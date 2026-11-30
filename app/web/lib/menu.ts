@@ -42,7 +42,22 @@ export const MENU: ItemMenu[] = [
 ];
 
 /** Páginas que já têm tela própria (não passam pela página "Em construção"). */
-export const PAGINAS_PRONTAS: readonly string[] = ["/", "/animais", "/lotes", "/pesagens", "/locais", "/estoque", "/manejo/alimentacao"];
+export const PAGINAS_PRONTAS: readonly string[] = ["/", "/animais", "/lotes", "/pesagens", "/locais", "/estoque", "/manejo/alimentacao", "/financeiro", "/compras", "/vendas", "/manejo/sanidade", "/manejo/reproducao", "/manejo/atividades", "/equipe", "/relatorios", "/alertas", "/configuracoes"];
+
+/** Parte 8 (D4): o perfil Campo não vê estas telas (a API também recusa). */
+export const SO_ADMINISTRADOR: readonly string[] = ["/financeiro", "/compras", "/vendas", "/equipe"];
+
+/** Menu do perfil logado: o Campo não vê o que é de dinheiro e cadastro de equipe. */
+export function menuDoPerfil(perfil: string | null): ItemMenu[] {
+  if (perfil !== "campo") return MENU;
+  return MENU.filter((item) => !SO_ADMINISTRADOR.includes(item.href));
+}
+
+/** Para onde voltar depois do login: só caminho interno ("/x"), nunca "//site" nem "/login". */
+export function destinoDoLogin(v: unknown): string {
+  const t = typeof v === "string" ? v : "";
+  return /^\/(?!\/)[\w\-/?=&.%,]*$/.test(t) && !t.startsWith("/login") && !t.startsWith("/api") && t.length <= 200 ? t : "/";
+}
 
 export type RotaEmConstrucao = { slug: string[]; rotulo: string; parte: number; resumo: string };
 

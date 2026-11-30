@@ -431,6 +431,7 @@ a {
   gap: 4px;
   flex: 1 1 150px;
   max-width: 220px;
+  min-width: 0;
 }
 
 .filtro label {
@@ -440,6 +441,9 @@ a {
 }
 
 .filtro select {
+  /* Opção longa ("Em aberto (previsto ou pendente)") não alarga o campo por cima do vizinho. */
+  width: 100%;
+  min-width: 0;
   min-height: 44px;
   padding: 8px 10px;
   border: 1px solid var(--borda);
@@ -2090,4 +2094,713 @@ tr[data-anulada] th {
   font-size: 0.85rem;
   color: var(--texto-suave);
   overflow-wrap: anywhere;
+}
+
+/* ---------- Parte 7: financeiro, vendas, compras e fornecedores ---------- */
+
+/* Tabela larga só a partir de 900 px de conteúdo; antes, cartões (como na lista de animais). */
+.so-largo {
+  display: none;
+}
+
+@container conteudo (min-width: 900px) {
+  .so-largo {
+    display: block;
+  }
+
+  .so-estreito {
+    display: none;
+  }
+}
+
+.tabela-financeiro {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.tabela-financeiro th,
+.tabela-financeiro td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--grade);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tabela-financeiro th {
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+}
+
+.tabela-financeiro td.num,
+.tabela-financeiro th.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+[data-cancelado] {
+  color: var(--texto-suave);
+}
+
+[data-cancelado] .valor-dado {
+  text-decoration: line-through;
+}
+
+.valor-receita {
+  color: var(--destaque);
+}
+
+.valor-despesa {
+  color: var(--texto);
+}
+
+.valor-negativo {
+  color: var(--negativo);
+}
+
+.etiqueta-lanc-pago {
+  border: 1px solid var(--folha);
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.etiqueta-lanc-pendente,
+.etiqueta-lanc-previsto {
+  border: 1px solid var(--alerta);
+  background: var(--alerta-fundo);
+  color: var(--alerta-texto);
+}
+
+.etiqueta-lanc-cancelado {
+  border: 1px solid var(--borda);
+  color: var(--texto-suave);
+  text-decoration: line-through;
+}
+
+.barras-categoria {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.barra-categoria-texto {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.barra-categoria-texto > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.barra-categoria-trilha {
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--grade);
+  overflow: hidden;
+}
+
+.barra-categoria-cheia {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.barra-receita {
+  background: var(--serie-1);
+}
+
+.barra-despesa {
+  background: var(--serie-2);
+}
+
+.lista-venda {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-venda li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie);
+}
+
+.pesos-venda {
+  margin-top: 12px;
+}
+
+.grade-pesos {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@container conteudo (min-width: 560px) {
+  .grade-pesos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container conteudo (min-width: 900px) {
+  .grade-pesos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.bloco-consolidado {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--borda);
+}
+
+.resultado-venda {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--destaque-fundo);
+}
+
+/* ---------- Parte 8: login, menu do usuário, manejo, atividades, equipe, alertas e relatórios ---------- */
+
+.conteudo-login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.pagina-login {
+  width: 100%;
+  max-width: 440px;
+}
+
+.cartao-login {
+  display: grid;
+  gap: 14px;
+  padding: 24px 20px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.cartao-login h1 {
+  margin: 0;
+}
+
+.form-login {
+  display: grid;
+  gap: 12px;
+}
+
+.form-login input {
+  width: 100%;
+}
+
+.contas-demo {
+  padding-top: 12px;
+  border-top: 1px solid var(--borda);
+  font-size: 0.9rem;
+}
+
+.contas-demo h2 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.contas-demo ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.contas-demo code {
+  font-family: var(--fonte-dado);
+  background: var(--destaque-fundo);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+.menu-usuario {
+  display: grid;
+  gap: 2px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--borda);
+}
+
+.menu-usuario-nome {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.menu-usuario-perfil {
+  font-size: 0.82rem;
+  color: var(--texto-suave);
+}
+
+.botao-sair {
+  justify-self: start;
+  margin-top: 6px;
+}
+
+.botao-acao {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.item-tarefa,
+.item-alerta-completo {
+  display: grid;
+  grid-template-columns: minmax(3.2rem, max-content) 1fr;
+  gap: 8px 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--grade);
+}
+
+.item-alerta-completo {
+  grid-template-columns: 1fr;
+}
+
+.item-tarefa-acao,
+.item-alerta-acoes {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@container conteudo (min-width: 640px) {
+  .item-tarefa {
+    grid-template-columns: minmax(3.2rem, max-content) 1fr auto;
+  }
+
+  .item-alerta-completo {
+    grid-template-columns: 1fr auto;
+  }
+
+  .item-tarefa-acao,
+  .item-alerta-acoes {
+    grid-column: auto;
+    justify-content: flex-end;
+    align-self: center;
+  }
+}
+
+.item-tarefa[data-concluida] .item-tarefa-texto strong {
+  color: var(--texto-suave);
+}
+
+.item-hora {
+  display: block;
+  font-weight: 400;
+}
+
+.lista-alertas-completa {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-alerta-completo[data-status="resolvido"] {
+  color: var(--texto-suave);
+}
+
+.item-alerta-texto p {
+  margin: 0 0 2px;
+}
+
+.cartoes-equipe {
+  display: grid;
+}
+
+.form-ponto {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.grade-ponto {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  align-items: end;
+}
+
+@container conteudo (min-width: 640px) {
+  .grade-ponto {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  }
+}
+
+.tabela-ponto,
+.tabela-relatorio {
+  min-width: 100%;
+}
+
+.tabela-relatorio td,
+.tabela-relatorio th {
+  white-space: nowrap;
+}
+
+.grade-relatorios {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container conteudo (min-width: 640px) {
+  .grade-relatorios {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container conteudo (min-width: 1100px) {
+  .grade-relatorios {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.cartao-relatorio {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 16px 18px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.cartao-relatorio h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.cartao-relatorio p {
+  margin: 0;
+}
+
+.cartao-relatorio-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.pagina-relatorio {
+  min-width: 0;
+}
+
+.resumo-relatorio {
+  margin: 0;
+  font-family: var(--fonte-dado);
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+/* ---------- Parte 9: Configurações e integrações ---------- */
+
+.grade-config {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+}
+
+.grade-config dt {
+  font-size: 0.85rem;
+  color: var(--texto-suave, #5b6b57);
+}
+
+.grade-config dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@container conteudo (min-width: 900px) {
+  .grade-config {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.grade-integracoes {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container conteudo (min-width: 700px) {
+  .grade-integracoes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container conteudo (min-width: 1100px) {
+  .grade-integracoes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cartao-integracao {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 16px 18px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-left: 4px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.cartao-integracao[data-situacao="descoberta"] {
+  border-left-color: #b7791f;
+}
+
+.cartao-integracao p {
+  margin: 0;
+}
+
+.cartao-integracao-hoje {
+  font-size: 0.92rem;
+}
+
+.tabela-permissoes th[scope="row"] {
+  text-align: left;
+  font-weight: 600;
+}
+
+.lista-regras li {
+  padding: 8px 0;
+}
+
+/* ---------- Acertos da demo: Semáforo do dia + manchete no Dashboard ---------- */
+
+.semaforo {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.semaforo-luzes {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container conteudo (min-width: 640px) {
+  .semaforo-luzes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.luz {
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--destaque-fundo);
+}
+
+.luz[data-estado="atencao"] {
+  background: var(--alerta-fundo);
+  border-color: color-mix(in srgb, var(--alerta) 35%, var(--borda));
+}
+
+.luz-link {
+  display: grid;
+  gap: 6px;
+  height: 100%;
+  padding: 14px 16px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--raio);
+}
+
+.luz-link:hover .luz-frase,
+.luz-link:focus-visible .luz-frase {
+  text-decoration: underline;
+}
+
+.luz-rotulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.luz-icone {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.luz-icone-ok {
+  background: var(--destaque);
+}
+
+.luz-icone-atencao {
+  background: var(--alerta);
+}
+
+.luz-valor {
+  font-family: var(--fonte-dado);
+  font-weight: 700;
+  font-size: clamp(1.35rem, 3cqi, 1.7rem);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.luz-frase {
+  font-size: 0.92rem;
+  color: var(--texto);
+}
+
+.semaforo-fazer {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.semaforo-fazer h3 {
+  margin: 0;
+}
+
+.semaforo-fazer p {
+  margin: 0;
+}
+
+.fazer-lista {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fazer-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--grade);
+  border-radius: 10px;
+}
+
+.fazer-quando {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+  white-space: nowrap;
+}
+
+.fazer-item[data-urgente] .fazer-quando {
+  color: var(--alerta-texto);
+  font-weight: 600;
+}
+
+.manchete {
+  margin: 0 0 14px;
+  font-family: var(--fonte-titulo);
+  font-weight: 700;
+  font-size: clamp(1.15rem, 2.4cqi, 1.45rem);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  max-width: 62ch;
+}
+
+.lista-rebanho {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-rebanho li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "rotulo num" "fatia num";
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--grade);
+}
+
+.lista-rebanho li:last-child {
+  border-bottom: 0;
+}
+
+.rebanho-rotulo {
+  grid-area: rotulo;
+  font-weight: 600;
+}
+
+.rebanho-fatia {
+  grid-area: fatia;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.rebanho-num {
+  grid-area: num;
+  font-family: var(--fonte-dado);
+  font-weight: 700;
+  font-size: 1.6rem;
+}
+
+.paginacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 16px;
+}
+
+.paginacao-status {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+}
+
+.paginacao-botoes {
+  display: flex;
+  gap: 8px;
+}
+
+/* Acerto da demo: dentro de uma tabela com rolagem, "R$" e o número não quebram em duas linhas. */
+.tabela-rolavel .tabela-dados td {
+  white-space: nowrap;
 }

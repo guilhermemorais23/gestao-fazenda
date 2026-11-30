@@ -7,9 +7,11 @@ import { descricaoDoPeso, notaDoPeso } from "../lib/peso.ts";
 import Bloco, { SemDados } from "../components/Bloco";
 import CardIndicador from "../components/CardIndicador";
 import Filtros from "../components/Filtros";
-import Barras from "../components/graficos/Barras";
 import Linha from "../components/graficos/Linha";
-import BarrasDuplas from "../components/graficos/BarrasDuplas";
+import LinhasFinanceiras from "../components/graficos/LinhasFinanceiras";
+import SemaforoDoDia from "../components/painel/SemaforoDoDia";
+import ListaRebanho from "../components/listas/ListaRebanho";
+import { manchete, oQueFazer, semaforo } from "../lib/painel.ts";
 import ListaEstoque from "../components/listas/ListaEstoque";
 import ListaAlertas from "../components/listas/ListaAlertas";
 import ListaAtividades from "../components/listas/ListaAtividades";
@@ -57,10 +59,14 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
         ) : null}
       </header>
 
+      {/* Acerto da demo: proposta 1 (semáforo) em cima e proposta 2 (manchete + números) embaixo. */}
+      {d && !d.semResultado ? <SemaforoDoDia luzes={semaforo(d)} tarefas={oQueFazer(d.blocos.alertas)} /> : null}
+
       <section aria-labelledby="titulo-indicadores">
         <h2 id="titulo-indicadores" className="sr-only">
           Indicadores
         </h2>
+        {d && !d.semResultado ? <p className="manchete">{manchete(d)}</p> : null}
         <div className="grade-cards">
           {CARDS.map((card) => (
             <CardIndicador key={card.chave} titulo={card.titulo} dica={dicaDoCard(card, filtros)} valor={valores[card.chave]} />
@@ -75,7 +81,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
         <div className="grade-blocos">
           <Bloco {...rebanho}>
             {d ? (
-              <Barras unidade="animais" itens={d.blocos.rebanho.map((r) => ({ rotulo: r.rotulo, valor: r.quantidade }))} />
+              <ListaRebanho itens={d.blocos.rebanho} />
             ) : (
               <SemDados texto={SEM_API} />
             )}
@@ -97,7 +103,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
 
           <Bloco {...financeiro} nota={d?.blocos.financeiro.fazendaToda ? AVISO_FAZENDA_TODA : undefined}>
             {d ? (
-              <BarrasDuplas barras={d.blocos.financeiro.barras} agrupamento={d.blocos.financeiro.agrupamento} />
+              <LinhasFinanceiras barras={d.blocos.financeiro.barras} agrupamento={d.blocos.financeiro.agrupamento} />
             ) : (
               <SemDados texto={SEM_API} />
             )}

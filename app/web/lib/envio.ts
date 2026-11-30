@@ -32,7 +32,7 @@ export function interpretarResposta(status: number, corpo: unknown): RespostaEnv
   return { tipo: "erro", erro: status === 400 || status === 409 || status === 413 ? erro : null };
 }
 
-export async function enviarJson(url: string, method: "POST" | "PUT", corpo: unknown): Promise<RespostaEnvio> {
+export async function enviarJson(url: string, method: "POST" | "PUT" | "PATCH", corpo: unknown): Promise<RespostaEnvio> {
   let resposta: Response;
   try {
     resposta = await fetch(url, {

@@ -24,6 +24,19 @@ const LOCAL = { pasto1: 1, pasto2: 2, piquete: 3, confinamento: 4, curral: 5, ga
 const LOTE = { recria: 1, confinamento: 2, ovinos: 3 };
 const PRODUTO = { racaoConf: 1, racaoOvi: 2, suplemento: 3 };
 const ENTRADA_GARROTES = 1;
+const VENDA_BOI_040 = 1;
+
+// ---- Fornecedores (Parte 7): nomes fictícios, fixos, sem sorteio ----
+const FORNECEDOR = {
+  garrotes: "Fazenda Santa Rita (fictícia)",
+  racao: "Nutri Campo Rações (fictícia)",
+  suplemento: "Casa do Criador (fictícia)",
+  veterinario: "Clínica Veterinária Campo Verde (fictícia)",
+  combustivel: "Posto Estrada Verde (fictício)",
+  frete: "Transportadora Rota do Gado (fictícia)",
+};
+const COMPRADOR_BOI_040 = "Frigorífico Campo Verde (fictício)";
+const CONTRAPARTE_CATEGORIA = { Combustível: FORNECEDOR.combustivel, Veterinário: FORNECEDOR.veterinario, Frete: FORNECEDOR.frete };
 
 // ---- Cadastro (Parte 3): tudo derivado dos dados já sorteados, sem sorteio novo ----
 const NOMES_EQUINOS = ["Trovão", "Estrela", "Relâmpago", "Pérola", "Faísca", "Lua", "Bravo", "Aurora"];
@@ -136,8 +149,10 @@ export function gerarDadosDemo(dataReferencia) {
   // custo_centavos do consumo (D1) e animais_no_lote são preenchidos no fim, sem sorteio.
   const movs = [];
   const extras = (d) => ({ fornecedor: null, documento: null, responsavel: null, observacao: null, usuario: "demo", registrado_em: `${dia(d)}T12:00:00.000Z` });
+  // Parte 7: o fornecedor de cada compra (texto, como na tela de entrada da Parte 6). Não muda nenhum número.
+  const FORNECEDOR_PRODUTO = { [PRODUTO.racaoConf]: FORNECEDOR.racao, [PRODUTO.racaoOvi]: FORNECEDOR.racao, [PRODUTO.suplemento]: FORNECEDOR.suplemento };
   const entrada = (produto_id, d, quantidade, custo, descricao) =>
-    movs.push({ produto_id, tipo: "entrada", quantidade, custo_unitario_centavos: custo, custo_centavos: quantidade * custo, data: dia(d), lote_id: null, animais_no_lote: null, descricao, ...extras(d) });
+    movs.push({ produto_id, tipo: "entrada", quantidade, custo_unitario_centavos: custo, custo_centavos: quantidade * custo, data: dia(d), lote_id: null, animais_no_lote: null, descricao, ...extras(d), fornecedor: FORNECEDOR_PRODUTO[produto_id] });
   const consumo = (produto_id, d, quantidade, lote_id, descricao) =>
     movs.push({ produto_id, tipo: "consumo", quantidade, custo_unitario_centavos: null, custo_centavos: null, data: dia(d), lote_id, animais_no_lote: null, descricao, ...extras(d) });
 
@@ -329,6 +344,7 @@ export function gerarDadosDemo(dataReferencia) {
   });
 
   lancs.sort((a, b) => a.data_competencia.localeCompare(b.data_competencia));
+  const fornecedorDaMov = new Map(movimentacoes.map((m) => [m.id, m.fornecedor]));
   const lancamentos = lancs.map((l, i) => ({
     id: i + 1,
     tipo: l.tipo,
@@ -341,7 +357,57 @@ export function gerarDadosDemo(dataReferencia) {
     animal_id: l.animal_id,
     lote_id: l.lote_id,
     entrada_id: l.origem === "compra_animais" ? ENTRADA_GARROTES : null,
+    // Parte 7: tudo do seed já foi pago/recebido na própria data; a contraparte é fictícia.
+    status: "pago",
+    data_pagamento: l.data_competencia,
+    forma_pagamento: l.origem === "venda_animal" ? "transferencia" : l.categoria === "Mão de obra" ? "transferencia" : l.origem === "manual" ? "pix" : "boleto",
+    contraparte:
+      l.origem === "compra_estoque"
+        ? fornecedorDaMov.get(l.movimentacao_id)
+        : l.origem === "compra_animais"
+          ? FORNECEDOR.garrotes
+          : l.origem === "venda_animal"
+            ? COMPRADOR_BOI_040
+            : (CONTRAPARTE_CATEGORIA[l.categoria] ?? null),
+    observacao: null,
+    venda_id: l.origem === "venda_animal" ? VENDA_BOI_040 : null,
+    usuario: "demo",
+    registrado_em: `${l.data_competencia}T12:00:00.000Z`,
   }));
+  // Acerto da demo (30/11, pedido do usuário): sem outras receitas, o resultado de 30 dias
+  // abria negativo e passava a ideia de prejuízo. Entram receitas manuais comuns numa fazenda
+  // (arrendamento de pasto e venda de esterco), com ids NO FIM da lista: nenhum id antigo muda.
+  // O teste parte2-igual tira exatamente estas linhas e confere que o resto ficou igual.
+  const receitasExtras = [
+    [-100, "Outras receitas", "Arrendamento de pasto (vizinho, fictício)", 450_000, "Sítio Boa Vista (fictício)"],
+    [-70, "Outras receitas", "Arrendamento de pasto (vizinho, fictício)", 450_000, "Sítio Boa Vista (fictício)"],
+    [-40, "Outras receitas", "Arrendamento de pasto (vizinho, fictício)", 450_000, "Sítio Boa Vista (fictício)"],
+    [-18, "Venda de produtos", "Venda de esterco curtido", 135_000, "Horta Campo Verde (fictícia)"],
+    [-10, "Outras receitas", "Arrendamento de pasto (vizinho, fictício)", 450_000, "Sítio Boa Vista (fictício)"],
+  ];
+  for (const [d, categoria, descricao, valor, contraparte] of receitasExtras) {
+    lancamentos.push({
+      id: lancamentos.length + 1,
+      tipo: "receita",
+      categoria,
+      descricao,
+      valor_centavos: valor,
+      data_competencia: dia(d),
+      origem: "manual",
+      movimentacao_id: null,
+      animal_id: null,
+      lote_id: null,
+      entrada_id: null,
+      status: "pago",
+      data_pagamento: dia(d),
+      forma_pagamento: "pix",
+      contraparte,
+      observacao: null,
+      venda_id: null,
+      usuario: "demo",
+      registrado_em: `${dia(d)}T12:00:00.000Z`,
+    });
+  }
   const compraGarrotes = lancamentos.find((l) => l.origem === "compra_animais");
   const garrotes = animais.filter((a) => a.origem_entrada === "compra");
   // Parte 5: a compra que já existia vira UMA entrada, ligada à mesma despesa. Rateio exato
@@ -434,7 +500,7 @@ export function gerarDadosDemo(dataReferencia) {
   // Estoque mínimo: mesma regra automática da API (Parte 6): abaixo do mínimo = um alerta aberto.
   const alertas = [];
   const alertar = (a) =>
-    alertas.push({ id: alertas.length + 1, data_prevista: null, produto_id: null, animal_id: null, lote_id: null, ...a });
+    alertas.push({ id: alertas.length + 1, data_prevista: null, produto_id: null, animal_id: null, lote_id: null, evento_sanitario_id: null, evento_reprodutivo_id: null, tarefa_id: null, chave: null, atualizado_em: null, atualizado_por: null, ...a });
 
   for (const p of produtos) {
     const t = linhaDoTempoEstoque(
@@ -486,8 +552,136 @@ export function gerarDadosDemo(dataReferencia) {
     lote_id: LOTE.ovinos,
   });
 
+  // ---- Venda do BOI-040 (Parte 7): a receita que já existia vira UMA venda, por kg, recebida ----
+  const receitaVenda = lancamentos.find((l) => l.origem === "venda_animal");
+  const vendas = [
+    {
+      id: VENDA_BOI_040,
+      data: vendido.data_saida,
+      comprador: COMPRADOR_BOI_040,
+      documento: null,
+      responsavel: RESPONSAVEL,
+      observacoes: null,
+      modo_preco: "kg",
+      preco_unitario_centavos: PRECO_KG_VENDA,
+      valor_total_centavos: receitaVenda.valor_centavos,
+      despesas_centavos: 0,
+      despesas_descricao: null,
+      recebimento: "recebido",
+      usuario: "demo",
+      registrado_em: `${vendido.data_saida}T12:00:00.000Z`,
+    },
+  ];
+  const vendaAnimais = [{ venda_id: VENDA_BOI_040, animal_id: vendido.id, peso_kg: pesoVenda, valor_centavos: receitaVenda.valor_centavos, despesas_centavos: 0 }];
+
+  const fornecedor = (id, nome, categoria, contato, telefone, observacoes = null) => ({ id, nome, documento: null, contato, telefone, email: null, categoria, observacoes, status: "ativo" });
+  const fornecedores = [
+    fornecedor(1, FORNECEDOR.garrotes, "animais", "Sr. Ademir", "(67) 90000-0101", "Garrotes Nelore para o confinamento."),
+    fornecedor(2, FORNECEDOR.racao, "racao_insumos", "Paula (vendas)", "(67) 90000-0102", "Ração de confinamento e ração ovinos."),
+    fornecedor(3, FORNECEDOR.suplemento, "racao_insumos", "Balcão", "(67) 90000-0103"),
+    fornecedor(4, FORNECEDOR.veterinario, "servicos", "Dra. Helena", "(67) 90000-0104", "Visitas e exames do rebanho."),
+    fornecedor(5, FORNECEDOR.combustivel, "combustivel", "Gerência", "(67) 90000-0105"),
+    fornecedor(6, FORNECEDOR.frete, "servicos", "Marcos", "(67) 90000-0106", "Frete de animais e de ração."),
+  ];
+
   // Conferência interna: nada no futuro (exceto prazos de alerta).
   for (const x of [...pesagensComId, ...movimentacoes, ...movimentacoesAnimal]) if (diasEntre(x.data, R) < 0) throw new Error("seed: data futura");
+
+  // ---- Parte 8: equipe, ponto, atividades, manejo sanitário e reprodução (fixos, sem sorteio) ----
+  const funcionario = (id, nome, funcao, telefone, perfil, status, admissao, observacoes = null) =>
+    ({ id, nome, funcao, telefone, email: null, perfil, status, admissao: dia(admissao), observacoes });
+  const funcionarios = [
+    funcionario(1, "Marina Alves (fictícia)", "Gerente da fazenda", "(67) 90000-0301", "administrador", "ativo", -900),
+    funcionario(2, "João Batista (fictício)", "Capataz", "(67) 90000-0302", "campo", "ativo", -1500, "Responsável pelo manejo diário."),
+    funcionario(3, "Pedro Santos (fictício)", "Vaqueiro", "(67) 90000-0303", "campo", "ativo", -400),
+    funcionario(4, "Lucas Ferreira (fictício)", "Tratorista", "(67) 90000-0304", "nenhum", "ativo", -300),
+    funcionario(5, "Ana Ribeiro (fictícia)", "Auxiliar de manejo", "(67) 90000-0305", "nenhum", "inativo", -700, "Saiu em outubro."),
+  ];
+  const NOME_RESP = { joao: RESPONSAVEL, pedro: "Pedro (vaqueiro)" };
+  const VETERINARIA = "Dra. Helena (fictícia)";
+
+  // Ponto: dias úteis dos últimos 9 dias, e hoje só a entrada do capataz (jornada aberta).
+  const ponto = [];
+  for (let d = -9; d <= -1; d++) {
+    const data = dia(d);
+    const semana = new Date(`${data}T12:00:00Z`).getUTCDay();
+    if (semana === 0) continue;
+    for (const f of [1, 2, 3, 4]) {
+      const entrada = `07:${String((f * 3 + (d + 20)) % 15).padStart(2, "0")}`;
+      const saida = semana === 6 ? "11:30" : `${16 + (f % 2)}:${String((f * 7 + (d + 20)) % 30).padStart(2, "0")}`;
+      ponto.push({ id: ponto.length + 1, funcionario_id: f, data, entrada, saida, observacao: null, usuario: "demo" });
+    }
+  }
+  ponto.push({ id: ponto.length + 1, funcionario_id: 2, data: R, entrada: "07:02", saida: null, observacao: null, usuario: "demo" });
+
+  const tarefa = (id, titulo, tipo, d, hora, responsavel_id, extra = {}) => {
+    const data = dia(d);
+    const concluida = extra.concluida ?? false;
+    return {
+      id, titulo, tipo, data, hora, responsavel_id, animal_id: null, lote_id: null, local_id: null, descricao: null,
+      status: concluida ? "concluida" : "pendente",
+      concluida_em: concluida ? `${data}T18:00:00.000Z` : null,
+      concluida_por: concluida ? "demo" : null,
+      usuario: "demo", registrado_em: `${dia(d - 2)}T12:00:00.000Z`,
+      ...Object.fromEntries(Object.entries(extra).filter(([k]) => k !== "concluida")),
+    };
+  };
+  const tarefas = [
+    tarefa(1, "Conferir bebedouros do Pasto 1", "manutencao", -3, "08:00", 2, { concluida: true, local_id: LOCAL.pasto1 }),
+    tarefa(2, "Pesagem do lote Confinamento bovinos", "pesagem", -1, "07:30", 3, { concluida: true, lote_id: LOTE.confinamento }),
+    tarefa(3, "Consertar a cerca do piquete", "manutencao", -2, null, 4, { local_id: LOCAL.piquete, descricao: "Dois mourões quebrados no canto do córrego." }),
+    tarefa(4, "Fornecer ração no confinamento", "alimentacao", 0, "07:00", 3, { lote_id: LOTE.confinamento }),
+    tarefa(5, "Separar os ovinos para a vermifugação", "sanidade", 9, "08:00", 2, { lote_id: LOTE.ovinos }),
+    tarefa(6, "Vacina aftosa do lote Recria bovinos", "sanidade", 5, "07:30", 2, { lote_id: LOTE.recria }),
+    tarefa(7, "Limpeza do curral de manejo", "limpeza", 2, null, 3, { local_id: LOCAL.curral }),
+  ];
+
+  // Manejo sanitário: custo atribuído ao animal/lote (sem despesa nova, D1 da Parte 8).
+  const noLote = (loteId, data) =>
+    animais.filter((a) => {
+      const ms = movsPorAnimal.get(a.id);
+      return a.data_entrada <= data && (a.data_saida === null || a.data_saida > data) && loteNoDia({ ...a, lote_inicial: ms[0]?.lote_origem_id ?? a.lote_id }, ms, data) === loteId;
+    }).length;
+  const animalPorCodigo = (c) => animais.find((a) => a.codigo === c).id;
+  const manejo = (id, d, tipo, produto, alvo, extra = {}) => {
+    const data = dia(d);
+    const loteId = alvo.lote ?? null;
+    const n = loteId ? noLote(loteId, data) : null;
+    if (loteId && n === 0) throw new Error(`seed: manejo ${id} num lote vazio`);
+    return {
+      id, data, tipo, produto, dose: null, unidade_dose: null,
+      animal_id: alvo.animal ? animalPorCodigo(alvo.animal) : null, lote_id: loteId, animais_no_lote: n,
+      responsavel: RESPONSAVEL, veterinario: null, custo_centavos: 0, movimentacao_id: null, proxima_data: null, observacao: null,
+      usuario: "demo", registrado_em: `${data}T12:00:00.000Z`, anulado_em: null, anulado_motivo: null, anulado_por: null,
+      ...extra,
+    };
+  };
+  const eventosSanitarios = [
+    manejo(1, -25, "vacinacao", "Vacina contra febre aftosa", { lote: LOTE.recria }, { dose: 2, unidade_dose: "ml", veterinario: VETERINARIA, custo_centavos: 7_500, proxima_data: dia(5), observacao: "Reforço: próxima dose no lote todo." }),
+    manejo(2, -20, "vermifugacao", "Vermífugo oral", { lote: LOTE.ovinos }, { dose: 5, unidade_dose: "ml", custo_centavos: 4_000, proxima_data: dia(10) }),
+    manejo(3, -40, "medicamento", "Antibiótico injetável", { animal: "BOI-030" }, { dose: 10, unidade_dose: "ml", veterinario: VETERINARIA, custo_centavos: 4_500, observacao: "Tosse e febre leve; recuperado em 5 dias." }),
+    manejo(4, -15, "exame", "Exame de anemia infecciosa equina", { animal: "EQU-002" }, { veterinario: VETERINARIA, custo_centavos: 18_000, observacao: "Resultado negativo." }),
+    manejo(5, -10, "consulta", "Avaliação do confinamento", { lote: LOTE.confinamento }, { veterinario: VETERINARIA, responsavel: NOME_RESP.pedro }),
+    manejo(6, -5, "vacinacao", "Vacina contra influenza equina", { animal: "EQU-001" }, { dose: 1, unidade_dose: "dose", custo_centavos: 6_500 }),
+  ];
+
+  // Reprodução: só registro (sem cálculo). A previsão de parto da OVI-007 é a do alerta de parto.
+  const reproducao = (id, femea, tipo, d, extra = {}) => ({
+    id, femea_id: animalPorCodigo(femea), macho_id: null, tipo, data: dia(d), resultado: null, previsao_parto: null, filhote_id: null,
+    responsavel: RESPONSAVEL, observacao: null, usuario: "demo", registrado_em: `${dia(d)}T12:00:00.000Z`, ...extra,
+  });
+  const eventosReprodutivos = [
+    reproducao(1, "OVI-007", "diagnostico", -30, { resultado: "prenhe", previsao_parto: dia(18), responsavel: VETERINARIA, observacao: "Ultrassom: gestação confirmada." }),
+    reproducao(2, "OVI-010", "cobertura", -60, { macho_id: animalPorCodigo("OVI-019"), observacao: "Monta natural." }),
+    reproducao(3, "OVI-010", "diagnostico", -20, { resultado: "vazia", responsavel: VETERINARIA }),
+    reproducao(4, "OVI-012", "cobertura", -45, { macho_id: animalPorCodigo("OVI-019"), observacao: "Monta natural." }),
+    reproducao(5, "OVI-012", "diagnostico", -8, { resultado: "inconclusivo", responsavel: VETERINARIA, observacao: "Repetir o ultrassom em 15 dias." }),
+  ];
+  for (const al of alertas) {
+    if (al.tipo === "vacina") al.evento_sanitario_id = 1;
+    if (al.tipo === "vermifugacao") al.evento_sanitario_id = 2;
+    if (al.tipo === "parto") al.evento_reprodutivo_id = 1;
+  }
 
   return {
     fazenda,
@@ -501,5 +695,13 @@ export function gerarDadosDemo(dataReferencia) {
     lancamentos,
     alertas,
     movimentacoesAnimal,
+    vendas,
+    vendaAnimais,
+    fornecedores,
+    funcionarios,
+    ponto,
+    tarefas,
+    eventosSanitarios,
+    eventosReprodutivos,
   };
 }

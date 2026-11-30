@@ -456,3 +456,18 @@ test("erro interno: responde 500 em JSON sem pilha nem detalhe do banco", async 
     quebrado.close();
   }
 });
+
+test("acerto da demo: resultado de 30 dias positivo, com as receitas manuais sem dupla contagem", () => {
+  for (const hoje of ["2026-12-02", "2026-11-30", "2027-01-15"]) {
+    const db = abrirBanco(":memory:");
+    aplicarSeed(db, gerarDadosDemo(hoje));
+    const c = montarDashboard(db, { periodo: "30", especie: null, lote: null }, hoje).cards;
+    assert.equal(c.resultado.negativo, false, `30 dias em ${hoje}`);
+    assert.ok(c.receitas.valorCentavos > c.despesas.valorCentavos);
+    // Receitas manuais não mexem em estoque, animal nem venda.
+    const extras = db.prepare("SELECT * FROM lancamentos WHERE tipo = 'receita' AND origem = 'manual'").all();
+    assert.equal(extras.length, 5);
+    assert.ok(extras.every((l) => l.venda_id === null && l.animal_id === null && l.movimentacao_id === null));
+    db.close();
+  }
+});

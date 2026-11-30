@@ -1,0 +1,153 @@
+// Login da demo (Parte 8): 2 perfis, senha com scrypt, sessão em tabela e cookie HttpOnly.
+// Também a checagem de Host/Origin contra DNS rebinding.
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+
+export const COOKIE_SESSAO = "fazenda_sessao";
+export const HORAS_SESSAO = 12;
+export const PERFIS = [
+  { valor: "administrador", rotulo: "Administrador" },
+  { valor: "campo", rotulo: "Campo/Operador" },
+];
+// Dados fictícios: as senhas da demo aparecem na tela de login.
+export const USUARIOS_DEMO = [
+  { login: "admin", nome: "Marina Alves (fictícia)", perfil: "administrador", senha: "fazenda-admin", funcionarioId: 1 },
+  { login: "campo", nome: "João Batista (fictício)", perfil: "campo", senha: "fazenda-campo", funcionarioId: 2 },
+];
+
+const N = 16384;
+export function hashSenha(senha, sal = randomBytes(16)) {
+  const h = scryptSync(senha, sal, 32, { N, r: 8, p: 1 });
+  return ["scrypt", N, sal.toString("base64"), h.toString("base64")].join("$");
+}
+
+export function conferirSenha(senha, guardado) {
+  const [alg, n, sal, h] = String(guardado).split("$");
+  if (alg !== "scrypt" || Number(n) !== N || !sal || !h) return false;
+  const esperado = Buffer.from(h, "base64");
+  const calc = scryptSync(senha, Buffer.from(sal, "base64"), esperado.length, { N, r: 8, p: 1 });
+  return calc.length === esperado.length && timingSafeEqual(calc, esperado);
+}
+
+// O hash custa ~50 ms: calculado uma vez por processo (o sal é aleatório nesse momento).
+let hashesDemo = null;
+let hashFalso = null;
+export function criarUsuariosDemo(db) {
+  hashesDemo ??= USUARIOS_DEMO.map((u) => hashSenha(u.senha));
+  const ins = db.prepare("INSERT INTO usuarios (login, nome, perfil, senha_hash, funcionario_id) VALUES (?, ?, ?, ?, ?)");
+  const temFunc = db.prepare("SELECT 1 AS x FROM funcionarios WHERE id = ?");
+  USUARIOS_DEMO.forEach((u, i) => ins.run(u.login, u.nome, u.perfil, hashesDemo[i], temFunc.get(u.funcionarioId) ? u.funcionarioId : null));
+}
+
+const sha = (t) => createHash("sha256").update(t).digest("hex");
+
+export function lerCookie(cabecalho, nome) {
+  for (const parte of String(cabecalho ?? "").split(";")) {
+    const i = parte.indexOf("=");
+    if (i > 0 && parte.slice(0, i).trim() === nome) return parte.slice(i + 1).trim();
+  }
+  return null;
+}
+
+const publico = (u) => ({ login: u.login, nome: u.nome, perfil: u.perfil, funcionarioId: u.funcionario_id ?? null });
+
+/** Login: { ok, token, usuario } ou { ok: false }. Mesmo erro para login e senha errados. */
+export function entrar(db, login, senha, agoraIso) {
+  if (typeof login !== "string" || typeof senha !== "string" || login.length > 30 || senha.length > 200) return { ok: false };
+  const u = db.prepare("SELECT id, login, nome, perfil, senha_hash, funcionario_id, ativo FROM usuarios WHERE login = ?").get(login.trim().toLowerCase());
+  // Sem usuário, confere contra um hash qualquer para o tempo de resposta não entregar quem existe.
+  hashFalso ??= hashSenha("senha-que-nao-existe");
+  const ok = conferirSenha(senha, u ? u.senha_hash : hashFalso) && Boolean(u);
+  if (!ok || !u.ativo) return { ok: false };
+  const token = randomBytes(32).toString("base64url");
+  const expira = new Date(Date.parse(agoraIso) + HORAS_SESSAO * 3600_000).toISOString();
+  db.prepare("DELETE FROM sessoes WHERE expira_em <= ?").run(agoraIso);
+  db.prepare("INSERT INTO sessoes (token_hash, usuario_id, criada_em, expira_em) VALUES (?, ?, ?, ?)").run(sha(token), u.id, agoraIso, expira);
+  return { ok: true, token, usuario: publico(u) };
+}
+
+export function usuarioDaSessao(db, token, agoraIso) {
+  if (!token || token.length > 100) return null;
+  const u = db
+    .prepare(
+      `SELECT u.login, u.nome, u.perfil, u.funcionario_id, u.ativo FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id
+        WHERE s.token_hash = ? AND s.expira_em > ?`,
+    )
+    .get(sha(token), agoraIso);
+  return u && u.ativo ? publico(u) : null;
+}
+
+export function sair(db, token) {
+  if (token) db.prepare("DELETE FROM sessoes WHERE token_hash = ?").run(sha(token));
+}
+
+export function cookieSessao(token, { apagar = false } = {}) {
+  const base = `${COOKIE_SESSAO}=${apagar ? "" : token}; Path=/; HttpOnly; SameSite=Lax`;
+  return apagar ? `${base}; Max-Age=0` : `${base}; Max-Age=${HORAS_SESSAO * 3600}`;
+}
+
+// ---------- Permissões (D4) ----------
+
+// Campo não abre nada disto (qualquer método).
+const SO_ADMIN = [
+  /^\/api\/financeiro(\/|$)/,
+  /^\/api\/vendas(\/|$)/,
+  /^\/api\/compras(\/|$)/,
+  /^\/api\/fornecedores(\/|$)/,
+  /^\/api\/equipe(\/|$)/,
+  /^\/api\/relatorios\/(financeiro|custos)(\.csv)?$/,
+];
+// Campo não grava nestes (pode ler).
+const ESCRITA_ADMIN = [/^\/api\/animais$/, /^\/api\/animais\/[^/]+$/, /^\/api\/entradas(\/|$)/, /^\/api\/lotes$/, /^\/api\/lotes\/\d+$/, /^\/api\/locais(\/|$)/, /^\/api\/estoque\/(entradas|produtos)(\/|$)/];
+
+// O Express casa rota sem diferenciar maiúsculas, aceita barra no fim e decodifica %XX:
+// a checagem compara o caminho na mesma forma ("/api/Financeiro/" = "/api/financeiro").
+export function normalizarCaminho(caminho) {
+  let c;
+  try {
+    c = decodeURIComponent(String(caminho));
+  } catch {
+    return null;
+  }
+  c = c.toLowerCase().replace(/\/+$/, "");
+  return c === "" ? "/" : c;
+}
+
+export function podeAcessar(usuario, metodo, caminhoCru) {
+  if (usuario.perfil === "administrador") return true;
+  const caminho = normalizarCaminho(caminhoCru);
+  if (caminho === null) return false;
+  if (SO_ADMIN.some((r) => r.test(caminho))) return false;
+  if (metodo !== "GET" && metodo !== "HEAD" && ESCRITA_ADMIN.some((r) => r.test(caminho))) return false;
+  return true;
+}
+
+// ---------- Host/Origin (DNS rebinding) ----------
+
+const HOSTS_LOCAIS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+export function hostLocal(host) {
+  if (typeof host !== "string" || host.length > 100) return false;
+  const m = /^(\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::(\d{1,5}))?$/i.exec(host.trim());
+  return Boolean(m) && HOSTS_LOCAIS.has(m[1].toLowerCase());
+}
+
+export function origemLocal(origin) {
+  try {
+    const u = new URL(origin);
+    return (u.protocol === "http:" || u.protocol === "https:") && hostLocal(u.host);
+  } catch {
+    return false;
+  }
+}
+
+export function checarHost(req, res, next) {
+  if (!hostLocal(req.headers.host)) {
+    res.status(421).json({ erro: "Host não permitido: a demo só responde em 127.0.0.1/localhost." });
+    return;
+  }
+  const origin = req.headers.origin;
+  if (req.method !== "GET" && req.method !== "HEAD" && origin !== undefined && !origemLocal(origin)) {
+    res.status(403).json({ erro: "Origem não permitida." });
+    return;
+  }
+  next();
+}
