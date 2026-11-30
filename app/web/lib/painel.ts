@@ -50,7 +50,11 @@ export function semaforo(d: Dashboard): Luz[] {
     rotulo: "Caixa",
     estado: r.negativo ? "atencao" : "ok",
     valor: moeda(r.valorCentavos),
-    frase: r.negativo ? `Despesas acima das receitas nos últimos ${d.periodo.dias} dias.` : `Receitas acima das despesas nos últimos ${d.periodo.dias} dias.`,
+    frase: r.negativo
+      ? `Despesas acima das receitas nos últimos ${d.periodo.dias} dias.`
+      : r.valorCentavos === 0
+        ? `Receitas e despesas empatadas nos últimos ${d.periodo.dias} dias.`
+        : `Receitas acima das despesas nos últimos ${d.periodo.dias} dias.`,
     href: "/financeiro",
   };
   return [rebanho, estoque, caixa];
