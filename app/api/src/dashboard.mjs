@@ -203,11 +203,10 @@ function atividades(db, pa, hoje) {
           GROUP BY a.data_entrada, a.especie, a.lote_id, a.origem_entrada
          UNION ALL
          SELECT v.data, 'venda_animal', 1, MIN(a.id), a.especie, a.lote_id, COUNT(*), MIN(a.codigo),
-                NULL, MAX(lv.valor_centavos), NULL
+                NULL, SUM(va.valor_centavos), NULL
            FROM vendas v
            JOIN venda_animais va ON va.venda_id = v.id
            JOIN animais a ON a.id = va.animal_id
-           LEFT JOIN lancamentos lv ON lv.venda_id = v.id AND lv.origem = 'venda_animal'
           WHERE ${FILTRO_ANIMAL} AND v.data <= :hoje
           GROUP BY v.id, a.especie, a.lote_id
          UNION ALL

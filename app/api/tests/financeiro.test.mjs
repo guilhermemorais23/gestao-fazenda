@@ -143,3 +143,10 @@ test("custo consolidado: despesa ligada ao lote é rateada por cabeça; ligada a
   assert.equal(v.custoConsolidado.venda.resultadoCentavos, v.custoConsolidado.venda.receitaCentavos - v.custoConsolidado.totalCentavos);
   assert.equal(v.animal.venda.id, 1);
 });
+
+test("segurança da Parte 7: competência de mais de 10 anos atrás é recusada", async () => {
+  const s = await subir();
+  const r = await enviar(s, "POST", "/api/financeiro/lancamentos", { tipo: "despesa", categoria: "Combustível", descricao: "Diesel", valorCentavos: 1000, dataCompetencia: "2010-01-01", status: "pendente" });
+  assert.equal(r.status, 400);
+  assert.match(r.corpo.campos.dataCompetencia, /10 anos/);
+});

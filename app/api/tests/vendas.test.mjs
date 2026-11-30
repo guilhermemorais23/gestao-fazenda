@@ -141,3 +141,10 @@ test("o animal vendido não volta pela edição e não recebe pesagem nova", asy
   assert.equal(e.status, 400);
   assert.equal((await vender(s, { ...VENDA, animais: ["BOI-026"], pesos: { "BOI-026": 520.5 } })).status, 400, "não vende duas vezes");
 });
+
+test("segurança da Parte 7: despesas da venda não passam do valor da venda", async () => {
+  const s = await subir();
+  const r = await enviar(s, "POST", "/api/vendas", { animais: ["BOI-001"], data: "2026-12-02", comprador: "Comprador (fictício)", modoPreco: "total", precoCentavos: 1000, despesasCentavos: 2000, recebimento: "pendente" });
+  assert.equal(r.status, 400);
+  assert.match(r.corpo.campos.despesasCentavos, /não podem passar/);
+});

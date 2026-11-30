@@ -46,7 +46,7 @@ export const ORIGENS_LANCAMENTO = [
   { valor: "venda_animal", rotulo: "Venda de animal" },
   { valor: "despesa_venda", rotulo: "Despesa da venda" },
 ];
-export const LIMITES_FINANCEIRO = { descricao: 200, contraparte: 100, observacao: 500, futuroDias: 366 };
+export const LIMITES_FINANCEIRO = { descricao: 200, contraparte: 100, observacao: 500, futuroDias: 366, passadoDias: 3653 };
 
 export const ROTULOS_LANCAMENTO = {
   tipo: "Tipo",
@@ -150,6 +150,7 @@ export function validarLancamento(entrada, ctx) {
     if (vazio(v.dataCompetencia)) erro("dataCompetencia", "Informe a data de competência.");
     else if (!dataValida(v.dataCompetencia)) erro("dataCompetencia", "Data inválida: use AAAA-MM-DD.");
     else if (v.dataCompetencia > somarDias(ctx.hoje, LIMITES_FINANCEIRO.futuroDias)) erro("dataCompetencia", "A data pode ser no máximo um ano à frente.");
+    else if (v.dataCompetencia < somarDias(ctx.hoje, -LIMITES_FINANCEIRO.passadoDias)) erro("dataCompetencia", "A data pode ser no máximo 10 anos atrás.");
     const c = texto("contraparte", v.contraparte, LIMITES_FINANCEIRO.contraparte, ARTIGO.contraparte);
     if (c !== undefined) v.contraparte = c;
 
@@ -181,6 +182,7 @@ export function validarLancamento(entrada, ctx) {
     if (vazio(v.dataPagamento)) v.dataPagamento = v.dataCompetencia && v.dataCompetencia <= ctx.hoje ? v.dataCompetencia : ctx.hoje;
     else if (!dataValida(v.dataPagamento)) erro("dataPagamento", "Data inválida: use AAAA-MM-DD.");
     else if (v.dataPagamento > ctx.hoje) erro("dataPagamento", "A data do pagamento não pode ser no futuro.");
+    else if (v.dataPagamento < somarDias(ctx.hoje, -LIMITES_FINANCEIRO.passadoDias)) erro("dataPagamento", "A data do pagamento pode ser no máximo 10 anos atrás.");
   } else {
     if (tem("dataPagamento") && !vazio(entrada.dataPagamento)) erro("dataPagamento", "A data do pagamento só vale para status pago/recebido.");
     v.dataPagamento = null;
@@ -304,6 +306,7 @@ export function validarVenda(entrada, ctx) {
   const { total, partes } = valoresDaVenda(v.modoPreco, v.precoCentavos, decimos);
   if (total <= 0) return { ok: false, erros: { precoCentavos: "O valor total da venda precisa ser maior que R$ 0,00." } };
   if (total > VALOR_MAX_CENTAVOS || v.despesasCentavos > VALOR_MAX_CENTAVOS) return { ok: false, erros: { precoCentavos: "Valor acima do limite aceito (R$ 1 bilhão no total)." } };
+  if (v.despesasCentavos > total) return { ok: false, erros: { despesasCentavos: "As despesas da venda não podem passar do valor da venda." } };
   if (v.modoPreco === "total" && total < v.animais.length) return { ok: false, erros: { precoCentavos: "O valor total precisa ter pelo menos 1 centavo por animal." } };
   const despesas = ratear(v.despesasCentavos, v.animais.length);
   v.animais = v.animais.map((a, i) => ({ ...a, valorCentavos: partes[i], despesasCentavos: despesas[i] }));
