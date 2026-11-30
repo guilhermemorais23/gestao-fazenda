@@ -17,7 +17,7 @@ import {
 } from "./regras.mjs";
 import { USUARIO_DEMO, emTransacao, gravarAuditoria as gravar, lerAuditoria as ler, mudancasCriacao, mudancasEdicao } from "./auditoria.mjs";
 import { movimentacoesDoAnimal } from "./movimentacoes.mjs";
-import { SQL_ULTIMA_PESAGEM, historicoPesagens } from "./pesagens.mjs";
+import { SQL_ULTIMA_PESAGEM, historicoPesagens, ultimoGmdPorAnimal } from "./pesagens.mjs";
 import { custoAlimentacaoDoAnimal } from "./estoque.mjs";
 import { custoDoAnimal } from "./custos.mjs";
 import { listarManejos, listarReproducao } from "./manejo.mjs";
@@ -61,9 +61,9 @@ const DIR_SQL = { asc: "ASC", desc: "DESC" };
 
 export function listarAnimais(db, f) {
   prepararFuncoes(db);
-  const itens = db
+  const linhas = db
     .prepare(
-      `SELECT a.codigo, a.brinco, a.nome, a.especie, a.raca, a.sexo, a.categoria, a.lote_id, l.nome AS lote_nome,
+      `SELECT a.id, a.codigo, a.brinco, a.nome, a.especie, a.raca, a.sexo, a.categoria, a.lote_id, l.nome AS lote_nome,
               a.local_id, lo.nome AS local_nome, a.status, a.data_entrada, p.peso_kg, p.data AS data_pesagem
          FROM animais a
          LEFT JOIN lotes l ON l.id = a.lote_id
@@ -90,8 +90,11 @@ export function listarAnimais(db, f) {
       lote: f.lote,
       local: f.local,
       q: f.q === null ? null : padraoLike(f.q),
-    })
-    .map((r) => ({
+    });
+  // GMD (kg/dia): última pesagem válida contra a válida anterior, pela regra de gmd(). Anulada não conta;
+  // com menos de 2 válidas ou intervalo zero/negativo, null. Não é dinheiro: o perfil Campo recebe igual.
+  const gmdPorId = ultimoGmdPorAnimal(db, linhas.map((r) => r.id));
+  const itens = linhas.map((r) => ({
       codigo: r.codigo,
       brinco: r.brinco,
       nome: r.nome,
@@ -107,6 +110,7 @@ export function listarAnimais(db, f) {
       dataEntrada: r.data_entrada,
       pesoAtualKg: r.peso_kg,
       dataUltimaPesagem: r.data_pesagem,
+      gmdKgDia: gmdPorId[r.id],
     }));
   return { total: itens.length, itens };
 }
