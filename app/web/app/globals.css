@@ -3813,6 +3813,11 @@ a.paginacao-item:hover {
   visibility: hidden;
 }
 
+/* Conferência visual: a nota logo abaixo da paginação (Pesagens) não cola nos botões. */
+.paginacao + .bloco-descricao {
+  margin-top: 16px;
+}
+
 .paginacao-buraco {
   display: inline-grid;
   place-items: center;
