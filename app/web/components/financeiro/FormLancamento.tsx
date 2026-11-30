@@ -10,6 +10,9 @@ import { CAMPOS_FORM_LANCAMENTO, camposDaApiFinanceiro, corpoDoLancamento, hrefL
 import type { ValoresLancamento, Vinculo } from "../../lib/financeiro.ts";
 import { data, moeda } from "../../lib/formato.ts";
 import type { Lancamento, OpcoesFinanceiro } from "../../lib/tipos.ts";
+import SelectCategoria from "../form/SelectCategoria";
+import { juntarCategorias } from "../../lib/categorias.ts";
+
 import { AcoesForm, Campo, Leitura, ResumoErros, useEnvio } from "../form/Campos";
 
 type Props = { opcoes: OpcoesFinanceiro; lancamento: Lancamento | null; tipoInicial?: string | null };
@@ -38,8 +41,10 @@ export default function FormLancamento({ opcoes, lancamento, tipoInicial = null 
   const [v, setV] = useState<ValoresLancamento>(() => valoresIniciaisLancamento(lancamento, opcoes.hoje, tipoInicial));
   const envio = useEnvio();
   const { erroDe, ligar, enviando } = envio;
+  // Categorias criadas agora nesta tela ("+ Nova categoria"), por tipo.
+  const [novasCat, setNovasCat] = useState<{ receita: { valor: string; rotulo: string; manual: boolean }[]; despesa: { valor: string; rotulo: string; manual: boolean }[] }>({ receita: [], despesa: [] });
 
-  const categorias = (v.tipo === "receita" ? opcoes.categorias.receita : opcoes.categorias.despesa).filter((c) => c.manual || c.valor === lancamento?.categoria);
+  const categorias = (v.tipo === "receita" ? juntarCategorias(opcoes.categorias.receita, novasCat.receita) : juntarCategorias(opcoes.categorias.despesa, novasCat.despesa)).filter((c) => c.manual || c.valor === lancamento?.categoria);
   const statusPossiveis = opcoes.status.filter((s) => s.valor !== "cancelado" || (editar && !automatico));
 
   function mudar<K extends keyof ValoresLancamento>(campo: K, valor: ValoresLancamento[K]) {
@@ -115,14 +120,17 @@ export default function FormLancamento({ opcoes, lancamento, tipoInicial = null 
             </div>
             <div className="grade-form">
               <Campo campo="categoria" rotulo="Categoria" obrigatorio erro={erroDe("categoria")} dica="Compra e venda de animais entram pelas telas próprias, para não contar duas vezes.">
-                <select {...ligar("categoria", true)} value={v.categoria} onChange={(e) => mudar("categoria", e.target.value)} aria-required="true">
-                  <option value="">Escolha</option>
-                  {categorias.map((c) => (
-                    <option key={c.valor} value={c.valor}>
-                      {c.rotulo}
-                    </option>
-                  ))}
-                </select>
+                <SelectCategoria
+                  selectProps={{ ...ligar("categoria", true), value: v.categoria, onChange: (e) => mudar("categoria", e.target.value), "aria-required": true }}
+                  opcoes={categorias}
+                  contexto={v.tipo === "receita" ? "receita" : "despesa"}
+                  bloqueio={v.tipo === "receita" || v.tipo === "despesa" ? null : "Escolha receita ou despesa antes de criar a categoria."}
+                  onCriada={(c) => {
+                    const tipo = v.tipo === "receita" ? "receita" : "despesa";
+                    setNovasCat((n) => ({ ...n, [tipo]: juntarCategorias(n[tipo], [{ ...c, manual: true }]) }));
+                    mudar("categoria", c.valor);
+                  }}
+                />
               </Campo>
               <Campo campo="descricao" rotulo="Descrição" obrigatorio erro={erroDe("descricao")}>
                 <input {...texto("descricao", opcoes.limites.descricao)} placeholder="Ex.: Diesel para o trator" aria-required="true" />

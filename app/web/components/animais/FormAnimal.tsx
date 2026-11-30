@@ -18,7 +18,10 @@ import type { Candidato, ErroDeCampo, ValoresForm } from "../../lib/animais.ts";
 import { data } from "../../lib/formato.ts";
 import { hrefRegistrarPesagem } from "../../lib/pesagens.ts";
 import { hrefTransferir } from "../../lib/transferencia.ts";
-import type { AnimalDaFicha, Especie, OpcoesAnimais, Sexo } from "../../lib/tipos.ts";
+import type { AnimalDaFicha, CategoriaOpcao, Especie, OpcoesAnimais, Sexo } from "../../lib/tipos.ts";
+import SelectCategoria from "../form/SelectCategoria";
+import { juntarCategorias } from "../../lib/categorias.ts";
+
 import { Campo, Leitura, MensagemErro, idCampo, idDica, idErro } from "../form/Campos";
 
 type Props = {
@@ -64,6 +67,9 @@ export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) 
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const resumoRef = useRef<HTMLDivElement>(null);
+  // Categorias criadas agora nesta tela ("+ Nova categoria"), por espécie.
+  const [novasCat, setNovasCat] = useState<Partial<Record<Especie, CategoriaOpcao[]>>>({});
+  const categoriasDa = (esp: Especie) => juntarCategorias(opcoes.categoriasPorEspecie[esp], novasCat[esp] ?? []);
 
   const especie = (valores.especie || null) as Especie | null;
   const statusAtual = animal?.status ?? "ativo";
@@ -72,7 +78,7 @@ export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) 
   const statusEscolhivel = statusAtual === "ativo" || statusAtual === "baixado";
   const comSaida = valores.status === "morto" || valores.status === "baixado";
 
-  const categorias = especie ? opcoes.categoriasPorEspecie[especie].filter((c) => !valores.sexo || c.sexo === valores.sexo) : [];
+  const categorias = especie ? categoriasDa(especie).filter((c) => !valores.sexo || !c.sexo || c.sexo === valores.sexo) : [];
   const lotes = especie ? opcoes.lotes.filter((l) => l.especie === especie) : [];
   const parentes = (sexo: Sexo) =>
     especie ? candidatos.filter((c) => c.especie === especie && c.sexo === sexo && c.codigo !== animal?.codigo) : [];
@@ -83,8 +89,8 @@ export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) 
     setValores((atual) => {
       const novo = { ...atual, [campo]: valor } as ValoresForm;
       const esp = (novo.especie || null) as Especie | null;
-      const cat = esp ? opcoes.categoriasPorEspecie[esp].find((c) => c.valor === novo.categoria) : undefined;
-      if (novo.categoria && (!cat || (novo.sexo && cat.sexo !== novo.sexo))) novo.categoria = "";
+      const cat = esp ? categoriasDa(esp).find((c) => c.valor === novo.categoria) : undefined;
+      if (novo.categoria && (!cat || (novo.sexo && cat.sexo && cat.sexo !== novo.sexo))) novo.categoria = "";
       if (campo === "especie") {
         if (novo.loteId && !opcoes.lotes.some((l) => String(l.id) === novo.loteId && l.especie === esp)) novo.loteId = "";
         for (const k of ["paiCodigo", "maeCodigo"] as const) {
@@ -235,14 +241,19 @@ export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) 
             erro={erroDe("categoria")}
             dica={especie ? "Depende da espécie e do sexo." : "Escolha a espécie primeiro."}
           >
-            <select {...texto("categoria")} {...ligar("categoria", true)} aria-required="true" disabled={!especie}>
-              <option value="">Escolha</option>
-              {categorias.map((c) => (
-                <option key={c.valor} value={c.valor}>
-                  {c.rotulo}
-                </option>
-              ))}
-            </select>
+            <SelectCategoria
+              selectProps={{ ...texto("categoria"), ...ligar("categoria", true), "aria-required": true, disabled: !especie }}
+              opcoes={categorias}
+              contexto="animal"
+              especie={especie}
+              onCriada={(c) => {
+                if (!especie) return;
+                const nova: CategoriaOpcao = { ...c, sexo: null };
+                setNovasCat((n) => ({ ...n, [especie]: juntarCategorias(n[especie] ?? [], [nova]) }));
+                setValores((a) => ({ ...a, categoria: c.valor }));
+                setErros((lista) => lista.filter((e) => e.campo !== "categoria"));
+              }}
+            />
           </Campo>
         </div>
       </fieldset>

@@ -2867,3 +2867,20 @@ tr[data-anulada] th {
 .tabela-rolavel .tabela-dados td {
   white-space: nowrap;
 }
+
+/* "+ Nova categoria": caixa que abre embaixo do campo Categoria. */
+.nova-categoria {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px dashed var(--borda);
+  border-radius: var(--raio);
+  background: var(--destaque-fundo);
+}
+
+.nova-categoria-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

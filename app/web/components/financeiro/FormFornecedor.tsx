@@ -9,6 +9,9 @@ import { SEM_RESPOSTA, enviarJson } from "../../lib/envio.ts";
 import { CAMPOS_FORM_FORNECEDOR, corpoDoFornecedor, hrefFornecedor, valoresIniciaisFornecedor } from "../../lib/financeiro.ts";
 import type { ValoresFornecedor } from "../../lib/financeiro.ts";
 import type { Fornecedor, Opcao } from "../../lib/tipos.ts";
+import SelectCategoria from "../form/SelectCategoria";
+import { juntarCategorias } from "../../lib/categorias.ts";
+
 import { AcoesForm, Campo, ResumoErros, useEnvio } from "../form/Campos";
 
 type Props = { categorias: Opcao[]; limites: Record<string, number>; fornecedor: Fornecedor | null };
@@ -31,6 +34,7 @@ export default function FormFornecedor({ categorias, limites, fornecedor }: Prop
   const [v, setV] = useState<ValoresFornecedor>(() => valoresIniciaisFornecedor(fornecedor));
   const envio = useEnvio();
   const { erroDe, ligar, enviando } = envio;
+  const [novasCat, setNovasCat] = useState<Opcao[]>([]);
 
   function mudar(campo: keyof ValoresFornecedor, valor: string) {
     setV((a) => ({ ...a, [campo]: valor }));
@@ -71,14 +75,15 @@ export default function FormFornecedor({ categorias, limites, fornecedor }: Prop
             <input {...texto("nome")} {...ligar("nome", true)} aria-required="true" />
           </Campo>
           <Campo campo="categoria" rotulo="Categoria" obrigatorio erro={erroDe("categoria")}>
-            <select {...ligar("categoria")} value={v.categoria} onChange={(e) => mudar("categoria", e.target.value)} aria-required="true">
-              <option value="">Escolha</option>
-              {categorias.map((c) => (
-                <option key={c.valor} value={c.valor}>
-                  {c.rotulo}
-                </option>
-              ))}
-            </select>
+            <SelectCategoria
+              selectProps={{ ...ligar("categoria"), value: v.categoria, onChange: (e) => mudar("categoria", e.target.value), "aria-required": true }}
+              opcoes={juntarCategorias(categorias, novasCat)}
+              contexto="fornecedor"
+              onCriada={(c) => {
+                setNovasCat((n) => juntarCategorias(n, [c]));
+                mudar("categoria", c.valor);
+              }}
+            />
           </Campo>
           <Campo campo="documento" rotulo="CPF/CNPJ" erro={erroDe("documento")} dica="Opcional na demo.">
             <input {...texto("documento")} {...ligar("documento", true)} inputMode="numeric" />
