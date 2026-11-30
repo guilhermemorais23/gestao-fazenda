@@ -373,7 +373,7 @@ CREATE TABLE ponto (
   funcionario_id INTEGER NOT NULL REFERENCES funcionarios (id),
   data           TEXT NOT NULL CHECK (date(data) = data),
   entrada        TEXT NOT NULL CHECK (length(entrada) = 5 AND time(entrada || ':00') = entrada || ':00'),
-  saida          TEXT CHECK (saida IS NULL OR (length(saida) = 5 AND time(saida || ':00') = saida || ':00' AND saida > entrada)),
+  saida          TEXT CHECK (saida IS NULL OR (length(saida) = 5 AND time(saida || ':00') = saida || ':00' AND saida <> entrada)),
   observacao     TEXT CHECK (observacao IS NULL OR length(observacao) <= 200),
   usuario        TEXT NOT NULL DEFAULT 'demo',
   UNIQUE (funcionario_id, data)

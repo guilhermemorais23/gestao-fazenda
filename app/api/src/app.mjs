@@ -22,11 +22,11 @@ import { validarFiltrosFinanceiro, idValido } from "./regras-financeiro.mjs";
 import { criarLancamento, detalheLancamento, editarLancamento, listarFinanceiro, opcoesFinanceiro } from "./financeiro.mjs";
 import { detalheVenda, listarVendas, opcoesVendas, registrarVenda } from "./vendas.mjs";
 import { criarFornecedor, detalheFornecedor, editarFornecedor, listarCompras, listarFornecedores, opcoesFornecedores } from "./compras.mjs";
-import { COOKIE_SESSAO, PERFIS, checarHost, cookieSessao, entrar, lerCookie, podeAcessar, sair, usuarioDaSessao } from "./auth.mjs";
+import { semDinheiro, veDinheiro, COOKIE_SESSAO, PERFIS, checarHost, cookieSessao, entrar, lerCookie, podeAcessar, sair, usuarioDaSessao } from "./auth.mjs";
 import { TIPOS_MANEJO } from "./regras-manejo.mjs";
 import { anularManejo, detalheManejo, listarManejos, listarReproducao, opcoesManejo, opcoesReproducao, registrarManejo, registrarReproducao } from "./manejo.mjs";
 import { criarFuncionario, criarTarefa, detalheFuncionario, detalheTarefa, editarFuncionario, listarEquipe, listarTarefas, mudarStatusTarefa, opcoesTarefas, registrarPonto } from "./equipe.mjs";
-import { listarAlertas, mudarStatusAlerta } from "./alertas.mjs";
+import { listarAlertas, mudarStatusAlerta, sincronizarAlertas } from "./alertas.mjs";
 import { validarFiltrosAlertas } from "./regras-manejo.mjs";
 import { RELATORIOS, gerarRelatorio, paraCsv, validarRelatorio } from "./relatorios.mjs";
 import { montarConfiguracoes } from "./configuracoes.mjs";
@@ -154,6 +154,11 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
       return;
     }
     req.usuario = u;
+    // B1/B2: quem não é administrador não recebe valores em R$ em nenhuma resposta.
+    if (!veDinheiro(u)) {
+      const json = res.json.bind(res);
+      res.json = (corpo) => json({ ...semDinheiro(corpo), semDinheiro: true });
+    }
     next();
   });
 
@@ -168,7 +173,13 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
       res.status(400).json({ erro: validacao.erro });
       return;
     }
-    res.json(montarDashboard(db, validacao.filtros, hoje()));
+    // B7: os alertas calculados (atividade atrasada, sem pesagem, despesa acima do limite) são
+    // sincronizados aqui também, para o Dashboard mostrar o mesmo que a tela de Alertas.
+    sincronizarAlertas(db, hoje());
+    const d = montarDashboard(db, validacao.filtros, hoje());
+    // Despesa acima do limite é assunto de dinheiro: só o administrador vê (igual à tela de Alertas).
+    if (!ehAdmin(req)) d.blocos.alertas = d.blocos.alertas.filter((a) => a.tipo !== "despesa_limite");
+    res.json(d);
   });
 
   // ---------- Animais (Parte 3) ----------
@@ -809,7 +820,8 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
       res.status(403).json({ erro: "Seu perfil não tem acesso a esta função." });
       return;
     }
-    const rel = gerarRelatorio(db, v.relatorio, v.periodo, hoje());
+    const completo = gerarRelatorio(db, v.relatorio, v.periodo, hoje());
+    const rel = ehAdmin(req) ? completo : { ...completo, colunas: completo.colunas.filter((c) => c.tipo !== "moeda") };
     if (!csv) {
       res.json(rel);
       return;

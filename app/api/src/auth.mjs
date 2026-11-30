@@ -121,6 +121,25 @@ export function podeAcessar(usuario, metodo, caminhoCru) {
   return true;
 }
 
+// ---------- Dinheiro escondido do perfil Campo (B1/B2) ----------
+
+// Qualquer campo "...Centavos" vira null e o "(R$ ...)" some dos textos prontos (ex.: venda na
+// linha do tempo). Aplicado a TODA resposta JSON de quem não é administrador.
+const RE_REAIS_TEXTO = / ?\(R\$[^)]*\)/g;
+export function semDinheiro(valor, chave = "") {
+  if (Array.isArray(valor)) return valor.map((v) => semDinheiro(v));
+  if (valor && typeof valor === "object") {
+    const r = {};
+    for (const [k, v] of Object.entries(valor)) r[k] = /Centavos$/.test(k) && (typeof v === "number" || v === null) ? null : semDinheiro(v, k);
+    return r;
+  }
+  if (typeof valor === "string" && (chave === "texto" || chave === "titulo")) return valor.replace(RE_REAIS_TEXTO, "");
+  return valor;
+}
+
+/** O perfil vê valores em R$? Só o administrador. */
+export const veDinheiro = (usuario) => !usuario || usuario.perfil === "administrador";
+
 // ---------- Host/Origin (DNS rebinding) ----------
 
 const HOSTS_LOCAIS = new Set(["127.0.0.1", "localhost", "[::1]"]);

@@ -215,14 +215,15 @@ test("alerta automático de estoque mínimo: abre abaixo do mínimo e é resolvi
   const s = await subir();
   const alertas = async () => (await get(s, "/api/dashboard")).corpo.blocos.alertas;
   let a = await alertas();
-  assert.equal(a.length, 5);
+  // 5 do seed + 1 calculado (B7: o Dashboard sincroniza como a tela de Alertas).
+  assert.equal(a.length, 6);
   assert.deepEqual(a.filter((x) => x.tipo === "estoque_minimo").map((x) => x.produtoNome), ["Suplemento mineral"]);
   const status = (produtoId) => s.db.prepare("SELECT status FROM alertas WHERE tipo = 'estoque_minimo' AND produto_id = ? ORDER BY id").all(produtoId).map((x) => x.status);
   assert.deepEqual(status(3), ["novo"]);
 
   assert.equal((await entrada(s, { produtoId: 3, quantidade: 200, custoUnitarioCentavos: 430, data: HOJE })).status, 201);
   a = await alertas();
-  assert.equal(a.length, 4);
+  assert.equal(a.length, 5);
   assert.equal(a.filter((x) => x.tipo === "estoque_minimo").length, 0);
   assert.deepEqual((await get(s, "/api/dashboard")).corpo.blocos.estoqueCritico, []);
   assert.equal((await produto(s, 3)).abaixoMinimo, false);
@@ -237,7 +238,7 @@ test("alerta automático de estoque mínimo: abre abaixo do mínimo e é resolvi
   assert.equal(novo.titulo, "Ração ovinos abaixo do mínimo (250 kg; mínimo 300 kg)");
   assert.equal(novo.criadoEm, HOJE);
   assert.equal(novo.status, "novo");
-  assert.equal(a.length, 5);
+  assert.equal(a.length, 6);
   assert.deepEqual(status(2), ["novo"]);
   // Outro consumo abaixo do mínimo não abre um segundo alerta; o título acompanha o saldo.
   assert.equal((await consumo(s, { produtoId: 2, quantidade: 50, data: HOJE, loteId: 3 })).status, 201);
