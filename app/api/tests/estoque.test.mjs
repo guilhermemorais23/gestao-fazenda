@@ -4,7 +4,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { HOJE, AGORA, subir, fecharTodos, get, enviar, cards, contar } from "./apoio.mjs";
-import { ratear } from "../src/regras.mjs";
+import { ratear, lerQuantidade } from "../src/regras.mjs";
 
 after(fecharTodos);
 
@@ -385,4 +385,45 @@ test("opções, lista e formato: só JSON (415), 16 KB (413), campo desconhecido
     assert.equal((await enviar(s, "POST", rota, "[1]")).status, 400, rota);
   }
   assert.equal((await enviar(s, "PUT", "/api/estoque/produtos/1", "x", "text/plain")).status, 415);
+});
+
+test("observação da entrada e do consumo aceita várias linhas (até 500); os outros textos continuam numa linha só", async () => {
+  const s = await subir();
+  const obs = "Sacos de 25 kg\nEntregue no galpão\r\nConferido";
+  const e = await entrada(s, { produtoId: 1, quantidade: 100, custoUnitarioCentavos: 190, data: HOJE, observacao: obs });
+  assert.equal(e.status, 201, JSON.stringify(e.corpo));
+  assert.equal(s.db.prepare("SELECT observacao FROM movimentacoes_estoque WHERE id = ?").get(e.corpo.movimentacaoId).observacao, obs);
+  const c = await consumo(s, { produtoId: 1, quantidade: 10, data: HOJE, loteId: 2, observacao: "Trato da manhã\nCocho 2" });
+  assert.equal(c.status, 201, JSON.stringify(c.corpo));
+  const longa = await consumo(s, { produtoId: 1, quantidade: 10, data: HOJE, loteId: 2, observacao: "a\n".repeat(251) });
+  assert.equal(longa.status, 400);
+  assert.match(longa.corpo.campos.observacao, /no máximo 500/);
+  const r = await consumo(s, { produtoId: 1, quantidade: 10, data: HOJE, loteId: 2, responsavel: "Jo\não" });
+  assert.equal(r.status, 400);
+  assert.match(r.corpo.campos.responsavel, /uma linha só/);
+});
+
+test("quantidade com mais de uma casa decimal é recusada no próprio campo, sem arredondar", async () => {
+  const s = await subir();
+  const antes = totais(s.db);
+  const e = await entrada(s, { produtoId: 1, quantidade: 412.56, custoUnitarioCentavos: 190, data: HOJE });
+  assert.equal(e.status, 400, JSON.stringify(e.corpo));
+  assert.match(e.corpo.campos.quantidade, /uma casa decimal/);
+  const c = await consumo(s, { produtoId: 1, quantidade: 10.05, data: HOJE, loteId: 2 });
+  assert.equal(c.status, 400, JSON.stringify(c.corpo));
+  assert.match(c.corpo.campos.quantidade, /uma casa decimal/);
+  const p = await enviar(s, "PUT", "/api/estoque/produtos/1", { estoqueMinimo: 300.25 });
+  assert.equal(p.status, 400, JSON.stringify(p.corpo));
+  assert.match(p.corpo.campos.estoqueMinimo, /uma casa decimal/);
+  assert.deepEqual(totais(s.db), antes, "nada foi gravado");
+
+  // Uma casa continua valendo (inclusive valores que o float não representa exato, como 1.1).
+  assert.deepEqual(lerQuantidade(412.5, "kg"), { decimos: 4125 });
+  assert.deepEqual(lerQuantidade(1.1, "litro"), { decimos: 11 });
+  assert.deepEqual(lerQuantidade(0.3, "kg"), { decimos: 3 });
+  assert.match(lerQuantidade(412.56, "kg").erro, /^A quantidade pode ter no máximo uma casa decimal/);
+  // Unidade inteira continua exigindo inteiro.
+  assert.match(lerQuantidade(2.5, "unidade").erro, /número inteiro/);
+  assert.match(lerQuantidade(2.55, "unidade").erro, /número inteiro/);
+  assert.deepEqual(lerQuantidade(3, "unidade"), { decimos: 30 });
 });

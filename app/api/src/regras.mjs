@@ -178,10 +178,10 @@ const MSG_IMUTAVEL = {
   dataEntrada: "A data de entrada não pode ser alterada.",
 };
 const CONTROLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
-// Só observações aceitam quebra de linha; nos outros textos \r e \n são recusados.
+// Só observações (e a observação das movimentações/pesagens) aceitam quebra de linha; nos outros textos \r e \n são recusados.
 const QUEBRA = /[\r\n]/;
 const MSG_QUEBRA = "Use uma linha só, sem quebra de linha.";
-const ACEITA_QUEBRA = new Set(["observacoes"]);
+const ACEITA_QUEBRA = new Set(["observacoes", "observacao"]);
 const semValor = (x) => x === null || x === undefined || x === "";
 const nomeSexo = (s) => (s === "M" ? "macho" : "fêmea");
 
@@ -1078,12 +1078,14 @@ export function qtdBR(n, unidade) {
 // Título do alerta automático de estoque mínimo: "Suplemento mineral abaixo do mínimo (150 kg; mínimo 300 kg)".
 export const tituloEstoqueMinimo = (nome, saldo, minimo, unidade) => `${nome} abaixo do mínimo (${qtdBR(saldo, unidade)}; mínimo ${qtdBR(minimo, unidade)})`;
 
-// Quantidade com uma casa (unidade: inteira). Devolve { decimos } ou { erro }.
-// Em décimos inteiros as somas do saldo ficam exatas.
+// Quantidade com no máximo uma casa (unidade: inteira). Devolve { decimos } ou { erro }.
+// Em décimos inteiros as somas do saldo ficam exatas. Mais de uma casa é recusado, não arredondado.
 export function lerQuantidade(x, unidade, { oque = "A quantidade", zeroPode = false } = {}) {
   if (typeof x !== "number" || !Number.isFinite(x)) return { erro: `Informe ${oque.toLowerCase()} em número, por exemplo 412.5.` };
   const decimos = Math.round(x * 10);
   if (UNIDADE[unidade]?.inteira && !Number.isInteger(x)) return { erro: `${oque} é um número inteiro de unidades.` };
+  // decimos / 10 só volta ao mesmo número quando ele tem no máximo uma casa (1.1 passa; 412.56 não).
+  if (decimos / 10 !== x) return { erro: `${oque} pode ter no máximo uma casa decimal, por exemplo 412.5.` };
   if (decimos < 0 || (!zeroPode && decimos === 0)) return { erro: `${oque} precisa ser maior que 0.` };
   if (decimos > LIMITES_ESTOQUE.quantidadeMax * 10) return { erro: `${oque} pode ser no máximo ${qtdBR(LIMITES_ESTOQUE.quantidadeMax, unidade ?? "kg")}.` };
   return { decimos };
