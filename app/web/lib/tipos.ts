@@ -124,6 +124,8 @@ export type AnimalDaLista = {
   dataEntrada: string;
   pesoAtualKg: number | null;
   dataUltimaPesagem: string | null;
+  /** GMD da última pesagem válida contra a válida anterior; null sem dado (D6). */
+  gmdKgDia: number | null;
 };
 
 export type ListaAnimais = { total: number; itens: AnimalDaLista[] };

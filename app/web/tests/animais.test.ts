@@ -385,3 +385,19 @@ test("ficha aberta a partir de um lote guarda o lote nas abas e no Voltar", () =
   assert.equal(lerLoteDeOrigem("3"), 3);
   for (const ruim of [undefined, "", "0", "abc", "3x", ["3"], "//evil"]) assert.equal(lerLoteDeOrigem(ruim), null);
 });
+
+test("abas por espécie: contagem de todos e de cada espécie", async () => {
+  const { contagemPorEspecie } = await import("../lib/animais.ts");
+  const e = (especie: "bovino" | "ovino" | "equino") => ({ especie });
+  assert.deepEqual(contagemPorEspecie([e("bovino"), e("bovino"), e("ovino"), e("equino")]), { todos: 4, bovino: 2, ovino: 1, equino: 1 });
+  assert.deepEqual(contagemPorEspecie([]), { todos: 0, bovino: 0, ovino: 0, equino: 0 });
+});
+
+test("coluna GMD: + verde, − âmbar, zero sem sinal e — sem dado", async () => {
+  const { textoGmd } = await import("../lib/animais.ts");
+  assert.deepEqual(textoGmd(0.85), { texto: "+0,850 kg/dia", sinal: "positivo" });
+  assert.deepEqual(textoGmd(-0.12), { texto: "−0,120 kg/dia", sinal: "negativo" });
+  assert.deepEqual(textoGmd(0), { texto: "0,000 kg/dia", sinal: null });
+  assert.deepEqual(textoGmd(-0.0001), { texto: "0,000 kg/dia", sinal: null });
+  assert.deepEqual(textoGmd(null), { texto: "—", sinal: null });
+});

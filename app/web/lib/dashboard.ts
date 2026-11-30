@@ -28,8 +28,12 @@ export const CARDS: Card[] = [
   { chave: "resultado", titulo: "Resultado simplificado", dica: "Receitas menos despesas do período." },
 ];
 
-/** Dashboard simples: só estes 4 cards aparecem de cara; os outros ficam em "Ver mais números". */
-export const CARDS_PRINCIPAIS: readonly Card["chave"][] = ["animaisAtivos", "pesoMedio", "estoque", "resultado"];
+/**
+ * Dashboard simples: estes cards aparecem de cara; os outros ficam em "Ver mais números".
+ * Visual novo (D2): Rebanho, Estoque e Resultado; o 4º card de cara é "Pendências", que vem dos
+ * alertas (lib/painel.ts, cardsDoTopo) e não é um destes. O Peso médio foi para "Ver mais números".
+ */
+export const CARDS_PRINCIPAIS: readonly Card["chave"][] = ["animaisAtivos", "estoque", "resultado"];
 
 export const BLOCOS: Bloco[] = [
   { titulo: "Rebanho por espécie", descricao: "Animais ativos de cada espécie." },
@@ -107,7 +111,7 @@ export const VER_MAIS_DOS_BLOCOS: Record<string, { href: string; rotulo: string 
 /** Cards com dinheiro: escondidos de quem não é administrador. */
 export const CARDS_DE_DINHEIRO: readonly ChaveCard[] = ["despesas", "receitas", "resultado"];
 
-/** Os 4 cards de cara. Sem dinheiro (perfil Campo), "Resultado" dá lugar a "Em confinamento". */
+/** Os cards de cara (fora Pendências). Sem dinheiro (perfil Campo), "Resultado" dá lugar a "Em confinamento". */
 export function cardsPrincipais(semDinheiro: boolean): readonly ChaveCard[] {
-  return semDinheiro ? ["animaisAtivos", "pesoMedio", "estoque", "confinamento"] : CARDS_PRINCIPAIS;
+  return semDinheiro ? ["animaisAtivos", "estoque", "confinamento"] : CARDS_PRINCIPAIS;
 }

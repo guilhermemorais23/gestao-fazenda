@@ -406,3 +406,22 @@ export function valorDeAuditoria(campo: string, valor: unknown, nomes: NomesPorI
   if (campo === "especie") return rotuloDe(ROTULO_ESPECIE, t, t);
   return t;
 }
+
+// ---------- Visual novo da lista (plano 2026-11-30) ----------
+
+export type ContagemEspecie = Record<"todos" | Especie, number>;
+
+/** Abas por espécie (D7): quantos animais de cada espécie a lista tem. */
+export function contagemPorEspecie(itens: readonly { especie: Especie }[]): ContagemEspecie {
+  const c: ContagemEspecie = { todos: itens.length, bovino: 0, ovino: 0, equino: 0 };
+  for (const a of itens) if (a.especie === "bovino" || a.especie === "ovino" || a.especie === "equino") c[a.especie] += 1;
+  return c;
+}
+
+/** Coluna GMD (D6): "+0,850 kg/dia" (verde), "−0,120 kg/dia" (âmbar), "0,000 kg/dia" ou "—". */
+export function textoGmd(g: number | null | undefined): { texto: string; sinal: "positivo" | "negativo" | null } {
+  if (typeof g !== "number" || !Number.isFinite(g)) return { texto: "—", sinal: null };
+  const abs = Math.abs(g).toFixed(3).replace(".", ",");
+  if (Math.abs(g) < 0.0005) return { texto: `${abs} kg/dia`, sinal: null };
+  return g > 0 ? { texto: `+${abs} kg/dia`, sinal: "positivo" } : { texto: `−${abs} kg/dia`, sinal: "negativo" };
+}

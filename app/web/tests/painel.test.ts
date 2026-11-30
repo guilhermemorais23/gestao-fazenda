@@ -122,8 +122,92 @@ test("perfil sem dinheiro (Campo): semáforo sem Caixa, manchete sem R$, cards s
   assert.ok(!/R\$/.test(manchete(d)), manchete(d));
   assert.match(manchete(d), /abaixo do estoque mínimo/);
   assert.ok(cardsPrincipais(true).every((c) => !CARDS_DE_DINHEIRO.includes(c)));
-  assert.equal(cardsPrincipais(true).length, 4);
+  // D2: 3 cards da lista + Pendências (cardsDoTopo) = 4 de cara.
+  assert.deepEqual([...cardsPrincipais(true)], ["animaisAtivos", "estoque", "confinamento"]);
   assert.equal(moeda(null), "—");
   assert.equal(moedaCompacta(undefined), "—");
   assert.equal(moeda(123456), "R$ 1.234,56");
+});
+
+// ---------- Visual novo (plano 2026-11-30) ----------
+
+test("saudação pela hora de Brasília, com o primeiro nome sem os parênteses", async () => {
+  const { saudacao } = await import("../lib/painel.ts");
+  // Brasília = UTC−3: 08h00 BRT = 11h00Z.
+  const em = (hhmm: string) => new Date(`2026-11-30T${hhmm}:00-03:00`);
+  assert.equal(saudacao(em("08:00"), "Marina Alves (fictícia)"), "Bom dia, Marina!");
+  assert.equal(saudacao(em("05:00"), "Marina"), "Bom dia, Marina!");
+  assert.equal(saudacao(em("04:59"), "Marina"), "Boa noite, Marina!");
+  assert.equal(saudacao(em("11:59"), "Marina Alves (fictícia)"), "Bom dia, Marina!");
+  assert.equal(saudacao(em("12:00"), "Marina Alves (fictícia)"), "Boa tarde, Marina!");
+  assert.equal(saudacao(em("17:59"), "João"), "Boa tarde, João!");
+  assert.equal(saudacao(em("18:00"), "João"), "Boa noite, João!");
+  assert.equal(saudacao(em("23:30"), null), "Boa noite!");
+  assert.equal(saudacao(em("00:10"), "(fictícia)"), "Boa noite!");
+});
+
+test("cards do topo (D2): Rebanho, Estoque, Resultado e Pendências, com o estado do semáforo", async () => {
+  const { cardsDoTopo } = await import("../lib/painel.ts");
+  const c = cardsDoTopo(painel({ criticos: 1, alertas: [alerta(1, 3), alerta(2, 20)] }));
+  assert.deepEqual(c.map((x) => x.chave), ["rebanho", "estoque", "resultado", "pendencias"]);
+  assert.equal(c[0].valor.valor, "67");
+  assert.equal(c[0].estado, "ok");
+  assert.equal(c[1].estado, "atencao");
+  assert.match(c[1].frase ?? "", /Suplemento mineral abaixo do mínimo/);
+  assert.equal(c[2].estado, "ok");
+  assert.match(c[2].valor.valor ?? "", /R\$/);
+  assert.equal(c[3].valor.valor, "2");
+  assert.equal(c[3].estado, "atencao");
+  assert.match(c[3].frase ?? "", /^1 urgente/);
+  assert.equal(cardsDoTopo(painel({ alertas: [alerta(1, 30)] }))[3].estado, "ok");
+  for (const x of c) assert.ok(x.href.startsWith("/"), x.chave);
+  // API fora do ar: tudo com traço e sem estado.
+  assert.ok(cardsDoTopo(null).every((x) => x.valor.valor === null && x.estado === null));
+});
+
+test("cards do topo sem dinheiro (Campo): Confinamento no lugar do Resultado e nenhum R$", async () => {
+  const { cardsDoTopo } = await import("../lib/painel.ts");
+  const c = cardsDoTopo({ ...painel({ criticos: 1 }), semDinheiro: true });
+  assert.deepEqual(c.map((x) => x.chave), ["rebanho", "estoque", "confinamento", "pendencias"]);
+  const texto = JSON.stringify(c);
+  assert.ok(!/R\$/.test(texto), texto);
+});
+
+test("ações rápidas (D5): 6 para o administrador, só pesagem, manejo e consumo para o Campo", async () => {
+  const { acoesRapidas } = await import("../lib/painel.ts");
+  assert.equal(acoesRapidas(false).length, 6);
+  assert.deepEqual(acoesRapidas(true).map((a) => a.href), ["/pesagens/registrar", "/manejo/sanidade/novo", "/estoque/consumo"]);
+  assert.ok(acoesRapidas(true).every((a) => !a.soAdmin));
+  assert.ok(acoesRapidas(false).filter((a) => a.soAdmin).length === 3);
+});
+
+test("etiqueta do alerta: todos os tipos da API têm assunto; desconhecido vira Outro", async () => {
+  const { TIPOS_ALERTA, etiquetaDoAlerta } = await import("../lib/painel.ts");
+  const esperado: Record<string, string> = {
+    estoque_minimo: "Estoque",
+    vacina: "Manejo",
+    vermifugacao: "Manejo",
+    manejo: "Manejo",
+    sem_pesagem: "Pesagem",
+    parto: "Reprodução",
+    atividade: "Tarefa",
+    despesa_limite: "Financeiro",
+  };
+  for (const t of TIPOS_ALERTA) assert.equal(etiquetaDoAlerta(t).rotulo, esperado[t], t);
+  assert.deepEqual(etiquetaDoAlerta("qualquer"), { chave: "outro", rotulo: "Outro", icone: "alerta" });
+  assert.equal(etiquetaDoAlerta("constructor").rotulo, "Outro");
+});
+
+test("paginação numerada: 1, a atual ±1 e a última, com … nos buracos", async () => {
+  const { paginasVisiveis } = await import("../lib/paginacao.ts");
+  assert.deepEqual(paginasVisiveis(1, 1), [1]);
+  assert.deepEqual(paginasVisiveis(1, 2), [1, 2]);
+  assert.deepEqual(paginasVisiveis(2, 2), [1, 2]);
+  assert.deepEqual(paginasVisiveis(1, 4), [1, 2, 3, 4]);
+  assert.deepEqual(paginasVisiveis(4, 4), [1, 2, 3, 4]);
+  assert.deepEqual(paginasVisiveis(1, 10), [1, 2, "…", 10]);
+  assert.deepEqual(paginasVisiveis(5, 10), [1, "…", 4, 5, 6, "…", 10]);
+  assert.deepEqual(paginasVisiveis(10, 10), [1, "…", 9, 10]);
+  assert.deepEqual(paginasVisiveis(3, 10), [1, 2, 3, 4, "…", 10]);
+  assert.deepEqual(paginasVisiveis(99, 10), [1, "…", 9, 10]);
 });

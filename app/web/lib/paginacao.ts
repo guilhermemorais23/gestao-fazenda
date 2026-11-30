@@ -33,3 +33,21 @@ export function hrefDaPagina(base: string, params: ParametrosUrl, n: number): st
   const t = q.toString();
   return t ? `${base}?${t}` : base;
 }
+
+/**
+ * Números da paginação: a 1ª, a atual ±1 e a última; "…" no buraco (um buraco de uma página só
+ * mostra o número, que ocupa o mesmo espaço do "…").
+ */
+export function paginasVisiveis(atual: number, total: number): (number | "…")[] {
+  if (total <= 1) return [1];
+  const a = Math.min(Math.max(1, atual), total);
+  const marcadas = [...new Set([1, a - 1, a, a + 1, total])].filter((n) => n >= 1 && n <= total).sort((x, y) => x - y);
+  const saida: (number | "…")[] = [];
+  for (const n of marcadas) {
+    const anterior = saida[saida.length - 1];
+    if (typeof anterior === "number" && n - anterior === 2) saida.push(anterior + 1);
+    else if (typeof anterior === "number" && n - anterior > 2) saida.push("…");
+    saida.push(n);
+  }
+  return saida;
+}
