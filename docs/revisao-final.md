@@ -52,3 +52,32 @@ Pedido do usuário: **anotar e não corrigir**. Nada desta lista foi mexido.
 - O freio de tentativas de login travava todo mundo depois de 10 erros, porque tudo chega pelo mesmo IP do Next.
   - Agora conta por login, e o login certo zera a contagem.
   - Com teste.
+
+## Acertos de gravidade baixa e conferência visual (30/11/2026, versão 0.9.2)
+
+Conferido no Edge (headless, em português) em 375, 768 e 1280 px, com banco limpo.
+
+| # | Situação |
+|---|---|
+| V1, V2, V4, V5, V6, V12 | Já corrigidos nos ajustes da demo. |
+| V3 | **Corrigido.** A etiqueta tem espaço do título (Alertas, Configurações). |
+| V7 | **Mantido de propósito.** O azul separa despesa (azul) de receita (verde), igual ao gráfico de linha do Dashboard. Vermelho passaria a ideia de "alarme", e outro verde confundiria com receita. |
+| V8 | **Corrigido.** No cartão de lançamento, Pago/Recebido fica sempre no topo, à direita. |
+| V9 | **Corrigido.** No PC, nome, perfil e Sair ficam numa faixa só, e o Sair aparece sem rolar em 1280×800. |
+| V10 | **Corrigido.** Os 3 cartões de contagem de Alertas e Atividades ficam lado a lado no celular. |
+| V11 | **Corrigido.** O relatório no celular mostra "Arraste a tabela para o lado…" e a primeira coluna fica fixa. |
+| V13 | **Corrigido.** A coluna Área tem a mesma letra das outras. |
+| V14 | **Corrigido.** As regras dos alertas têm folga da borda. |
+| V15 | **Conferido.** Com o navegador em português a data sai 30/11/2026. Ainda vale olhar no PC da demo. |
+
+Achados da conferência visual, também corrigidos:
+
+- **Pesagens no celular** tinha rolagem lateral da página inteira: a tabela esticava o bloco que abre e fecha. Agora a tabela rola dentro do quadro.
+- **Financeiro:** a descrição do lançamento ficava centralizada e em letra pequena, e a Categoria/Origem e a etiqueta de status estavam em letra de número (mono). Agora a descrição fica à esquerda, com letra normal, e o texto usa a fonte de texto.
+- **Dashboard › Movimentação financeira › Ver os valores** (celular): o "R$" quebrava longe do número. Agora fica na mesma linha.
+
+Ficou anotado (não mexido):
+
+- Gráfico "Movimentação financeira" no celular: o "R$ 0" do eixo encosta na primeira data (01/11). É leve; dá para resolver afastando o texto do eixo.
+- Alertas no celular: o filtro Status corta o texto ("Abertos (novos"). Um rótulo mais curto ("Abertos") resolveria.
+- Na tabela de Lançamentos, o título "Descrição" fica centralizado sobre um texto alinhado à esquerda. Fica assim para seguir a regra das tabelas centralizadas.
