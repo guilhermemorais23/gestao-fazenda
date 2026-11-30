@@ -39,7 +39,7 @@ export default async function Alertas({ searchParams }: { searchParams: Promise<
                 valor: f.status,
                 padrao: "abertos",
                 opcoes: [
-                  { valor: "abertos", rotulo: "Abertos (novos e vistos)" },
+                  { valor: "abertos", rotulo: "Abertos" },
                   { valor: "novo", rotulo: "Novos" },
                   { valor: "visto", rotulo: "Vistos" },
                   { valor: "resolvido", rotulo: "Resolvidos" },

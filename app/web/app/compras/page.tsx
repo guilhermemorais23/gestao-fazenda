@@ -77,7 +77,7 @@ export default async function Compras({ searchParams }: { searchParams: Promise<
                   <thead>
                     <tr>
                       <th scope="col" className="col-num">Data</th>
-                      <th scope="col">O que</th>
+                      <th scope="col" className="col-esq">O que</th>
                       <th scope="col">Fornecedor</th>
                       <th scope="col" className="col-num">Valor</th>
                       <th scope="col" className="col-num">Pagamento</th>

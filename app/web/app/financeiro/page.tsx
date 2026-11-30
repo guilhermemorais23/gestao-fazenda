@@ -169,7 +169,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
                     <thead>
                       <tr>
                         <th scope="col" className="col-num">Data</th>
-                        <th scope="col">Descrição</th>
+                        <th scope="col" className="col-esq">Descrição</th>
                         <th scope="col">Categoria</th>
                         <th scope="col">Origem</th>
                         <th scope="col">Animal/lote</th>

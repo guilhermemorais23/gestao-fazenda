@@ -3084,3 +3084,8 @@ tr[data-anulada] th {
 .tabela-dados td .etiqueta {
   font-family: var(--fonte-texto);
 }
+
+/* Título da coluna de texto longo (Descrição, O que) à esquerda, como o texto embaixo dele. */
+:is(.tabela-animais, .tabela-dados, .tabela-financeiro) thead th.col-esq {
+  text-align: left;
+}
