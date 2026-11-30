@@ -22,7 +22,10 @@ import {
 } from "../../lib/entradas.ts";
 import type { LinhaEntrada, ModoValor, ValoresEntrada } from "../../lib/entradas.ts";
 import { errosDosAnimais } from "../../lib/transferencia.ts";
-import type { Especie, OpcoesEntradas, Sexo } from "../../lib/tipos.ts";
+import type { CategoriaOpcao, Especie, OpcoesEntradas, Sexo } from "../../lib/tipos.ts";
+import SelectCategoria from "../form/SelectCategoria";
+import { juntarCategorias } from "../../lib/categorias.ts";
+
 import { AcoesForm, Campo, ResumoErros, idCampo, useEnvio } from "../form/Campos";
 
 type Props = { opcoes: OpcoesEntradas; hoje: string };
@@ -70,9 +73,11 @@ export default function FormEntrada({ opcoes, hoje }: Props) {
   const [porLinha, setPorLinha] = useState<Record<string, string>>({});
   const envio = useEnvio();
   const { erroDe, ligar, enviando } = envio;
+  // Categorias criadas agora nesta tela ("+ Nova categoria"), por espécie.
+  const [novasCat, setNovasCat] = useState<Partial<Record<Especie, CategoriaOpcao[]>>>({});
 
   const especie = (opcoes.especies.find((e) => e.valor === valores.especie)?.valor ?? "") as Especie | "";
-  const categorias = especie ? opcoes.categoriasPorEspecie[especie] : [];
+  const categorias = especie ? juntarCategorias(opcoes.categoriasPorEspecie[especie], novasCat[especie] ?? []) : [];
   const lotes = especie ? opcoes.lotes.filter((l) => l.especie === especie) : [];
   const lote = lotes.find((l) => String(l.id) === valores.loteId) ?? null;
   const localDoLote = lote ? (opcoes.locais.find((l) => l.id === lote.localId) ?? null) : null;
@@ -312,20 +317,25 @@ export default function FormEntrada({ opcoes, hoje }: Props) {
                       <label htmlFor={idLinha(l.chave, "categoria")}>
                         Categoria<span className="obrigatorio"> *</span>
                       </label>
-                      <select
-                        id={idLinha(l.chave, "categoria")}
-                        value={l.categoria}
-                        disabled={!especie}
-                        onChange={(e) => mudarLinha(i, "categoria", e.target.value)}
-                        aria-required="true"
-                      >
-                        <option value="">{especie ? "Escolha" : "Escolha a espécie"}</option>
-                        {doSexo.map((c) => (
-                          <option key={c.valor} value={c.valor}>
-                            {c.rotulo}
-                          </option>
-                        ))}
-                      </select>
+                      <SelectCategoria
+                        selectProps={{
+                          id: idLinha(l.chave, "categoria"),
+                          value: l.categoria,
+                          disabled: !especie,
+                          onChange: (e) => mudarLinha(i, "categoria", e.target.value),
+                          "aria-required": true,
+                        }}
+                        vazio={especie ? "Escolha" : "Escolha a espécie"}
+                        opcoes={doSexo}
+                        contexto="animal"
+                        especie={especie || null}
+                        onCriada={(c) => {
+                          if (!especie) return;
+                          const nova: CategoriaOpcao = { ...c, sexo: null };
+                          setNovasCat((n) => ({ ...n, [especie]: juntarCategorias(n[especie] ?? [], [nova]) }));
+                          mudarLinha(i, "categoria", c.valor);
+                        }}
+                      />
                     </div>
                     <div className="campo">
                       <label htmlFor={idLinha(l.chave, "brinco")}>Brinco</label>

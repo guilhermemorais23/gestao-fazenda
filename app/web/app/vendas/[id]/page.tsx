@@ -110,9 +110,9 @@ export default async function DetalheDaVenda({ params, searchParams }: Props) {
                   <thead>
                     <tr>
                       <th scope="col">Animal</th>
-                      <th scope="col">Peso</th>
-                      <th scope="col">Valor</th>
-                      <th scope="col">Despesas</th>
+                      <th scope="col" className="col-num">Peso</th>
+                      <th scope="col" className="col-num">Valor</th>
+                      <th scope="col" className="col-num">Despesas</th>
                     </tr>
                   </thead>
                   <tbody>

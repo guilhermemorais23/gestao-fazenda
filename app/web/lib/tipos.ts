@@ -126,7 +126,8 @@ export type AnimalDaLista = {
 
 export type ListaAnimais = { total: number; itens: AnimalDaLista[] };
 
-export type CategoriaOpcao = { valor: string; rotulo: string; sexo: Sexo };
+/** sexo null = categoria criada pelo usuário ("+ Nova categoria"): vale para os dois sexos. */
+export type CategoriaOpcao = { valor: string; rotulo: string; sexo: Sexo | null };
 
 /** GET /api/animais/opcoes. */
 export type OpcoesAnimais = {
@@ -413,6 +414,9 @@ export type ListaPesagens = {
   periodo: { dias: number; inicio: string; fim: string };
   total: number;
   truncado: boolean;
+  pagina: number;
+  paginas: number;
+  porPagina: number;
   resumo: { pesagens: number; animais: number; pesoMedioKg: number | null; anuladas: number };
   itens: PesagemDaLista[];
 };

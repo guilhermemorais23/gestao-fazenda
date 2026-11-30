@@ -130,3 +130,14 @@ test("os outros cards mantêm a dica com ou sem filtro", () => {
     assert.equal(dicaDoCard(card, { especie: "bovino", lote: 1 }), card.dica);
   }
 });
+
+test("dashboard simples: 4 cards principais de cara, os outros em Ver mais números", async () => {
+  const { CARDS_PRINCIPAIS } = await import("../lib/dashboard.ts");
+  assert.deepEqual([...CARDS_PRINCIPAIS], ["animaisAtivos", "pesoMedio", "estoque", "resultado"]);
+  for (const c of CARDS_PRINCIPAIS) assert.ok(CARDS.some((x) => x.chave === c), c);
+});
+
+test("cada painel do Dashboard tem Ver mais para a página do assunto", async () => {
+  const { VER_MAIS_DOS_BLOCOS } = await import("../lib/dashboard.ts");
+  for (const b of BLOCOS) assert.ok(VER_MAIS_DOS_BLOCOS[b.titulo]?.href.startsWith("/"), b.titulo);
+});

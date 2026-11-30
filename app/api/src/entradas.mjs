@@ -2,6 +2,7 @@
 // de um ou de vários animais. Tudo ou nada, numa transação. A compra lança UMA despesa no
 // financeiro (spec 13.4) e cada animal recebe a sua parte do valor (rateio exato); nascimento e
 // transferência não lançam nada. Toda consulta é parametrizada.
+import { categoriasAnimalComExtras } from "./categorias.mjs";
 import { LIMITES_ENTRADA, PESO_MAX_KG, TIPOS_ENTRADA, ratear, validarEntrada } from "./regras.mjs";
 import { USUARIO_DEMO, emTransacao, gravarAuditoria, mudancasCriacao } from "./auditoria.mjs";
 import { inserirAnimal, opcoesAnimais } from "./animais.mjs";
@@ -27,6 +28,7 @@ export function opcoesEntradas(db) {
 
 function contexto(db, hoje) {
   return {
+    categoriasPorEspecie: categoriasAnimalComExtras(db),
     hoje,
     lotes: db.prepare("SELECT id, nome, especie, status, local_id FROM lotes").all().map((l) => ({ ...l })),
     locais: db.prepare("SELECT id, nome, tipo, status FROM locais").all().map((l) => ({ ...l })),

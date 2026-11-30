@@ -1,5 +1,6 @@
 // Animais (Parte 3): lista, opções do formulário, ficha, cadastro e edição com auditoria.
 // Toda consulta é parametrizada; filtros e corpo chegam validados por regras.mjs.
+import { categoriasAnimalComExtras, categoriasExtras } from "./categorias.mjs";
 import {
   CATEGORIAS,
   ESPECIES,
@@ -42,6 +43,7 @@ const padraoLike = (q) => `%${semAcento(q).replace(/[\\%_]/g, (c) => `\\${c}`)}%
 
 export function idsDeLotesELocais(db) {
   return {
+    categoriasExtras: categoriasExtras(db, "animal").map((c) => c.valor),
     lotes: db.prepare("SELECT id FROM lotes").all().map((r) => r.id),
     locais: db.prepare("SELECT id FROM locais").all().map((r) => r.id),
   };
@@ -123,7 +125,7 @@ export function opcoesAnimais(db) {
   return {
     especies: ESPECIES.map((e) => ({ ...e })),
     sexos: SEXOS.map((s) => ({ ...s })),
-    categoriasPorEspecie: CATEGORIAS,
+    categoriasPorEspecie: categoriasAnimalComExtras(db),
     origens: ORIGENS_CADASTRO.map((valor) => ({ valor, rotulo: ORIGENS[valor] })),
     status: STATUS_ANIMAL.map((s) => ({ ...s })),
     // Só o que pode receber animal: lote ativo e local ativo que não é depósito.
@@ -326,6 +328,7 @@ export function fichaAnimal(db, codigo, hoje) {
 
 function contexto(db, modo, hoje, atual = null) {
   return {
+    categoriasPorEspecie: categoriasAnimalComExtras(db),
     modo,
     hoje,
     atual,

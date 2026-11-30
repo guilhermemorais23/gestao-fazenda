@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { buscarRelatorios } from "../../lib/api.ts";
 import { hrefCsv, hrefRelatorio } from "../../lib/manejo.ts";
+import BotaoVoltar from "../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Relatórios — Fazenda Horizonte" };
 
@@ -12,6 +13,7 @@ export default async function Relatorios() {
   const r = await buscarRelatorios();
   return (
     <div className="pagina pagina-lotes">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-titulo">
           <h1>Relatórios</h1>

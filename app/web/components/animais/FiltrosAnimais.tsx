@@ -105,7 +105,7 @@ export default function FiltrosAnimais({ opcoes, atuais }: Props) {
         .filter((e) => !especie || e.valor === especie)
         .map((e) => ({
           especie: e.valor,
-          itens: opcoes.categoriasPorEspecie[e.valor].filter((c) => !mostrado.sexo || c.sexo === mostrado.sexo),
+          itens: opcoes.categoriasPorEspecie[e.valor].filter((c) => !mostrado.sexo || !c.sexo || c.sexo === mostrado.sexo),
         }))
     : [];
   const filtrado = queryDosFiltros({ ...mostrado, ordem: "codigo", dir: "asc" }) !== "";

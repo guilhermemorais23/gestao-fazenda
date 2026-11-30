@@ -80,3 +80,9 @@ export function manchete(d: Dashboard): string {
   const estoque = n ? `; ${plural(n, "produto está", "produtos estão")} abaixo do estoque mínimo` : "";
   return `${peso}, e ${caixa}${estoque}.`;
 }
+
+/** Rebanho por espécie: no máximo 6 linhas, as maiores primeiro (o card cresce com o número de espécies). */
+export const LIMITE_REBANHO = 6;
+export function rebanhoVisivel<T extends { quantidade: number }>(itens: readonly T[], limite = LIMITE_REBANHO): T[] {
+  return [...itens].sort((a, b) => b.quantidade - a.quantidade).slice(0, limite);
+}

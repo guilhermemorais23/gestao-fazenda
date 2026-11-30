@@ -1254,6 +1254,16 @@ a {
   white-space: nowrap;
 }
 
+/* Peso atual: a data da pesagem vai para a linha de baixo, e a coluna ganha folga antes
+   da "Entrada" — o peso não fica colado na data de entrada. */
+.tabela-animais .peso-data {
+  display: block;
+}
+
+.tabela-animais .col-numero {
+  padding-right: 24px;
+}
+
 .tabela-animais .col-nome {
   overflow-wrap: anywhere;
 }
@@ -2134,7 +2144,6 @@ tr[data-anulada] th {
 
 .tabela-financeiro td.num,
 .tabela-financeiro th.num {
-  text-align: right;
   white-space: nowrap;
 }
 
@@ -2758,6 +2767,12 @@ tr[data-anulada] th {
   border-bottom: 1px solid var(--grade);
 }
 
+/* O card do rebanho tem a altura das suas linhas (2 espécies = 2 linhas), sem esticar
+   até a altura do bloco vizinho. */
+.grade-blocos > .bloco:has(.lista-rebanho) {
+  align-self: start;
+}
+
 .lista-rebanho li:last-child {
   border-bottom: 0;
 }
@@ -2778,6 +2793,48 @@ tr[data-anulada] th {
   font-family: var(--fonte-dado);
   font-weight: 700;
   font-size: 1.6rem;
+}
+
+/* Bloco que recolhe: a seta no título abre e fecha (details/summary, sem JavaScript). */
+.bloco-recolhivel > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.bloco-recolhivel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.bloco-recolhivel > summary::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid var(--destaque);
+  border-bottom: 2px solid var(--destaque);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+.bloco-recolhivel[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.bloco-recolhivel > summary h2 {
+  margin: 0;
+}
+
+.bloco-recolhivel[open] > summary {
+  margin-bottom: 12px;
+}
+
+.bloco-recolhivel > summary:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 4px;
+  border-radius: 4px;
 }
 
 .paginacao {
@@ -2803,4 +2860,232 @@ tr[data-anulada] th {
 /* Acerto da demo: dentro de uma tabela com rolagem, "R$" e o número não quebram em duas linhas. */
 .tabela-rolavel .tabela-dados td {
   white-space: nowrap;
+}
+
+/* "+ Nova categoria": caixa que abre embaixo do campo Categoria. */
+.nova-categoria {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px dashed var(--borda);
+  border-radius: var(--raio);
+  background: var(--destaque-fundo);
+}
+
+.nova-categoria-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* "← Voltar" no topo das telas do menu. */
+.linha-voltar {
+  margin: 0;
+}
+
+/* Tabelas: título e valores centralizados no meio da coluna (pedido do cliente). A primeira
+   coluna (nome/data que identifica a linha) fica à esquerda; os botões da linha à direita. */
+:is(.tabela-animais, .tabela-dados, .tabela-financeiro) :is(th, td, .col-numero, .col-num, .num, .col-texto) {
+  text-align: center;
+}
+
+:is(.tabela-animais, .tabela-dados, .tabela-financeiro) :is(th, td):first-child {
+  text-align: left;
+}
+
+/* ---------- Dashboard simples: blocos viram botões que abrem, e "Ver mais números" ---------- */
+.grade-blocos-simples {
+  align-items: start;
+}
+
+.bloco-botao > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 2px;
+  min-height: 44px;
+}
+
+.bloco-botao > summary > h3 {
+  margin: 0;
+}
+
+.bloco-botao > summary > .bloco-descricao {
+  grid-column: 2;
+  margin: 0;
+}
+
+.bloco-botao:not([open]):hover {
+  border-color: var(--folha);
+}
+
+.mais-numeros {
+  margin-top: 12px;
+}
+
+.mais-numeros > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--destaque);
+}
+
+.mais-numeros[open] > summary {
+  margin-bottom: 8px;
+}
+
+.titulo-paineis {
+  margin: 8px 0 0;
+  font-size: 1.1rem;
+}
+
+.dica-paineis {
+  margin: 0 0 10px;
+}
+
+/* "Ver mais →" no fim de cada painel do Dashboard. */
+.bloco-ver-mais {
+  margin: 4px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--grade);
+  text-align: right;
+}
+
+/* ---------- Acertos finais (revisão V3–V14 e conferência visual) ---------- */
+
+/* Itens de grade (página, seções) não podem esticar além da coluna: uma tabela larga rola
+   dentro do próprio quadro em vez de abrir rolagem lateral na página (ex.: Pesagens no celular). */
+.pagina {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* V3: a etiqueta ("Novo", "Futuro"...) com espaço do título, sem colar. */
+.item-linha-etiqueta {
+  display: flex;
+  gap: 4px 10px;
+}
+
+/* V8: no cartão de lançamento a etiqueta Pago/Recebido fica sempre no topo, à direita. */
+.cartao-topo-etiqueta {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.cartao-topo-etiqueta > .cartao-nome {
+  flex: 1 1 auto;
+}
+
+.cartao-topo-etiqueta > .etiqueta {
+  flex: none;
+}
+
+/* V10: os 3 cartões de contagem (Alertas, Atividades) lado a lado também no celular. */
+.grade-contagem {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@container conteudo (max-width: 559px) {
+  .grade-contagem .card {
+    padding: 12px;
+  }
+
+  .grade-contagem .card-valor {
+    font-size: 1.5rem;
+  }
+
+  .grade-contagem .card h3,
+  .grade-contagem .card-aux {
+    font-size: 0.8rem;
+  }
+}
+
+/* V11: relatório no celular com dica de rolagem e a primeira coluna (código) fixa. */
+.dica-rolagem {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.tabela-relatorio :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--superficie);
+  box-shadow: inset -1px 0 0 var(--grade);
+}
+
+/* V13: a coluna que identifica a linha (Área, Descrição) com a mesma letra das outras colunas. */
+.tabela-financeiro tbody th {
+  font-size: inherit;
+  color: var(--texto);
+}
+
+/* Descrição (texto longo) à esquerda; texto em tabela de dados com a fonte de texto, não a mono. */
+:is(.tabela-animais, .tabela-dados, .tabela-financeiro) tbody th[scope="row"] {
+  text-align: left;
+}
+
+.tabela-dados td.col-texto {
+  font-family: var(--fonte-texto);
+}
+
+/* "R$" e o número na mesma linha nas tabelas "Ver os valores" do Dashboard. */
+.detalhes-dados .tabela-dados td {
+  white-space: nowrap;
+}
+
+/* V14: regras dos alertas com folga da borda. */
+.lista-regras li {
+  padding: 8px 12px;
+}
+
+/* V9: no PC, nome, perfil e Sair numa faixa só, e os links contam com ela, para o Sair
+   aparecer sem rolar o menu em 1280×800. */
+@media (min-width: 1024px) {
+  .menu-usuario {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+    padding: 8px 20px;
+  }
+
+  .menu-usuario-nome,
+  .menu-usuario-perfil {
+    grid-column: 1;
+  }
+
+  .botao-sair {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 0;
+  }
+
+  .menu-link {
+    min-height: clamp(30px, calc((100vh - 236px) / 17), 44px);
+    min-height: clamp(30px, calc((100dvh - 236px) / 17), 44px);
+  }
+}
+
+/* Mesmo cuidado dentro do bloco (inclusive o que abre e fecha): a tabela rola no quadro. */
+.bloco {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bloco-recolhivel::details-content {
+  min-width: 0;
+}
+
+/* Etiqueta dentro de célula numérica (Status no Financeiro) com a fonte de texto, como nas outras. */
+.tabela-dados td .etiqueta {
+  font-family: var(--fonte-texto);
+}
+
+/* Título da coluna de texto longo (Descrição, O que) à esquerda, como o texto embaixo dele. */
+:is(.tabela-animais, .tabela-dados, .tabela-financeiro) thead th.col-esq {
+  text-align: left;
 }

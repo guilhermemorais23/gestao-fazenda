@@ -47,7 +47,8 @@ export default function LinhasFinanceiras({ barras, agrupamento }: Props) {
           return (
             <g key={v}>
               <line x1={AREA.esquerda} x2={AREA.largura - AREA.direita} y1={y} y2={y} className={v === 0 ? "grafico-eixo" : "grafico-grade"} />
-              <text x={AREA.esquerda - 6} y={y + 4} textAnchor="end" className="grafico-eixo-texto">
+              {/* Valor do eixo um pouco acima da linha e afastado: o "R$ 0" não encosta na primeira data. */}
+              <text x={AREA.esquerda - 10} y={v === 0 ? y - 2 : y + 4} textAnchor="end" className="grafico-eixo-texto">
                 {moedaCompacta(v)}
               </text>
             </g>
@@ -62,7 +63,7 @@ export default function LinhasFinanceiras({ barras, agrupamento }: Props) {
             <circle cx={despesas[i].x} cy={despesas[i].y} r={3.5} className="marca-serie-2 ponto-serie" />
             <circle cx={receitas[i].x} cy={receitas[i].y} r={3.5} className="marca-serie-1 ponto-serie" />
             {i % pulo === (barras.length - 1) % pulo ? (
-              <text x={receitas[i].x} y={AREA.altura - 8} textAnchor="middle" className="grafico-eixo-texto">
+              <text x={i === 0 ? receitas[i].x - 4 : receitas[i].x} y={AREA.altura - 8} textAnchor={i === 0 ? "start" : "middle"} className="grafico-eixo-texto">
                 {rotuloCurto(b, agrupamento)}
               </text>
             ) : null}
@@ -76,8 +77,8 @@ export default function LinhasFinanceiras({ barras, agrupamento }: Props) {
           <thead>
             <tr>
               <th scope="col">{agrupamento === "semana" ? "Semana" : "Mês"}</th>
-              <th scope="col">Receitas</th>
-              <th scope="col">Despesas</th>
+              <th scope="col" className="col-num">Receitas</th>
+              <th scope="col" className="col-num">Despesas</th>
             </tr>
           </thead>
           <tbody>

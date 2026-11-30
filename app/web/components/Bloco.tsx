@@ -1,8 +1,36 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import Recolhivel from "./Recolhivel";
 
-type Props = { titulo: string; descricao: string; nota?: string; children: ReactNode };
+/** verMais: link no fim do painel para a página do assunto, com todas as informações. */
+type Props = { titulo: string; descricao: string; nota?: string; recolhivel?: boolean; verMais?: { href: string; rotulo: string }; children: ReactNode };
 
-export default function Bloco({ titulo, descricao, nota, children }: Props) {
+export default function Bloco({ titulo, descricao, nota, recolhivel = false, verMais, children }: Props) {
+  const link = verMais ? (
+    <p className="bloco-ver-mais">
+      <Link href={verMais.href} className="link-acao">
+        {verMais.rotulo} →
+      </Link>
+    </p>
+  ) : null;
+  // Recolhível (Dashboard simples): fechado, vira um botão com o título; abre ao tocar.
+  if (recolhivel) {
+    return (
+      <Recolhivel
+        className="bloco bloco-recolhivel bloco-botao"
+        resumo={
+          <>
+            <h3>{titulo}</h3>
+            <span className="bloco-descricao">{descricao}</span>
+          </>
+        }
+      >
+        {nota ? <p className="bloco-nota">{nota}</p> : null}
+        {children}
+        {link}
+      </Recolhivel>
+    );
+  }
   return (
     <section className="bloco">
       <header className="bloco-cabecalho">
@@ -11,6 +39,7 @@ export default function Bloco({ titulo, descricao, nota, children }: Props) {
       </header>
       {nota ? <p className="bloco-nota">{nota}</p> : null}
       {children}
+      {link}
     </section>
   );
 }

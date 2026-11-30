@@ -56,8 +56,8 @@ export default function Linha({ series, janela }: Props) {
           <thead>
             <tr>
               <th scope="col">Mês</th>
-              <th scope="col">Peso médio</th>
-              <th scope="col">Pesagens</th>
+              <th scope="col" className="col-num">Peso médio</th>
+              <th scope="col" className="col-num">Pesagens</th>
             </tr>
           </thead>
           {series.map((s) => (

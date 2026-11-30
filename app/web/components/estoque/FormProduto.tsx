@@ -9,6 +9,9 @@ import { SEM_RESPOSTA, enviarJson } from "../../lib/envio.ts";
 import { CAMPOS_FORM_PRODUTO, LIMITES_TEXTO_ESTOQUE, corpoDoProduto, hrefProduto, qtd, valoresIniciaisProduto } from "../../lib/estoque.ts";
 import type { CampoProduto, ProdutoParaForm, ValoresProduto } from "../../lib/estoque.ts";
 import type { OpcoesEstoque } from "../../lib/tipos.ts";
+import SelectCategoria from "../form/SelectCategoria";
+import { juntarCategorias } from "../../lib/categorias.ts";
+
 import { AcoesForm, Campo, Leitura, ResumoErros, useEnvio } from "../form/Campos";
 
 type Props = {
@@ -35,6 +38,7 @@ export default function FormProduto({ modo, opcoes, produto }: Props) {
   const [valores, setValores] = useState<ValoresProduto>(() => valoresIniciaisProduto(produto));
   const envio = useEnvio();
   const { erroDe, ligar, enviando } = envio;
+  const [novasCat, setNovasCat] = useState<{ valor: string; rotulo: string }[]>([]);
 
   const unidadeFixa = !criar && produto !== null && produto.temMovimentacao;
   const inteira = opcoes.unidades.find((u) => u.valor === valores.unidade)?.inteira ?? false;
@@ -89,14 +93,15 @@ export default function FormProduto({ modo, opcoes, produto }: Props) {
             <input {...ligado("nome", true)} type="text" autoComplete="off" maxLength={LIMITES_TEXTO_ESTOQUE.nome} aria-required="true" placeholder="Ex.: Ração engorda" />
           </Campo>
           <Campo campo="categoria" rotulo="Categoria" obrigatorio erro={erroDe("categoria")}>
-            <select {...ligado("categoria")} aria-required="true">
-              <option value="">Escolha</option>
-              {opcoes.categorias.map((c) => (
-                <option key={c.valor} value={c.valor}>
-                  {c.rotulo}
-                </option>
-              ))}
-            </select>
+            <SelectCategoria
+              selectProps={{ ...ligado("categoria"), "aria-required": true }}
+              opcoes={juntarCategorias(opcoes.categorias, novasCat)}
+              contexto="produto"
+              onCriada={(c) => {
+                setNovasCat((n) => juntarCategorias(n, [c]));
+                mudar("categoria", c.valor);
+              }}
+            />
           </Campo>
           {unidadeFixa ? (
             <Leitura rotulo="Unidade" valor={valores.unidade} motivo="O produto já tem movimentação: a unidade não muda." />

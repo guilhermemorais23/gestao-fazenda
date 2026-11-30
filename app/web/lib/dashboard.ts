@@ -28,6 +28,9 @@ export const CARDS: Card[] = [
   { chave: "resultado", titulo: "Resultado simplificado", dica: "Receitas menos despesas do período." },
 ];
 
+/** Dashboard simples: só estes 4 cards aparecem de cara; os outros ficam em "Ver mais números". */
+export const CARDS_PRINCIPAIS: readonly Card["chave"][] = ["animaisAtivos", "pesoMedio", "estoque", "resultado"];
+
 export const BLOCOS: Bloco[] = [
   { titulo: "Rebanho por espécie", descricao: "Animais ativos de cada espécie." },
   { titulo: "Peso e evolução", descricao: "Evolução do peso médio mês a mês (não muda com o filtro de período)." },
@@ -90,3 +93,13 @@ export function valoresDosCards(d: Dashboard | null): Record<ChaveCard, ValorCar
     },
   };
 }
+
+/** "Ver mais" no fim de cada painel do Dashboard: a página com todas as informações do assunto. */
+export const VER_MAIS_DOS_BLOCOS: Record<string, { href: string; rotulo: string }> = {
+  "Rebanho por espécie": { href: "/animais", rotulo: "Ver mais em Animais" },
+  "Peso e evolução": { href: "/pesagens", rotulo: "Ver mais em Pesagens" },
+  "Movimentação financeira": { href: "/financeiro", rotulo: "Ver mais no Financeiro" },
+  "Estoque crítico": { href: "/estoque", rotulo: "Ver mais no Estoque" },
+  "Agenda e alertas": { href: "/alertas", rotulo: "Ver mais em Alertas" },
+  "Atividades recentes": { href: "/manejo/atividades", rotulo: "Ver mais em Atividades" },
+};

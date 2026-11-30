@@ -174,7 +174,7 @@ export function camposDaApi(campos: Record<string, string>): Record<string, stri
 }
 
 export function categoriasDoSexo(categorias: readonly CategoriaOpcao[], sexo: Sexo | ""): CategoriaOpcao[] {
-  return sexo ? categorias.filter((c) => c.sexo === sexo) : [...categorias];
+  return sexo ? categorias.filter((c) => c.sexo === null || c.sexo === sexo) : [...categorias];
 }
 
 export function hrefEntrada(id: number): string {

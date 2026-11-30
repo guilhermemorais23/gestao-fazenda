@@ -6,6 +6,7 @@ import { data, moeda, numero } from "../../../lib/formato.ts";
 import { hrefManejo, hrefNovoManejo } from "../../../lib/manejo.ts";
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import FiltrosUrl from "../../../components/FiltrosUrl";
+import BotaoVoltar from "../../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Sanidade — Fazenda Horizonte" };
 
@@ -20,6 +21,7 @@ export default async function Sanidade({ searchParams }: { searchParams: Promise
   const lista = await buscarManejos(tipo || null);
   return (
     <div className="pagina pagina-lotes">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-linha">
           <div className="cabecalho-titulo">

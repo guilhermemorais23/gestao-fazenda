@@ -156,9 +156,9 @@ export default async function DetalheDoProduto({ params, searchParams }: Props) 
                 <tr>
                   <th scope="col">Data</th>
                   <th scope="col">Tipo</th>
-                  <th scope="col">Quantidade</th>
-                  <th scope="col">Saldo depois</th>
-                  <th scope="col">Custo</th>
+                  <th scope="col" className="col-num">Quantidade</th>
+                  <th scope="col" className="col-num">Saldo depois</th>
+                  <th scope="col" className="col-num">Custo</th>
                   <th scope="col">Detalhe</th>
                 </tr>
               </thead>

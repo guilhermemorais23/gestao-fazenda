@@ -7,6 +7,7 @@ import type { ParametrosUrl } from "../../lib/filtros.ts";
 import { ROTULO_STATUS_ALERTA, acoesDoAlerta, lerFiltrosAlertas } from "../../lib/manejo.ts";
 import FiltrosUrl from "../../components/FiltrosUrl";
 import BotaoAcao from "../../components/BotaoAcao";
+import BotaoVoltar from "../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Alertas — Fazenda Horizonte" };
 
@@ -19,6 +20,7 @@ export default async function Alertas({ searchParams }: { searchParams: Promise<
   const lista = await buscarAlertas(f.status === "abertos" ? null : f.status, f.tipo);
   return (
     <div className="pagina pagina-lotes">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-titulo">
           <h1>Alertas</h1>
@@ -37,7 +39,7 @@ export default async function Alertas({ searchParams }: { searchParams: Promise<
                 valor: f.status,
                 padrao: "abertos",
                 opcoes: [
-                  { valor: "abertos", rotulo: "Abertos (novos e vistos)" },
+                  { valor: "abertos", rotulo: "Abertos" },
                   { valor: "novo", rotulo: "Novos" },
                   { valor: "visto", rotulo: "Vistos" },
                   { valor: "resolvido", rotulo: "Resolvidos" },
@@ -55,7 +57,7 @@ export default async function Alertas({ searchParams }: { searchParams: Promise<
         </p>
       ) : (
         <>
-          <section className="grade-cards" aria-label="Resumo dos alertas">
+          <section className="grade-cards grade-contagem" aria-label="Resumo dos alertas">
             {(["novo", "visto", "resolvido"] as const).map((s) => (
               <div className="card" key={s}>
                 <h3>{ROTULO_STATUS_ALERTA[s]}s</h3>

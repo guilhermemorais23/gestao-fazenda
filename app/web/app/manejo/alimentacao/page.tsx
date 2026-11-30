@@ -8,6 +8,7 @@ import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import { data, moeda, numero } from "../../../lib/formato.ts";
 import { hrefLote } from "../../../lib/lotes.ts";
 import Filtros from "../../../components/Filtros";
+import BotaoVoltar from "../../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Alimentação — Fazenda Horizonte" };
 
@@ -22,6 +23,7 @@ export default async function Alimentacao({ searchParams }: { searchParams: Prom
 
   return (
     <div className="pagina pagina-animais">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-linha">
           <div className="cabecalho-titulo">
@@ -77,8 +79,8 @@ export default async function Alimentacao({ searchParams }: { searchParams: Prom
                     <tr>
                       <th scope="col">Lote</th>
                       <th scope="col">Produtos</th>
-                      <th scope="col">Fornecimentos</th>
-                      <th scope="col">Custo</th>
+                      <th scope="col" className="col-num">Fornecimentos</th>
+                      <th scope="col" className="col-num">Custo</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -112,10 +114,10 @@ export default async function Alimentacao({ searchParams }: { searchParams: Prom
                       <th scope="col">Data</th>
                       <th scope="col">Lote</th>
                       <th scope="col">Produto</th>
-                      <th scope="col">Quantidade</th>
-                      <th scope="col">Custo</th>
-                      <th scope="col">Animais</th>
-                      <th scope="col">Por cabeça</th>
+                      <th scope="col" className="col-num">Quantidade</th>
+                      <th scope="col" className="col-num">Custo</th>
+                      <th scope="col" className="col-num">Animais</th>
+                      <th scope="col" className="col-num">Por cabeça</th>
                       <th scope="col">Responsável</th>
                     </tr>
                   </thead>

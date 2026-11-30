@@ -7,6 +7,10 @@ import type { ParametrosUrl } from "../../lib/filtros.ts";
 import { data, kg, numero } from "../../lib/formato.ts";
 import { hrefPesarLote, hrefRegistrarPesagem, rotuloTipoPesagem } from "../../lib/pesagens.ts";
 import Filtros from "../../components/Filtros";
+import Paginacao from "../../components/Paginacao";
+import Recolhivel from "../../components/Recolhivel";
+import { lerPaginaUrl } from "../../lib/paginacao.ts";
+import BotaoVoltar from "../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Pesagens — Fazenda Horizonte" };
 
@@ -16,11 +20,23 @@ export default async function Pesagens({ searchParams }: { searchParams: Promise
   const params = await searchParams;
   const opcoes = await buscarOpcoesPesagens();
   const filtros = lerFiltros(params, opcoes ? opcoes.lotes.map((l) => l.id) : null);
-  const lista = opcoes ? await buscarPesagens(filtros) : null;
+  const lista = opcoes ? await buscarPesagens(filtros, lerPaginaUrl(params.pagina)) : null;
+  // A API já devolve só a página pedida; aqui só monta o "Mostrando 1–20 de N".
+  const pagina = lista
+    ? {
+        itens: lista.itens,
+        pagina: lista.pagina,
+        paginas: lista.paginas,
+        total: lista.total,
+        inicio: lista.total ? (lista.pagina - 1) * lista.porPagina + 1 : 0,
+        fim: (lista.pagina - 1) * lista.porPagina + lista.itens.length,
+      }
+    : null;
   const lotesParaPesar = (opcoes?.lotes ?? []).filter((l) => l.animais > 0 && (filtros.especie === null || l.especie === filtros.especie));
 
   return (
     <div className="pagina pagina-animais">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-linha">
           <div className="cabecalho-titulo">
@@ -74,13 +90,7 @@ export default async function Pesagens({ searchParams }: { searchParams: Promise
             </div>
           </section>
 
-          <section className="bloco" aria-labelledby="t-lista">
-            <h2 id="t-lista">Pesagens do período ({numero(lista.total)})</h2>
-            {lista.truncado ? (
-              <p className="aviso aviso-suave" role="status">
-                Mostrando as {numero(lista.itens.length)} mais recentes. Use os filtros para ver menos.
-              </p>
-            ) : null}
+          <Recolhivel className="bloco bloco-recolhivel" aberto resumo={<h2 id="t-lista">Pesagens do período ({numero(lista.total)})</h2>}>
             {lista.itens.length === 0 ? (
               <p className="lista-vazia">Nenhuma pesagem com esses filtros.</p>
             ) : (
@@ -92,9 +102,9 @@ export default async function Pesagens({ searchParams }: { searchParams: Promise
                       <th scope="col">Data</th>
                       <th scope="col">Animal</th>
                       <th scope="col">Lote</th>
-                      <th scope="col">Peso</th>
+                      <th scope="col" className="col-num">Peso</th>
                       <th scope="col">Tipo</th>
-                      <th scope="col">GMD</th>
+                      <th scope="col" className="col-num">GMD</th>
                       <th scope="col">Situação</th>
                     </tr>
                   </thead>
@@ -128,8 +138,9 @@ export default async function Pesagens({ searchParams }: { searchParams: Promise
                 </table>
               </div>
             )}
+            {pagina ? <Paginacao p={pagina} base="/pesagens" params={params} /> : null}
             <p className="bloco-descricao">GMD = (peso − peso anterior válido) ÷ dias entre as pesagens. A pesagem anulada não entra no GMD nem no peso médio.</p>
-          </section>
+          </Recolhivel>
 
           <section className="bloco" aria-labelledby="pesar-lote" id="pesar-lote-bloco">
             <h2 id="pesar-lote" tabIndex={-1}>

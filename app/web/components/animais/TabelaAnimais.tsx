@@ -17,7 +17,7 @@ function Peso({ a }: { a: AnimalDaLista }) {
   return (
     <>
       <span className="valor-dado">{kg(a.pesoAtualKg)}</span>
-      {a.dataUltimaPesagem ? <span className="texto-suave texto-pequeno"> em {data(a.dataUltimaPesagem)}</span> : null}
+      {a.dataUltimaPesagem ? <span className="texto-suave texto-pequeno peso-data"> em {data(a.dataUltimaPesagem)}</span> : null}
     </>
   );
 }

@@ -142,7 +142,8 @@ CREATE TABLE fornecedores (
   contato     TEXT CHECK (contato IS NULL OR length(contato) BETWEEN 1 AND 60),
   telefone    TEXT CHECK (telefone IS NULL OR length(telefone) BETWEEN 1 AND 20),
   email       TEXT CHECK (email IS NULL OR length(email) BETWEEN 3 AND 100),
-  categoria   TEXT NOT NULL CHECK (categoria IN ('animais', 'racao_insumos', 'medicamentos', 'servicos', 'combustivel', 'manutencao', 'outros')),
+  -- Fixas em regras-financeiro.mjs (CATEGORIAS_FORNECEDOR) + as criadas em categorias_extras; a API confere.
+  categoria   TEXT NOT NULL CHECK (length(categoria) BETWEEN 1 AND 30),
   observacoes TEXT CHECK (observacoes IS NULL OR length(observacoes) <= 500),
   status      TEXT NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'inativo'))
 );
@@ -213,6 +214,8 @@ CREATE TABLE pesagens (
   CHECK ((anulada_em IS NULL) = (anulada_motivo IS NULL) AND (anulada_em IS NULL) = (anulada_por IS NULL))
 );
 CREATE INDEX pesagens_animal_data ON pesagens (animal_id, data);
+-- Lista de pesagens paginada: período + "mais nova primeiro" sem varrer a tabela inteira.
+CREATE INDEX pesagens_data ON pesagens (data, id);
 -- Uma pesagem válida por animal por dia (regra 29.4); a anulada libera o dia.
 CREATE UNIQUE INDEX pesagens_uma_por_dia ON pesagens (animal_id, data) WHERE anulada_em IS NULL;
 
@@ -221,7 +224,8 @@ CREATE UNIQUE INDEX pesagens_uma_por_dia ON pesagens (animal_id, data) WHERE anu
 CREATE TABLE produtos (
   id             INTEGER PRIMARY KEY,
   nome           TEXT NOT NULL UNIQUE CHECK (length(nome) BETWEEN 1 AND 60),
-  categoria      TEXT NOT NULL CHECK (categoria IN ('racao', 'suplemento', 'sal_mineral', 'milho', 'silagem', 'ingrediente', 'medicamento_vacina', 'outro')),
+  -- Fixas em regras.mjs (CATEGORIAS_PRODUTO) + as criadas em categorias_extras; a API confere.
+  categoria      TEXT NOT NULL CHECK (length(categoria) BETWEEN 1 AND 30),
   unidade        TEXT NOT NULL CHECK (unidade IN ('kg', 'litro', 'unidade')),
   estoque_minimo REAL NOT NULL CHECK (estoque_minimo >= 0),
   status         TEXT NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'inativo')),
@@ -405,7 +409,7 @@ CREATE TABLE auditoria (
   data_hora   TEXT    NOT NULL,
   usuario     TEXT    NOT NULL,
   acao        TEXT    NOT NULL CHECK (acao IN ('criado', 'editado', 'anulado')),
-  entidade    TEXT    NOT NULL CHECK (entidade IN ('animal', 'lote', 'local', 'entrada', 'pesagem', 'produto', 'lancamento', 'venda', 'fornecedor', 'manejo', 'reproducao', 'funcionario', 'tarefa', 'ponto', 'alerta', 'usuario')),
+  entidade    TEXT    NOT NULL CHECK (entidade IN ('animal', 'lote', 'local', 'entrada', 'pesagem', 'produto', 'lancamento', 'venda', 'fornecedor', 'manejo', 'reproducao', 'funcionario', 'tarefa', 'ponto', 'alerta', 'usuario', 'categoria')),
   registro_id INTEGER NOT NULL,
   mudancas    TEXT    NOT NULL CHECK (json_valid(mudancas))
 );
@@ -428,3 +432,14 @@ CREATE TABLE movimentacoes_animal (
   CHECK (lote_origem_id IS NOT lote_destino_id OR local_origem_id IS NOT local_destino_id)
 );
 CREATE INDEX movimentacoes_animal_data ON movimentacoes_animal (animal_id, data, id);
+
+-- "+ Nova categoria": categorias criadas pelo usuário além das fixas (categorias.mjs).
+CREATE TABLE categorias_extras (
+  id         INTEGER PRIMARY KEY,
+  contexto   TEXT NOT NULL CHECK (contexto IN ('animal', 'produto', 'fornecedor', 'receita', 'despesa')),
+  especie    TEXT CHECK ((contexto = 'animal' AND especie IN ('bovino', 'ovino', 'equino')) OR (contexto <> 'animal' AND especie IS NULL)),
+  rotulo     TEXT NOT NULL CHECK (length(rotulo) BETWEEN 2 AND 30),
+  criado_em  TEXT NOT NULL,
+  usuario    TEXT NOT NULL
+);
+CREATE UNIQUE INDEX categorias_extras_unica ON categorias_extras (contexto, COALESCE(especie, ''), lower(rotulo));

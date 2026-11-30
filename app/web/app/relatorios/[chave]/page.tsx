@@ -56,6 +56,7 @@ export default async function UmRelatorio({ params, searchParams }: { params: Pr
         {rel.periodo ? <FiltrosUrl base={`/relatorios/${rel.chave}`} campos={[{ nome: "periodo", rotulo: "Período", valor: periodo, padrao: "90", opcoes: PERIODOS_RELATORIO }]} /> : null}
       </header>
       <p className="resumo-relatorio">{[`${rel.linhas.length} ${rel.linhas.length === 1 ? "linha" : "linhas"}`, ...rel.resumo].join(" · ")}</p>
+      {rel.linhas.length > 0 && rel.colunas.length > 3 ? <p className="dica-rolagem so-estreito">Arraste a tabela para o lado para ver todas as colunas →</p> : null}
       {rel.linhas.length === 0 ? (
         <p className="lista-vazia">Nada no período.</p>
       ) : (

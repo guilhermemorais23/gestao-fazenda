@@ -1,4 +1,5 @@
 import { numero } from "../../lib/formato.ts";
+import { rebanhoVisivel } from "../../lib/painel.ts";
 
 // Acerto da demo: o rebanho por espécie vira números com a fatia de cada espécie (sem gráfico
 // de barras; a regra do projeto é gráfico só de linha).
@@ -7,7 +8,7 @@ export default function ListaRebanho({ itens }: { itens: { rotulo: string; quant
   if (total === 0) return <p className="lista-vazia">Nenhum animal ativo com esses filtros.</p>;
   return (
     <ul className="lista-rebanho">
-      {itens.map((i) => (
+      {rebanhoVisivel(itens).map((i) => (
         <li key={i.rotulo}>
           <span className="rebanho-rotulo">{i.rotulo}</span>
           <span className="rebanho-num">{numero(i.quantidade)}</span>

@@ -355,11 +355,11 @@ function Pesagens({ f }: { f: FichaAnimal }) {
               <thead>
                 <tr>
                   <th scope="col">Data</th>
-                  <th scope="col">Peso</th>
+                  <th scope="col" className="col-num">Peso</th>
                   <th scope="col">Tipo</th>
-                  <th scope="col">Dias</th>
-                  <th scope="col">Ganho</th>
-                  <th scope="col">GMD</th>
+                  <th scope="col" className="col-num">Dias</th>
+                  <th scope="col" className="col-num">Ganho</th>
+                  <th scope="col" className="col-num">GMD</th>
                   <th scope="col">Situação</th>
                 </tr>
               </thead>

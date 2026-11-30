@@ -6,6 +6,7 @@ import { avisoLocalSalvo, ocupacao, ocupacaoLonga, rotuloTipoLocal } from "../..
 import { hrefLote } from "../../lib/lotes.ts";
 import type { LocalDaLista } from "../../lib/tipos.ts";
 import { EtiquetaCapacidade, EtiquetaLocal } from "../../components/lotes/EtiquetaLote";
+import BotaoVoltar from "../../components/BotaoVoltar";
 
 export const metadata: Metadata = { title: "Locais — Fazenda Horizonte" };
 
@@ -56,6 +57,7 @@ export default async function Locais({ searchParams }: { searchParams: Promise<P
 
   return (
     <div className="pagina pagina-locais">
+      <BotaoVoltar />
       <header className="cabecalho">
         <div className="cabecalho-linha">
           <div className="cabecalho-titulo">

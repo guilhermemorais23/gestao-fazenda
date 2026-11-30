@@ -2,6 +2,7 @@
 // saldo no tempo, custo médio móvel (D1) e custo de alimentação do lote e do animal (D3).
 // O saldo nunca é guardado: sai das movimentações. A compra lança UMA despesa (spec 13.4); o
 // consumo não lança nada, o custo dele vai para o lote. Toda consulta é parametrizada.
+import { categoriasProdutoComExtras } from "./categorias.mjs";
 import {
   CATEGORIAS_PRODUTO,
   LIMITES_ESTOQUE,
@@ -70,7 +71,7 @@ function item(s) {
     id: p.id,
     nome: p.nome,
     categoria: p.categoria,
-    categoriaRotulo: ROTULO_CATEGORIA[p.categoria],
+    categoriaRotulo: (ROTULO_CATEGORIA[p.categoria] ?? p.categoria),
     unidade: p.unidade,
     estoqueMinimo: p.estoque_minimo,
     saldo: umaCasa(s.saldoDecimos),
@@ -190,7 +191,7 @@ export function opcoesEstoque(db, hoje) {
     .map((l) => ({ id: l.id, nome: l.nome, especie: l.especie, dataFormacao: l.data_formacao, animais: l.n }));
   return {
     hoje,
-    categorias: CATEGORIAS_PRODUTO.map((c) => ({ ...c })),
+    categorias: categoriasProdutoComExtras(db),
     unidades: UNIDADES.map((u) => ({ ...u })),
     status: STATUS_PRODUTO.map((s) => ({ ...s })),
     produtos: situacoes(db)
@@ -256,6 +257,7 @@ const forma = (r) => ({
 function contextoProduto(db, modo, atual = null) {
   const s = atual ? situacoes(db, atual.id)[0] : null;
   return {
+    categorias: categoriasProdutoComExtras(db),
     modo,
     atual,
     nomeEmUso: (nome, excetoId) =>

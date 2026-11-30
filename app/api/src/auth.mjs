@@ -97,7 +97,7 @@ const SO_ADMIN = [
   /^\/api\/relatorios\/(financeiro|custos)(\.csv)?$/,
 ];
 // Campo não grava nestes (pode ler).
-const ESCRITA_ADMIN = [/^\/api\/animais$/, /^\/api\/animais\/[^/]+$/, /^\/api\/entradas(\/|$)/, /^\/api\/lotes$/, /^\/api\/lotes\/\d+$/, /^\/api\/locais(\/|$)/, /^\/api\/estoque\/(entradas|produtos)(\/|$)/];
+const ESCRITA_ADMIN = [/^\/api\/animais$/, /^\/api\/animais\/[^/]+$/, /^\/api\/entradas(\/|$)/, /^\/api\/lotes$/, /^\/api\/lotes\/\d+$/, /^\/api\/locais(\/|$)/, /^\/api\/estoque\/(entradas|produtos)(\/|$)/, /^\/api\/categorias(\/|$)/];
 
 // O Express casa rota sem diferenciar maiúsculas, aceita barra no fim e decodifica %XX:
 // a checagem compara o caminho na mesma forma ("/api/Financeiro/" = "/api/financeiro").
