@@ -93,3 +93,13 @@ export function valoresDosCards(d: Dashboard | null): Record<ChaveCard, ValorCar
     },
   };
 }
+
+/** "Ver mais" no fim de cada painel do Dashboard: a página com todas as informações do assunto. */
+export const VER_MAIS_DOS_BLOCOS: Record<string, { href: string; rotulo: string }> = {
+  "Rebanho por espécie": { href: "/animais", rotulo: "Ver mais em Animais" },
+  "Peso e evolução": { href: "/pesagens", rotulo: "Ver mais em Pesagens" },
+  "Movimentação financeira": { href: "/financeiro", rotulo: "Ver mais no Financeiro" },
+  "Estoque crítico": { href: "/estoque", rotulo: "Ver mais no Estoque" },
+  "Agenda e alertas": { href: "/alertas", rotulo: "Ver mais em Alertas" },
+  "Atividades recentes": { href: "/manejo/atividades", rotulo: "Ver mais em Atividades" },
+};

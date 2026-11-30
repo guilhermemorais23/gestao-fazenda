@@ -136,3 +136,8 @@ test("dashboard simples: 4 cards principais de cara, os outros em Ver mais núme
   assert.deepEqual([...CARDS_PRINCIPAIS], ["animaisAtivos", "pesoMedio", "estoque", "resultado"]);
   for (const c of CARDS_PRINCIPAIS) assert.ok(CARDS.some((x) => x.chave === c), c);
 });
+
+test("cada painel do Dashboard tem Ver mais para a página do assunto", async () => {
+  const { VER_MAIS_DOS_BLOCOS } = await import("../lib/dashboard.ts");
+  for (const b of BLOCOS) assert.ok(VER_MAIS_DOS_BLOCOS[b.titulo]?.href.startsWith("/"), b.titulo);
+});

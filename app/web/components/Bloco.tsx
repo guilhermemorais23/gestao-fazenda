@@ -1,9 +1,18 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import Recolhivel from "./Recolhivel";
 
-type Props = { titulo: string; descricao: string; nota?: string; recolhivel?: boolean; children: ReactNode };
+/** verMais: link no fim do painel para a página do assunto, com todas as informações. */
+type Props = { titulo: string; descricao: string; nota?: string; recolhivel?: boolean; verMais?: { href: string; rotulo: string }; children: ReactNode };
 
-export default function Bloco({ titulo, descricao, nota, recolhivel = false, children }: Props) {
+export default function Bloco({ titulo, descricao, nota, recolhivel = false, verMais, children }: Props) {
+  const link = verMais ? (
+    <p className="bloco-ver-mais">
+      <Link href={verMais.href} className="link-acao">
+        {verMais.rotulo} →
+      </Link>
+    </p>
+  ) : null;
   // Recolhível (Dashboard simples): fechado, vira um botão com o título; abre ao tocar.
   if (recolhivel) {
     return (
@@ -18,6 +27,7 @@ export default function Bloco({ titulo, descricao, nota, recolhivel = false, chi
       >
         {nota ? <p className="bloco-nota">{nota}</p> : null}
         {children}
+        {link}
       </Recolhivel>
     );
   }
@@ -29,6 +39,7 @@ export default function Bloco({ titulo, descricao, nota, recolhivel = false, chi
       </header>
       {nota ? <p className="bloco-nota">{nota}</p> : null}
       {children}
+      {link}
     </section>
   );
 }

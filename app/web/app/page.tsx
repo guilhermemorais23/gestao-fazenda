@@ -1,4 +1,4 @@
-import { BLOCOS, CARDS, CARDS_PRINCIPAIS, dicaDoCard, valoresDosCards } from "../lib/dashboard.ts";
+import { BLOCOS, CARDS, CARDS_PRINCIPAIS, VER_MAIS_DOS_BLOCOS, dicaDoCard, valoresDosCards } from "../lib/dashboard.ts";
 import { buscarDashboard, buscarFiltros } from "../lib/api.ts";
 import { lerFiltros } from "../lib/filtros.ts";
 import type { ParametrosUrl } from "../lib/filtros.ts";
@@ -89,7 +89,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
         </h2>
         <p className="texto-suave dica-paineis">Toque em um assunto para abrir.</p>
         <div className="grade-blocos grade-blocos-simples">
-          <Bloco recolhivel {...rebanho}>
+          <Bloco recolhivel verMais={VER_MAIS_DOS_BLOCOS[rebanho.titulo]} {...rebanho}>
             {d ? (
               <ListaRebanho itens={d.blocos.rebanho} />
             ) : (
@@ -99,6 +99,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
 
           <Bloco
             recolhivel
+            verMais={VER_MAIS_DOS_BLOCOS[peso.titulo]}
             {...peso}
             descricao={d?.blocos.peso.janela ? descricaoDoPeso(d.blocos.peso.janela.meses) : peso.descricao}
             nota={d ? notaDoPeso(d.blocos.peso.minimoPesagens) : undefined}
@@ -112,7 +113,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
             )}
           </Bloco>
 
-          <Bloco recolhivel {...financeiro} nota={d?.blocos.financeiro.fazendaToda ? AVISO_FAZENDA_TODA : undefined}>
+          <Bloco recolhivel verMais={VER_MAIS_DOS_BLOCOS[financeiro.titulo]} {...financeiro} nota={d?.blocos.financeiro.fazendaToda ? AVISO_FAZENDA_TODA : undefined}>
             {d ? (
               <LinhasFinanceiras barras={d.blocos.financeiro.barras} agrupamento={d.blocos.financeiro.agrupamento} />
             ) : (
@@ -120,13 +121,13 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
             )}
           </Bloco>
 
-          <Bloco recolhivel {...estoque} nota={d?.cards.estoque.fazendaToda ? AVISO_FAZENDA_TODA : undefined}>
+          <Bloco recolhivel verMais={VER_MAIS_DOS_BLOCOS[estoque.titulo]} {...estoque} nota={d?.cards.estoque.fazendaToda ? AVISO_FAZENDA_TODA : undefined}>
             {d ? <ListaEstoque itens={d.blocos.estoqueCritico} /> : <SemDados texto={SEM_API} />}
           </Bloco>
 
-          <Bloco recolhivel {...alertas}>{d ? <ListaAlertas itens={d.blocos.alertas} /> : <SemDados texto={SEM_API} />}</Bloco>
+          <Bloco recolhivel verMais={VER_MAIS_DOS_BLOCOS[alertas.titulo]} {...alertas}>{d ? <ListaAlertas itens={d.blocos.alertas} /> : <SemDados texto={SEM_API} />}</Bloco>
 
-          <Bloco recolhivel {...atividades}>
+          <Bloco recolhivel verMais={VER_MAIS_DOS_BLOCOS[atividades.titulo]} {...atividades}>
             {d ? <ListaAtividades itens={d.blocos.atividades} /> : <SemDados texto={SEM_API} />}
           </Bloco>
         </div>

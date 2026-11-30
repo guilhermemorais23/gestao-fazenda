@@ -2946,3 +2946,11 @@ tr[data-anulada] th {
 .dica-paineis {
   margin: 0 0 10px;
 }
+
+/* "Ver mais →" no fim de cada painel do Dashboard. */
+.bloco-ver-mais {
+  margin: 4px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--grade);
+  text-align: right;
+}
