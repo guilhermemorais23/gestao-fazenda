@@ -676,6 +676,21 @@ export type OpcoesFinanceiro = {
 
 export type DetalheLancamento = { lancamento: Lancamento; auditoria: RegistroAuditoria[] };
 
+/** GET /api/financeiro/painel (visual novo): variação, 6 meses, últimas e contas a vencer. */
+export type LancamentoCurto = Pick<Lancamento, "id" | "tipo" | "categoria" | "descricao" | "valorCentavos" | "dataCompetencia" | "status">;
+export type PainelFinanceiro = {
+  hoje: string;
+  periodo: { dias: number | null; inicio: string; fim: string; todos: boolean };
+  atual: { receitasCentavos: number; despesasCentavos: number; resultadoCentavos: number };
+  anterior: { inicio: string; fim: string; receitasCentavos: number; despesasCentavos: number; resultadoCentavos: number } | null;
+  variacao: { receitasPct: number | null; despesasPct: number | null; resultadoPct: number | null };
+  meses: { inicio: string; fim: string; pontos: { mes: string; receitasCentavos: number; despesasCentavos: number }[] };
+  ultimas: LancamentoCurto[];
+  aVencer: { total: number; itens: (LancamentoCurto & { dias: number })[] };
+  /** O banco não guarda vencimento: a data de competência faz o papel dele. */
+  vencimentoPor: "data_competencia";
+};
+
 export type CustoConsolidadoAnimal = {
   estimado: true;
   aquisicaoCentavos: number;
@@ -711,21 +726,6 @@ export type Venda = {
   observacoes: string | null;
   modoPreco: "total" | "cabeca" | "kg";
   modoPrecoRotulo: string;
-/** GET /api/financeiro/painel (visual novo): variação, 6 meses, últimas e contas a vencer. */
-export type LancamentoCurto = Pick<Lancamento, "id" | "tipo" | "categoria" | "descricao" | "valorCentavos" | "dataCompetencia" | "status">;
-export type PainelFinanceiro = {
-  hoje: string;
-  periodo: { dias: number | null; inicio: string; fim: string; todos: boolean };
-  atual: { receitasCentavos: number; despesasCentavos: number; resultadoCentavos: number };
-  anterior: { inicio: string; fim: string; receitasCentavos: number; despesasCentavos: number; resultadoCentavos: number } | null;
-  variacao: { receitasPct: number | null; despesasPct: number | null; resultadoPct: number | null };
-  meses: { inicio: string; fim: string; pontos: { mes: string; receitasCentavos: number; despesasCentavos: number }[] };
-  ultimas: LancamentoCurto[];
-  aVencer: { total: number; itens: (LancamentoCurto & { dias: number })[] };
-  /** O banco não guarda vencimento: a data de competência faz o papel dele. */
-  vencimentoPor: "data_competencia";
-};
-
   precoUnitarioCentavos: number | null;
   valorTotalCentavos: number;
   despesasCentavos: number;
