@@ -15,10 +15,14 @@ import {
   intervaloPeriodo,
   lerPeso,
   resumoDoGrupo,
+  somarDias,
   validarAnulacao,
   validarPesagem,
 } from "./regras.mjs";
 import { USUARIO_DEMO, emTransacao, gravarAuditoria } from "./auditoria.mjs";
+// Só funções (usadas na hora da consulta): o ciclo animais.mjs <-> pesagens.mjs não pesa.
+import { padraoLike, prepararFuncoes } from "./animais.mjs";
+import { REGRAS_ALERTA } from "./regras-manejo.mjs";
 
 // Última pesagem VÁLIDA (não anulada) do animal "a": o peso atual em todo lugar.
 export const SQL_ULTIMA_PESAGEM = `(SELECT p2.id FROM pesagens p2 WHERE p2.animal_id = a.id AND p2.anulada_em IS NULL ORDER BY p2.data DESC, p2.id DESC LIMIT 1)`;
@@ -112,12 +116,18 @@ export const POR_PAGINA_MAX = 200;
 // Paginado NO BANCO: o resumo é uma agregação SQL (nenhuma linha vem para o JS) e a página
 // traz só `porPagina` linhas (índice pesagens_data). O GMD de cada linha da página busca a
 // pesagem válida anterior do animal pelo índice (animal_id, data) — também fora do período.
-export function listarPesagens(db, filtros, hoje, { pagina = 1, porPagina = POR_PAGINA_PADRAO } = {}) {
+export function listarPesagens(db, filtros, hoje, { pagina = 1, porPagina = POR_PAGINA_PADRAO, q = null } = {}) {
+  prepararFuncoes(db);
   const periodo = { dias: filtros.periodo, ...intervaloPeriodo(hoje, filtros.periodo) };
-  const onde = `FROM pesagens p JOIN animais a ON a.id = p.animal_id LEFT JOIN lotes l ON l.id = a.lote_id
-       WHERE (:especie IS NULL OR a.especie = :especie) AND (:lote IS NULL OR a.lote_id = :lote)
-         AND p.data >= :inicio AND p.data <= :fim`;
-  const params = { especie: filtros.especie, lote: filtros.lote, inicio: periodo.inicio, fim: periodo.fim };
+  // Busca (q): código, brinco ou nome do animal, sem diferenciar maiúsculas e acentos.
+  const busca = `(:q IS NULL OR sem_acento(a.codigo) LIKE :q ESCAPE '\\'
+                 OR sem_acento(a.brinco) LIKE :q ESCAPE '\\'
+                 OR sem_acento(a.nome) LIKE :q ESCAPE '\\')`;
+  const semEspecie = `FROM pesagens p JOIN animais a ON a.id = p.animal_id LEFT JOIN lotes l ON l.id = a.lote_id
+       WHERE (:lote IS NULL OR a.lote_id = :lote) AND p.data >= :inicio AND p.data <= :fim AND ${busca}`;
+  const onde = `${semEspecie} AND (:especie IS NULL OR a.especie = :especie)`;
+  const base = { lote: filtros.lote, inicio: periodo.inicio, fim: periodo.fim, q: q ? padraoLike(q) : null };
+  const params = { ...base, especie: filtros.especie };
 
   const r = db
     .prepare(
@@ -129,11 +139,45 @@ export function listarPesagens(db, filtros, hoje, { pagina = 1, porPagina = POR_
     )
     .get(params);
 
+  // Abas da tela: quantas pesagens (anuladas inclusive, como a lista) de cada espécie com os
+  // outros filtros.
+  const porEspecie = Object.fromEntries(ESPECIES.map((e) => [e.valor, 0]));
+  for (const x of db.prepare(`SELECT a.especie, COUNT(*) AS n ${semEspecie} GROUP BY a.especie`).all(base)) porEspecie[x.especie] = x.n;
+
+  // GMD médio do período: média do GMD de cada pesagem válida do período que tem uma válida
+  // anterior do mesmo animal com intervalo positivo (a mesma conta da coluna GMD).
+  const g = db
+    .prepare(
+      `WITH v AS (
+         SELECT p.id, p.animal_id, p.data, p.peso_kg,
+                LAG(p.data) OVER w AS data_ant, LAG(p.peso_kg) OVER w AS peso_ant
+           FROM pesagens p WHERE p.anulada_em IS NULL
+         WINDOW w AS (PARTITION BY p.animal_id ORDER BY p.data, p.id))
+       SELECT v.data, v.peso_kg, v.data_ant, v.peso_ant
+         FROM v JOIN pesagens p ON p.id = v.id JOIN animais a ON a.id = p.animal_id LEFT JOIN lotes l ON l.id = a.lote_id
+        WHERE v.data_ant IS NOT NULL AND (:lote IS NULL OR a.lote_id = :lote) AND p.data >= :inicio AND p.data <= :fim
+          AND (:especie IS NULL OR a.especie = :especie) AND ${busca}`,
+    )
+    .all(params)
+    .map((x) => gmd(x.peso_ant, x.data_ant, x.peso_kg, x.data))
+    .filter((x) => x !== null);
+
+  // Animais ativos (espécie e lote do filtro) sem pesagem válida há mais de N dias: a mesma
+  // regra do alerta (sem pesagem nenhuma conta a data de entrada).
+  const limite = somarDias(hoje, -REGRAS_ALERTA.diasSemPesagem);
+  const sem = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM animais a
+        WHERE a.status = 'ativo' AND (:especie IS NULL OR a.especie = :especie) AND (:lote IS NULL OR a.lote_id = :lote)
+          AND COALESCE((SELECT MAX(p.data) FROM pesagens p WHERE p.animal_id = a.id AND p.anulada_em IS NULL), a.data_entrada) < :limite`,
+    )
+    .get({ especie: filtros.especie, lote: filtros.lote, limite });
+
   const paginas = Math.max(1, Math.ceil(r.total / porPagina));
   const atual = Math.min(Math.max(1, pagina), paginas);
   const linhas = db
     .prepare(
-      `SELECT ${COLUNAS}, a.codigo, a.nome, a.especie, a.lote_id, l.nome AS lote_nome
+      `SELECT ${COLUNAS}, a.codigo, a.nome, a.brinco, a.raca, a.status AS animal_status, a.especie, a.lote_id, l.nome AS lote_nome
          ${onde}
         ORDER BY p.data DESC, p.id DESC LIMIT :limite OFFSET :desloca`,
     )
@@ -147,11 +191,23 @@ export function listarPesagens(db, filtros, hoje, { pagina = 1, porPagina = POR_
   const itens = linhas.map((row) => {
     const ant = anterior.get(row.animal_id, row.data, row.data, row.id);
     const p = comGmd(ant ? [ant, row] : [row]).at(-1);
-    return { ...p, codigo: row.codigo, animalNome: row.nome, especie: row.especie, loteId: row.lote_id, loteNome: row.lote_nome };
+    return {
+      ...p,
+      // Peso da pesagem válida anterior (a base do GMD); a anulada não tem base.
+      pesoAnteriorKg: ant && !p.anulada ? ant.peso_kg : null,
+      codigo: row.codigo,
+      animalNome: row.nome,
+      brinco: row.brinco,
+      raca: row.raca,
+      animalStatus: row.animal_status,
+      especie: row.especie,
+      loteId: row.lote_id,
+      loteNome: row.lote_nome,
+    };
   });
 
   return {
-    filtros: { periodo: filtros.periodo, especie: filtros.especie, lote: filtros.lote },
+    filtros: { periodo: filtros.periodo, especie: filtros.especie, lote: filtros.lote, q: q || null },
     periodo,
     total: r.total,
     truncado: false,
@@ -163,7 +219,11 @@ export function listarPesagens(db, filtros, hoje, { pagina = 1, porPagina = POR_
       animais: r.animais,
       pesoMedioKg: r.validas ? Math.round(r.decimos / r.validas) / 10 : null,
       anuladas: r.total - r.validas,
+      gmdMedioKgDia: g.length ? Math.round((g.reduce((x, y) => x + y, 0) / g.length) * 1000) / 1000 : null,
+      pesagensComGmd: g.length,
+      semPesagem: { dias: REGRAS_ALERTA.diasSemPesagem, animais: sem.n },
     },
+    porEspecie,
     itens,
   };
 }

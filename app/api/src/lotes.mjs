@@ -43,8 +43,24 @@ function item(r) {
   };
 }
 
+// GMD médio do lote = média do último GMD válido dos animais ativos com duas pesagens (spec 7.2).
+function gmdMedio(gmds) {
+  const v = Object.values(gmds).filter((g) => g !== null);
+  return { gmdMedioKgDia: v.length ? Math.round((v.reduce((t, g) => t + g, 0) / v.length) * 1000) / 1000 : null, animaisComGmd: v.length };
+}
+
+// Lista: além dos dados do lote, o GMD médio e o custo consolidado estimado (custoDoLote, o
+// mesmo do detalhe e do Financeiro). O perfil Campo recebe o custo como null (semDinheiro).
 export function listarLotesCompleto(db) {
-  const itens = db.prepare(`${SQL_LOTES} ORDER BY l.id`).all().map(item);
+  const ativos = db.prepare("SELECT id FROM animais WHERE lote_id = ? AND status = 'ativo'");
+  const itens = db
+    .prepare(`${SQL_LOTES} ORDER BY l.id`)
+    .all()
+    .map((r) => {
+      const l = item(r);
+      const g = gmdMedio(ultimoGmdPorAnimal(db, ativos.all(l.id).map((a) => a.id)));
+      return { ...l, ...g, custoTotalCentavos: custoDoLote(db, l.id).totalCentavos };
+    });
   return { total: itens.length, itens };
 }
 
@@ -72,6 +88,7 @@ export function detalheLote(db, id) {
     )
     .all(id);
   const gmds = ultimoGmdPorAnimal(db, animais.map((a) => a.id));
+  const { gmdMedioKgDia, animaisComGmd } = gmdMedio(gmds);
   const linhas = animais.map((a) => ({
     codigo: a.codigo,
     brinco: a.brinco,
@@ -84,9 +101,6 @@ export function detalheLote(db, id) {
     dataUltimaPesagem: a.data_pesagem,
     gmdUltimo: gmds[a.id],
   }));
-  // GMD médio = média do último GMD dos animais com duas pesagens válidas (spec 7.2).
-  const comGmd = linhas.filter((a) => a.gmdUltimo !== null);
-  const gmdMedioKgDia = comGmd.length ? Math.round((comGmd.reduce((t, a) => t + a.gmdUltimo, 0) / comGmd.length) * 1000) / 1000 : null;
   const ultimaData = linhas.reduce((m, a) => (a.dataUltimaPesagem && (!m || a.dataUltimaPesagem > m) ? a.dataUltimaPesagem : m), null);
   const lancamentos = db
     .prepare("SELECT id, data_competencia, tipo, categoria, descricao, valor_centavos, origem, status FROM lancamentos WHERE lote_id = ? ORDER BY data_competencia, id")
@@ -107,7 +121,7 @@ export function detalheLote(db, id) {
       pesoMedioKg: lote.pesoMedioKg,
       animaisPesados: lote.animaisPesados,
       gmdMedioKgDia,
-      animaisComGmd: comGmd.length,
+      animaisComGmd,
       ultimaPesagem: ultimaData ? { data: ultimaData, animais: linhas.filter((a) => a.dataUltimaPesagem === ultimaData).length } : null,
     },
     lancamentos,
@@ -116,8 +130,81 @@ export function detalheLote(db, id) {
     custoAlimentacao: custoAlimentacaoDoLote(db, id),
     // Parte 7 (spec 13.6): custo consolidado estimado do lote.
     custoConsolidado: custoDoLote(db, id),
+    pesagens: pesagensDoLote(db, id),
+    movimentacoes: movimentacoesDoLote(db, id),
     auditoria: lerAuditoria(db, "lote", id, ROTULOS_LOTE),
   };
+}
+
+// Pesagens válidas dos animais que estão hoje no lote, por dia: quantos foram pesados e o peso
+// médio daquele dia (para o gráfico de linha e a tabela da ficha do lote).
+function pesagensDoLote(db, id) {
+  return db
+    .prepare(
+      `SELECT p.data, COUNT(*) AS n, SUM(CAST(ROUND(p.peso_kg * 10) AS INTEGER)) AS decimos
+         FROM pesagens p JOIN animais a ON a.id = p.animal_id
+        WHERE a.lote_id = ? AND a.status = 'ativo' AND p.anulada_em IS NULL
+        GROUP BY p.data ORDER BY p.data`,
+    )
+    .all(id)
+    .map((r) => ({ data: r.data, animais: r.n, pesoMedioKg: Math.round(r.decimos / r.n) / 10 }));
+}
+
+const MAX_CODIGOS = 12;
+
+// Movimentações do lote, da mais nova para a mais antiga: entradas na fazenda direto no lote,
+// transferências (entrou, saiu ou o lote mudou de local, D2) agrupadas por data/origem/destino,
+// e saídas do rebanho (venda, morte, baixa) dos animais que estavam no lote.
+function movimentacoesDoLote(db, id) {
+  const lista = (s) => {
+    const codigos = s ? s.split(",").sort() : [];
+    return { codigos: codigos.slice(0, MAX_CODIGOS), maisCodigos: Math.max(0, codigos.length - MAX_CODIGOS) };
+  };
+  const entradas = db
+    .prepare(
+      `SELECT e.id, e.tipo, e.data, COUNT(a.id) AS n, GROUP_CONCAT(a.codigo) AS codigos
+         FROM entradas e LEFT JOIN animais a ON a.entrada_id = e.id
+        WHERE e.lote_id = ? GROUP BY e.id`,
+    )
+    .all(id)
+    .map((e) => ({ tipo: "entrada", data: e.data, entradaId: e.id, entradaTipo: e.tipo, animais: e.n, ...lista(e.codigos), origem: null, destino: null, motivo: null, usuario: null }));
+  const transferencias = db
+    .prepare(
+      `SELECT m.data, m.lote_origem_id, lo.nome AS lote_origem, m.local_origem_id, so.nome AS local_origem,
+              m.lote_destino_id, ld.nome AS lote_destino, m.local_destino_id, sd.nome AS local_destino,
+              m.motivo, m.usuario, COUNT(*) AS n, GROUP_CONCAT(a.codigo) AS codigos, MAX(m.id) AS ultimo
+         FROM movimentacoes_animal m
+         JOIN animais a ON a.id = m.animal_id
+         LEFT JOIN lotes lo ON lo.id = m.lote_origem_id
+         LEFT JOIN locais so ON so.id = m.local_origem_id
+         LEFT JOIN lotes ld ON ld.id = m.lote_destino_id
+         LEFT JOIN locais sd ON sd.id = m.local_destino_id
+        WHERE m.lote_origem_id = ? OR m.lote_destino_id = ?
+        GROUP BY m.data, m.lote_origem_id, m.local_origem_id, m.lote_destino_id, m.local_destino_id, m.motivo, m.usuario, m.registrado_em`,
+    )
+    .all(id, id)
+    .sort((x, y) => y.ultimo - x.ultimo)
+    .map((m) => ({
+      tipo: m.lote_origem_id === m.lote_destino_id ? "local" : m.lote_destino_id === id ? "chegada" : "partida",
+      data: m.data,
+      animais: m.n,
+      ...lista(m.codigos),
+      origem: { loteId: m.lote_origem_id, loteNome: m.lote_origem, localId: m.local_origem_id, localNome: m.local_origem },
+      destino: { loteId: m.lote_destino_id, loteNome: m.lote_destino, localId: m.local_destino_id, localNome: m.local_destino },
+      motivo: m.motivo,
+      usuario: m.usuario,
+    }));
+  const saidas = db
+    .prepare(
+      `SELECT a.status, a.data_saida, COUNT(*) AS n, GROUP_CONCAT(a.codigo) AS codigos
+         FROM animais a WHERE a.lote_id = ? AND a.status <> 'ativo' AND a.data_saida IS NOT NULL
+        GROUP BY a.status, a.data_saida`,
+    )
+    .all(id)
+    .map((a) => ({ tipo: "saida", data: a.data_saida, statusSaida: a.status, animais: a.n, ...lista(a.codigos), origem: null, destino: null, motivo: null, usuario: null }));
+  // Mais nova primeiro; no mesmo dia, saída > transferência (já da mais nova) > entrada.
+  const peso = { saida: 0, entrada: 2 };
+  return [...saidas, ...transferencias, ...entradas].sort((x, y) => (x.data === y.data ? (peso[x.tipo] ?? 1) - (peso[y.tipo] ?? 1) : x.data < y.data ? 1 : -1));
 }
 
 function contexto(db, modo, hoje, atual = null) {

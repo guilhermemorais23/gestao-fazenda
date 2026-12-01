@@ -1,6 +1,6 @@
 import express from "express";
 import { categoriasExtras, criarCategoria } from "./categorias.mjs";
-import { validarFiltros, validarFiltrosAnimais, hojeLocal } from "./regras.mjs";
+import { LIMITES, validarFiltros, validarFiltrosAnimais, hojeLocal } from "./regras.mjs";
 import { listarLotes, montarDashboard, montarFiltros, montarTopo } from "./dashboard.mjs";
 import { criarAnimal, editarAnimal, fichaAnimal, idsDeLotesELocais, listarAnimais, opcoesAnimais } from "./animais.mjs";
 import { criarLote, detalheLote, editarLote, idDaRota, listarLotesCompleto, opcoesLotes } from "./lotes.mjs";
@@ -426,7 +426,13 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
       res.status(400).json({ erro: "Página inválida." });
       return;
     }
-    res.json(listarPesagens(db, v.filtros, hoje(), pag));
+    // Busca por código, brinco ou nome (?q=): texto de no máximo LIMITES.busca caracteres.
+    const q = req.query.q === undefined ? "" : req.query.q;
+    if (typeof q !== "string" || q.trim().length > LIMITES.busca) {
+      res.status(400).json({ erro: `A busca pode ter no máximo ${LIMITES.busca} caracteres.` });
+      return;
+    }
+    res.json(listarPesagens(db, v.filtros, hoje(), { ...pag, q: q.trim() || null }));
   });
 
   // Um item = pesagem individual; vários = pesagem do lote. Tudo ou nada.

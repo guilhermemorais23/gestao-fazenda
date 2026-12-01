@@ -104,8 +104,9 @@
   height: 38px;
   border-radius: 999px;
   color: var(--texto);
-  font-family: var(--fonte-dado);
-  font-size: 0.86rem;
+  font-family: var(--fonte-texto);
+  font-size: 0.9rem;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-decoration: none;
 }

@@ -333,7 +333,10 @@ export type LoteDaLista = {
   animaisPesados: number;
 };
 
-export type ListaLotes = { total: number; itens: LoteDaLista[] };
+/** Linha de GET /api/lotes: GMD médio (último GMD dos ativos) e custo consolidado (null para o Campo). */
+export type LoteDaListaCompleta = LoteDaLista & { gmdMedioKgDia: number | null; animaisComGmd: number; custoTotalCentavos: number | null };
+
+export type ListaLotes = { total: number; itens: LoteDaListaCompleta[] };
 
 /** GET /api/lotes/opcoes. Os locais já vêm só os ativos que recebem animal. */
 export type OpcoesLotes = {
@@ -375,7 +378,28 @@ export type DetalheLote = {
   custoAlimentacao: CustoAlimentacaoLote;
   /** Parte 7 (spec 13.6): custo consolidado estimado. */
   custoConsolidado: CustoConsolidadoLote;
+  /** Pesagens válidas dos animais que estão hoje no lote, por dia. */
+  pesagens: PesagemDoLotePorDia[];
+  /** Entradas, transferências (chegada, partida, mudança de local) e saídas, da mais nova à mais antiga. */
+  movimentacoes: MovimentacaoDoLote[];
   auditoria: RegistroAuditoria[];
+};
+
+export type PesagemDoLotePorDia = { data: string; animais: number; pesoMedioKg: number };
+
+export type MovimentacaoDoLote = {
+  tipo: "entrada" | "chegada" | "partida" | "local" | "saida";
+  data: string;
+  animais: number;
+  codigos: string[];
+  maisCodigos: number;
+  origem: PontaMovimentacao | null;
+  destino: PontaMovimentacao | null;
+  motivo: string | null;
+  usuario: string | null;
+  entradaId?: number;
+  entradaTipo?: "compra" | "nascimento" | "transferencia";
+  statusSaida?: "vendido" | "morto" | "baixado";
 };
 
 /** Uma linha de GET /api/locais. */
@@ -468,18 +492,37 @@ export type PesagemDaLista = PesagemDaFicha & {
   especie: Especie;
   loteId: number | null;
   loteNome: string | null;
+  /** Tela nova de Pesagens (podem faltar numa API antiga). */
+  brinco?: string | null;
+  raca?: string | null;
+  animalStatus?: StatusAnimal;
+  /** Peso da pesagem válida anterior (base do GMD); null sem base ou na anulada. */
+  pesoAnteriorKg?: number | null;
+  origemDado?: string;
 };
 
 /** GET /api/pesagens. Anuladas vêm marcadas e não entram no resumo. */
 export type ListaPesagens = {
-  filtros: { periodo: number; especie: Especie | null; lote: number | null };
+  filtros: { periodo: number; especie: Especie | null; lote: number | null; q?: string | null };
   periodo: { dias: number; inicio: string; fim: string };
   total: number;
   truncado: boolean;
   pagina: number;
   paginas: number;
   porPagina: number;
-  resumo: { pesagens: number; animais: number; pesoMedioKg: number | null; anuladas: number };
+  resumo: {
+    pesagens: number;
+    animais: number;
+    pesoMedioKg: number | null;
+    anuladas: number;
+    /** Média dos GMD das pesagens válidas do período (só intervalo positivo). */
+    gmdMedioKgDia?: number | null;
+    pesagensComGmd?: number;
+    /** Animais ativos (espécie e lote do filtro) sem pesagem válida há mais de `dias`. */
+    semPesagem?: { dias: number; animais: number };
+  };
+  /** Pesagens de cada espécie com os outros filtros (abas). */
+  porEspecie?: Record<Especie, number>;
   itens: PesagemDaLista[];
 };
 

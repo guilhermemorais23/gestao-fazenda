@@ -3,7 +3,8 @@ import Link from "next/link";
 import { buscarLocais, buscarLotes, buscarTodosAnimais } from "../../../lib/api.ts";
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import { hojeLocal } from "../../../lib/formato.ts";
-import { hrefLote, idValido } from "../../../lib/lotes.ts";
+import { idValido } from "../../../lib/lotes.ts";
+import { hrefLoteAba } from "../../../lib/listaLotes.ts";
 import { lerCodigos, textoIgnorados } from "../../../lib/transferencia.ts";
 import FormTransferencia from "../../../components/animais/FormTransferencia";
 import type { AnimalParaTransferir, LocalDestino, LoteDestino } from "../../../components/animais/FormTransferencia";
@@ -22,7 +23,7 @@ export default async function Transferir({ searchParams }: { searchParams: Promi
 
   const voltar =
     loteOrigem !== null
-      ? { href: hrefLote(loteOrigem), rotulo: "Voltar para o lote" }
+      ? { href: hrefLoteAba(loteOrigem, "animais"), rotulo: "Voltar para o lote" }
       : codigos.length === 1
         ? { href: `/animais/${encodeURIComponent(codigos[0])}`, rotulo: "Voltar para a ficha" }
         : { href: "/animais", rotulo: "Voltar para a lista" };

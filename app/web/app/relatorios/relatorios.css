@@ -1,0 +1,434 @@
+/* ---------- Relatórios (visual novo) ----------
+   Só /relatorios e /relatorios/[chave]. Reaproveita do globals.css os cards (.vg-card), as abas
+   (.abas-especie/.aba-especie), a tabela em cartão (.cartao-tabela/.tabela-animais-v3), os
+   cartões do celular (.cartoes-animais/.cartao-animal) e a paginação numerada. Tudo aqui com rel-. */
+
+/* Cabeçalho: título (e selo) à esquerda; "Exportar CSV" à direita, quebrando no celular. */
+.rel-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.rel-cabecalho-titulo {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rel-titulo-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.rel-titulo-linha h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.15rem);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.rel-cabecalho .cabecalho-subtitulo {
+  margin: 0;
+}
+
+.rel-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.rel-futuro {
+  font-size: 0.82rem;
+  color: var(--texto-suave);
+}
+
+.rel-nota {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+/* Trilha "Relatórios › Nome" */
+.rel-trilha ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+  color: var(--texto-suave);
+}
+
+.rel-trilha li + li::before {
+  content: "›";
+  margin-right: 4px;
+}
+
+.rel-trilha a {
+  color: var(--texto-suave);
+  text-decoration: none;
+}
+
+.rel-trilha a:hover {
+  color: var(--destaque);
+  text-decoration: underline;
+}
+
+.rel-trilha [aria-current] {
+  color: var(--texto);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Abas-pílula por assunto: a ativa em verde; rolam na horizontal dentro da faixa. */
+.rel-abas {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.rel-abas .aba-especie {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rel-abas .aba-especie[aria-current="page"] {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: var(--superficie);
+}
+
+.rel-abas .aba-especie-num {
+  opacity: 0.8;
+}
+
+/* ---------- Lista: grade de cartões ---------- */
+.rel-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container conteudo (min-width: 620px) {
+  .rel-grade {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container conteudo (min-width: 1000px) {
+  .rel-grade {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.rel-cartao {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-card);
+  box-shadow: var(--sombra-card);
+  transition: border-color 0.15s;
+}
+
+.rel-cartao:hover,
+.rel-cartao:focus-within {
+  border-color: var(--folha);
+}
+
+.rel-cartao-topo {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rel-cartao-icone {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+}
+
+.rel-titulo-linha .rel-cartao-icone {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.rel-cartao-textos {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rel-cartao-textos h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.25;
+}
+
+.rel-cartao-textos h2 a {
+  color: var(--texto);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.rel-cartao-textos h2 a:hover {
+  color: var(--destaque);
+  text-decoration: underline;
+}
+
+.rel-cartao-descricao {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--texto-suave);
+}
+
+.rel-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rel-etiqueta {
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+  color: var(--texto);
+  font-weight: 600;
+  white-space: normal;
+}
+
+.rel-etiqueta-periodo {
+  background: var(--destaque-fundo);
+  border-color: var(--folha);
+  color: var(--destaque);
+}
+
+/* Botões no pé do cartão (sempre embaixo, mesmo com descrição curta). */
+.rel-cartao-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--grade);
+}
+
+.rel-cartao-acoes .botao-secundario {
+  color: var(--texto);
+}
+
+.rel-csv-dias {
+  font-weight: 500;
+  color: var(--texto-suave);
+}
+
+.rel-cartao-acoes .rel-futuro {
+  margin-left: auto;
+}
+
+@container conteudo (max-width: 419px) {
+  .rel-cartao-acoes .botao {
+    flex: 1 1 calc(50% - 6px);
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .rel-cartao-acoes .rel-futuro {
+    margin-left: 0;
+  }
+}
+
+/* ---------- Relatório aberto ---------- */
+
+/* Cards: o número em cima e o título embaixo (como no Estoque); menos de 4, menos colunas. */
+.rel-card {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.rel-cards .rel-card:hover {
+  border-color: var(--borda);
+  box-shadow: var(--sombra-card);
+}
+
+.rel-card .vg-card-textos {
+  gap: 0;
+}
+
+.rel-card .vg-card-titulo {
+  font-weight: 500;
+  color: var(--texto-suave);
+}
+
+.rel-card-vermelho {
+  background: #fdf0ef;
+  border-color: #f3d2cf;
+}
+
+.rel-icone-verde {
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.rel-icone-azul {
+  background: #e4ecf8;
+  color: #3b5f9e;
+}
+
+.rel-icone-vermelho {
+  background: #fbdedb;
+  color: #b42318;
+}
+
+.rel-icone-laranja {
+  background: #fdeedc;
+  color: #b4630f;
+}
+
+.rel-icone-amarelo {
+  background: #fbefc9;
+  color: #8a6300;
+}
+
+@container conteudo (min-width: 1000px) {
+  .rel-cards[data-n="1"] {
+    grid-template-columns: minmax(0, 320px);
+  }
+
+  .rel-cards[data-n="2"] {
+    grid-template-columns: repeat(2, minmax(0, 320px));
+  }
+
+  .rel-cards[data-n="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.rel-filtros .filtros {
+  align-items: center;
+}
+
+/* O select do período no mesmo formato dos filtros de Animais/Lotes/Pesagens (rótulo dentro da caixa). */
+.rel-filtros.animais-v3-campos {
+  display: block;
+}
+
+.rel-filtros.animais-v3-campos .filtro {
+  width: 100%;
+  max-width: 220px;
+}
+
+/* Tabela: texto à esquerda, números à direita, etiquetas no lugar. */
+.rel-cartao-tabela .rel-tabela.tabela-animais :is(th, td) {
+  text-align: left;
+}
+
+.rel-tabela tbody th {
+  font-weight: 650;
+}
+
+.rel-cartao-tabela .rel-tabela.tabela-animais :is(th, td).rel-num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rel-tabela td {
+  overflow-wrap: anywhere;
+}
+
+.rel-tag {
+  display: inline-block;
+  border: 1px solid transparent;
+}
+
+.rel-tag-verde {
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.rel-tag-laranja {
+  background: #fdeedc;
+  color: #8f4d08;
+}
+
+.rel-tag-vermelho {
+  background: #fbdedb;
+  color: #9b1c12;
+}
+
+.rel-tag-azul {
+  background: #e4ecf8;
+  color: #2f4f86;
+}
+
+.rel-tag-cinza {
+  background: #eceff1;
+  color: #4a555c;
+}
+
+.rel-tag-neutra {
+  background: var(--fundo);
+  border-color: var(--borda);
+  color: var(--texto);
+}
+
+/* Muitas colunas (inventário, manejos): a tabela só a partir de ~1100 px de conteúdo; antes,
+   cartões em 2 colunas, para a página nunca rolar para o lado. */
+@container conteudo (min-width: 900px) and (max-width: 1099px) {
+  .rel-cartao-tabela[data-largura="larga"] .rel-tabela {
+    display: none;
+  }
+
+  .rel-cartao-tabela[data-largura="larga"] .rel-cartoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Cartões (celular e tablet) dentro do cartão branco: um respiro nas bordas. */
+.rel-cartoes {
+  padding: 12px;
+}
+
+.rel-cartoes .cartao-nome {
+  font-size: 1rem;
+}
+
+.rel-cartao-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 4px;
+  font-size: 0.85rem;
+}
+
+.rel-rotulo-mini {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+.rel-cartoes .cartao-numeros dd {
+  overflow-wrap: anywhere;
+}

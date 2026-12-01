@@ -1,0 +1,347 @@
+/* Configurações (visual novo). Arquivo próprio, importado só pela página /configuracoes; como o
+   Next não tira a folha ao navegar, toda classe aqui começa com "cfg-" (sem mexer em classe
+   global). Cores só pelos tokens do globals.css e pelos tons tom-* já existentes. */
+
+/* ---------- Cards do topo (usam .vg-card; aqui só o valor pode quebrar a unidade) ---------- */
+.cfg-card {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.cfg-card .vg-card-valor {
+  white-space: normal;
+}
+
+.cfg-card .vg-card-unidade {
+  font-family: var(--fonte-texto);
+  font-size: 0.6em;
+  color: var(--texto-suave);
+}
+
+/* ---------- Abas-pílula (faixa branca; no celular rola por dentro, sem empurrar a página) ---------- */
+.cfg-abas {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  padding: 4px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  box-shadow: var(--sombra-card);
+}
+
+.cfg-abas ul {
+  display: flex;
+  gap: 4px;
+  width: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cfg-aba {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  color: var(--texto-suave);
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cfg-aba:hover {
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.cfg-aba[aria-current="page"] {
+  background: var(--destaque);
+  color: var(--superficie);
+}
+
+.cfg-aba:focus-visible {
+  outline: 3px solid var(--folha);
+  outline-offset: 1px;
+}
+
+/* ---------- Grades ---------- */
+.cfg-conteudo {
+  min-width: 0;
+}
+
+.cfg-pilha {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.cfg-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@container conteudo (min-width: 760px) {
+  .cfg-grade {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container conteudo (min-width: 1120px) {
+  .cfg-grade-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cfg-intro {
+  margin: 0;
+  color: var(--texto-suave);
+}
+
+/* ---------- Painel: ícone em quadrado de cor clara + título ---------- */
+.cfg-painel {
+  gap: 8px 12px;
+}
+
+.cfg-titulo-linha h1 {
+  margin: 0;
+}
+
+.cfg-painel-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.cfg-painel-topo h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.cfg-icone {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.cfg-painel-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cfg-painel .link-acao {
+  font-size: 0.9rem;
+}
+
+.cfg-texto,
+.cfg-nota {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+}
+
+.cfg-nota {
+  font-size: 0.85rem;
+}
+
+.cfg-rodape {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.cfg-vazio {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--borda);
+  border-radius: 10px;
+  color: var(--texto-suave);
+}
+
+/* ---------- Linhas "rótulo .... valor" ---------- */
+.cfg-dados {
+  display: grid;
+  margin: 0;
+}
+
+.cfg-dado {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--borda) 60%, var(--superficie));
+  font-size: 0.9rem;
+}
+
+.cfg-dado:last-child {
+  border-bottom: 0;
+}
+
+.cfg-dado dt {
+  color: var(--texto-suave);
+}
+
+.cfg-dado dd {
+  margin: 0;
+  min-width: 0;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.cfg-dado dd a {
+  color: var(--destaque);
+}
+
+/* Regras e "Hoje": texto longo fica embaixo do rótulo, alinhado à esquerda. */
+.cfg-dados-longos .cfg-dado,
+.cfg-integracao .cfg-dado {
+  display: grid;
+  gap: 2px;
+}
+
+.cfg-dados-longos .cfg-dado dd,
+.cfg-integracao .cfg-dado dd {
+  font-weight: 500;
+  text-align: left;
+}
+
+@container painel (min-width: 620px) {
+  .cfg-dados-longos .cfg-dado {
+    grid-template-columns: minmax(180px, 0.4fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+.cfg-dado code,
+.cfg-painel code {
+  font-family: var(--fonte-dado);
+  font-size: 0.85em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+}
+
+/* ---------- Etiquetas (texto, nunca botão) ---------- */
+.cfg-selo,
+.cfg-acesso {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+  border: 1px solid var(--borda);
+  color: var(--texto-suave);
+  background: var(--superficie);
+  white-space: normal;
+  text-align: left;
+}
+
+.cfg-selo-futuro {
+  background: var(--fundo);
+}
+
+.cfg-selo-pendente {
+  border-color: var(--alerta);
+  background: var(--alerta-fundo);
+  color: var(--alerta-texto);
+}
+
+.cfg-acesso[data-nivel="total"] {
+  border-color: var(--folha);
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.cfg-acesso[data-nivel="parcial"] {
+  border-color: var(--alerta);
+  background: var(--alerta-fundo);
+  color: var(--alerta-texto);
+}
+
+.cfg-acesso[data-nivel="sem"] {
+  background: var(--fundo);
+  color: var(--texto-suave);
+}
+
+/* ---------- Categorias ---------- */
+.cfg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cfg-chip {
+  padding: 4px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  background: var(--fundo);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.cfg-chip-nota {
+  font-weight: 500;
+  color: var(--texto-suave);
+}
+
+/* ---------- Histórico ---------- */
+.cfg-historico {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cfg-historico li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--borda) 60%, var(--superficie));
+  font-size: 0.9rem;
+}
+
+.cfg-historico li:last-child {
+  border-bottom: 0;
+}
+
+.cfg-meta {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+/* Título + selo "DADOS FICTÍCIOS" na mesma linha, como no Financeiro e nos Relatórios. */
+.cfg-titulo-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.cfg-titulo-linha h1 {
+  margin: 0;
+}

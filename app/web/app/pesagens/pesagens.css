@@ -1,0 +1,286 @@
+/* ---------- Pesagens v2 (mesmo princípio de Animais e Estoque) ----------
+   Só a tela /pesagens (classes pes-*). Reaproveita do globals.css os cards (.vg-card), as abas
+   (.aba-especie), a busca e os selects (.animais-v3-campos, .busca-v3), o cartão de painel
+   (.vg-painel), a tabela em cartão (.tabela-animais-v3), os cartões do celular e a paginação. */
+
+.pesagens-v2 .cabecalho h1 {
+  font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.15rem);
+  letter-spacing: -0.01em;
+}
+
+.pesagens-v2 .cabecalho-subtitulo {
+  margin: 0;
+}
+
+/* Cards: ícone e textos; embaixo do valor, uma linha que explica a conta. */
+.pes-card {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.pes-card .vg-card-textos {
+  gap: 1px;
+}
+
+.pes-card-valor {
+  font-size: clamp(1.2rem, 8cqi, 1.5rem);
+}
+
+.pes-card-aux {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--texto-suave);
+  overflow-wrap: anywhere;
+}
+
+div.pes-card:hover {
+  border-color: var(--borda);
+  box-shadow: var(--sombra-card);
+}
+
+.pes-card-laranja {
+  background: #fff6ea;
+  border-color: #f4dfc2;
+}
+
+.pes-card-amarelo {
+  background: #fffbec;
+  border-color: #f0e3b8;
+}
+
+/* Abas (links) e a linha de filtros, juntas. */
+.pes-barra {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pesagens-v2 .pes-abas {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.pesagens-v2 .pes-abas .aba-especie {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pesagens-v2 .pes-abas .aba-especie[aria-current="page"] {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: var(--superficie);
+}
+
+.pesagens-v2 .pes-abas .aba-especie-num {
+  opacity: 0.85;
+}
+
+.pes-filtros[data-pendente] {
+  opacity: 0.75;
+}
+
+.pes-limpar .filtros-status:empty {
+  display: none;
+}
+
+@container conteudo (min-width: 900px) {
+  .pesagens-v2 .pes-filtros {
+    grid-template-columns: minmax(240px, 2.4fr) repeat(2, minmax(150px, 1fr)) auto;
+  }
+
+  /* Sem "Limpar filtros": os selects vão até a borda (sem a coluna vazia + gap). */
+  .pesagens-v2 .pes-filtros:not(:has(.link-limpar)) {
+    grid-template-columns: minmax(240px, 2.4fr) repeat(2, minmax(150px, 1fr));
+  }
+
+  .pesagens-v2 .pes-filtros:not(:has(.link-limpar)) .pes-limpar {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+
+/* Painel da evolução do peso: cartão branco que recolhe pela seta do título. */
+.pes-painel > summary {
+  margin: 0;
+}
+
+.pesagens-v2 .pes-painel[open] > summary {
+  margin-bottom: 0;
+}
+
+.pes-painel > summary h2 {
+  font-size: 1.05rem;
+}
+
+.pes-painel-descricao,
+.pes-painel-nota {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+/* Lista: tabela só com conteúdo largo (9 colunas); antes disso, cartões, sem rolar de lado. */
+.pes-tabela {
+  table-layout: auto;
+}
+
+.pes-tabela td,
+.pes-tabela th {
+  vertical-align: middle;
+}
+
+.pes-dia {
+  white-space: nowrap;
+}
+
+.pes-peso {
+  font-weight: 700;
+}
+
+.pes-origem {
+  display: grid;
+  gap: 1px;
+}
+
+.pes-origem .texto-pequeno {
+  font-size: 0.75rem;
+}
+
+.pes-status {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Na tabela, o motivo da anulada quebra dentro de uma coluna estreita: não aperta peso e brinco. */
+.pes-tabela .pes-status .motivo-anulacao {
+  max-width: 13rem;
+  white-space: normal;
+}
+
+.pes-tabela td.valor-dado {
+  white-space: nowrap;
+}
+
+.pes-sit {
+  display: inline-block;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.pes-sit-valida {
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.pes-sit-discrepancia {
+  background: #fdeedc;
+  color: #8f4d08;
+}
+
+/* Ações: olho (ficha) e Anular; o formulário do motivo abre por cima, preso à direita. */
+.pes-acoes {
+  position: relative;
+  align-items: center;
+}
+
+.pes-tabela .pes-acoes .form-anular {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  width: min(20rem, calc(100cqi - 32px));
+  min-width: 0;
+  padding: 12px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgb(20 60 32 / 0.14);
+}
+
+.pes-cartoes .pes-status {
+  margin-left: auto;
+  justify-items: end;
+  text-align: right;
+}
+
+.pes-cartoes .cartao-topo {
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.pes-cartoes .pes-animal {
+  flex: 1 1 auto;
+}
+
+.pes-cartoes .cartao-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.pes-cartoes .form-anular {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.pes-cartoes .cartao-animal[data-anulada] .cartao-numeros dd {
+  color: var(--texto-suave);
+  text-decoration: line-through;
+}
+
+@container conteudo (min-width: 900px) and (max-width: 1099px) {
+  .pes-cartao .pes-tabela {
+    display: none;
+  }
+
+  .pes-cartao .pes-cartoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.pes-nota {
+  margin: 10px 0 0;
+  font-size: 0.85rem;
+}
+
+/* Pesar lote: os lotes ativos em grade de cartõezinhos, cada um com "Pesar". */
+.pes-lotes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pes-lote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--fundo);
+}
+
+.pes-lote-textos {
+  display: grid;
+  min-width: 0;
+}
+
+.pes-lote-nome {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.pes-lote .botao {
+  flex: none;
+  min-height: 40px;
+}
