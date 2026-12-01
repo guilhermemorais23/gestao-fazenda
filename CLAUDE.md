@@ -30,6 +30,7 @@ Demo navegável de um sistema de gestão de fazenda (bovinos, ovinos, equinos) p
 | 9 | Tela de integrações (balança/RFID/offline como pendente), ensaio da demo e TODO o QA visual | branch `feat/parte-9-integracoes-demo` (local), aguardando teste do usuário; QA visual anotado em `docs/revisao-final.md` |
 | — | Acertos da demo: Dashboard com semáforo + manchete e só linhas, resultado de 30 dias positivo, filtro do Financeiro no tablet, lista de animais paginada, relatório de custos mais rápido | branch `feat/ajustes-demo` (a partir da Parte 9), aguardando teste do usuário; roteiro em `docs/testes-partes-7-a-9.md` |
 | — | Visual novo (igual às imagens de referência) em Visão geral, Animais, Ficha do animal (7 abas, menu Ações), Estoque, Financeiro (painel + lista completa), Manejo (agenda do mês, nova tela /manejo), Lotes (lista e ficha com 7 abas), Pesagens (busca e anulação na lista), Relatórios (lista e relatório aberto) e Configurações (abas-pílula): 10 telas no visual novo, com a barra lateral verde-escura e a busca global | branch `feat/visual-dashboard-animais`, conferida pelo Antonio em 30/11 e 01/12, aguardando teste do usuário |
+| — | Manejo no visual novo: listas de Atividades, Sanidade, Reprodução e Alimentação com filtros e resumos (abas no componente AbasManejo) | na main (PR #10), aguardando teste do usuário |
 
 Atualize esta tabela quando uma parte mudar de situação.
 
