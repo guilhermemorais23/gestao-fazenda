@@ -32,6 +32,8 @@ export const MENU: ItemMenu[] = [
     icone: "manejo",
     resumo: "Alimentação, sanidade, reprodução e atividades do dia a dia.",
     filhos: [
+      // Home do manejo (agenda do mês): o 1º subitem leva o grupo Manejo para /manejo.
+      { rotulo: "Agenda", href: "/manejo", parte: 8, resumo: "Calendário do mês com as atividades, manejos e partos previstos." },
       { rotulo: "Alimentação", href: "/manejo/alimentacao", parte: 6, resumo: "Fornecimento de ração e suplemento por lote, com custo." },
       { rotulo: "Sanidade", href: "/manejo/sanidade", parte: 8, resumo: "Vacinas, vermifugações e tratamentos de cada animal." },
       { rotulo: "Reprodução", href: "/manejo/reproducao", parte: 8, resumo: "Coberturas, prenhezes, previsão de parto e genealogia." },
@@ -58,7 +60,7 @@ export const MENU: ItemMenu[] = [
 ];
 
 /** Páginas que já têm tela própria (não passam pela página "Em construção"). */
-export const PAGINAS_PRONTAS: readonly string[] = ["/", "/animais", "/lotes", "/pesagens", "/locais", "/estoque", "/manejo/alimentacao", "/financeiro", "/compras", "/vendas", "/manejo/sanidade", "/manejo/reproducao", "/manejo/atividades", "/equipe", "/relatorios", "/alertas", "/configuracoes"];
+export const PAGINAS_PRONTAS: readonly string[] = ["/", "/animais", "/lotes", "/pesagens", "/locais", "/estoque", "/manejo", "/manejo/alimentacao", "/financeiro", "/compras", "/vendas", "/manejo/sanidade", "/manejo/reproducao", "/manejo/atividades", "/equipe", "/relatorios", "/alertas", "/configuracoes"];
 
 /** Parte 8 (D4): o perfil Campo não vê estas telas (a API também recusa). */
 export const SO_ADMINISTRADOR: readonly string[] = ["/financeiro", "/compras", "/vendas", "/equipe"];
@@ -77,10 +79,15 @@ export function menuDoPerfil(perfil: string | null): ItemMenu[] {
   return filtrar(MENU);
 }
 
-/** O link é a página aberta (ou uma página dentro dela: /animais/BOI-001 acende "Animais"). */
+/**
+ * O link é a página aberta (ou uma página dentro dela: /animais/BOI-001 acende "Animais").
+ * Página com outras do menu dentro dela (a Agenda, /manejo) não acende junto com elas.
+ */
 export function linkAtivo(href: string, pathname: string): boolean {
   if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
+  if (pathname === href) return true;
+  if (!pathname.startsWith(`${href}/`)) return false;
+  return !folhasDoMenu().some((f) => f.href.startsWith(`${href}/`) && (pathname === f.href || pathname.startsWith(`${f.href}/`)));
 }
 
 /** O grupo tem a página aberta: começa aberto e com o destaque. */

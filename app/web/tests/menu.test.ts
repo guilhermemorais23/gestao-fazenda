@@ -39,12 +39,13 @@ test("todas as páginas do menu antigo continuam no menu novo (nenhuma some)", (
   ];
   const novas = folhasDoMenu().map((i) => i.href);
   for (const href of antigas) assert.ok(novas.includes(href), `${href} sumiu do menu`);
-  assert.equal(novas.length, antigas.length, "nenhuma página nova sem tela");
+  // Página nova depois do visual novo: a Agenda (home do manejo, /manejo).
+  assert.deepEqual(novas.filter((h) => !antigas.includes(h)), ["/manejo"]);
 });
 
 test("grupos Manejo e Financeiro com os subitens, na ordem", () => {
   const filhos = (rotulo: string) => MENU.find((i) => i.rotulo === rotulo)?.filhos?.map((f) => f.href);
-  assert.deepEqual(filhos("Manejo"), ["/manejo/alimentacao", "/manejo/sanidade", "/manejo/reproducao", "/manejo/atividades", "/alertas", "/locais", "/equipe"]);
+  assert.deepEqual(filhos("Manejo"), ["/manejo", "/manejo/alimentacao", "/manejo/sanidade", "/manejo/reproducao", "/manejo/atividades", "/alertas", "/locais", "/equipe"]);
   assert.deepEqual(filhos("Financeiro"), ["/financeiro", "/compras", "/vendas"]);
   assert.equal(MENU.filter((item) => item.filhos).length, 2);
 });
@@ -77,6 +78,13 @@ test("link ativo: a página e as de dentro dela; Visão geral só no /", () => {
   assert.equal(grupoAtivo(manejo, "/manejo/sanidade/novo"), true);
   assert.equal(grupoAtivo(manejo, "/alertas"), true);
   assert.equal(grupoAtivo(manejo, "/estoque"), false);
+  // Agenda (/manejo): acende no /manejo e no grupo, mas não junto com Sanidade, Atividades...
+  assert.equal(grupoAtivo(manejo, "/manejo"), true);
+  assert.equal(linkAtivo("/manejo", "/manejo"), true);
+  assert.equal(linkAtivo("/manejo", "/manejo/sanidade"), false);
+  assert.equal(linkAtivo("/manejo", "/manejo/atividades/nova"), false);
+  assert.equal(linkAtivo("/manejo/sanidade", "/manejo/sanidade/3"), true);
+  assert.equal(linkAtivo("/financeiro", "/financeiro/novo"), true);
 });
 
 test("avatar: iniciais e nome sem a nota entre parênteses", () => {
