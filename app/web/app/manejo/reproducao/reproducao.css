@@ -1,0 +1,60 @@
+/* Reprodução: prazos e eventos reprodutivos em tabela (lista) ou cartões (celular). */
+.rep-tela { display: grid; gap: 20px; }
+.rep-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rep-card { min-height: 138px; }
+.rep-card-valor { font-variant-numeric: tabular-nums; }
+.rep-card-aux { color: var(--texto-suave); font-size: .8rem; line-height: 1.35; }
+.rep-contador { display: inline-flex; align-items: center; min-height: 28px; padding: 3px 10px; border: 1px solid var(--borda); border-radius: 999px; color: var(--texto-suave); font-size: .78rem; white-space: nowrap; }
+.rep-previstos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; padding: 0; list-style: none; }
+.rep-previsto { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--borda); border-radius: 13px; }
+.rep-previsto[data-proximo="true"] { border-color: color-mix(in srgb, var(--alerta) 55%, var(--borda)); background: var(--alerta-fundo); }
+.rep-previsto-quando { display: grid; flex: 1; gap: 4px; min-width: 0; font-size: .84rem; }
+.rep-previsao-prazo { color: var(--texto-suave); font-size: .78rem; }
+.rep-abas { display: flex; gap: 7px; overflow-x: auto; padding: 2px 1px 5px; scrollbar-width: thin; }
+.rep-abas .aba-especie { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 13px; border: 1px solid var(--borda); border-radius: 999px; color: var(--texto-suave); text-decoration: none; white-space: nowrap; }
+.rep-abas .aba-especie:hover { border-color: var(--folha); color: var(--destaque); }
+.rep-abas .aba-especie[aria-current="page"] { border-color: var(--destaque); background: var(--destaque); color: white; }
+.rep-barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.rep-barra .animais-v3-campos { flex: 0 1 280px; }
+.rep-femea { min-width: 150px; }
+.rep-dia { white-space: nowrap; }
+.rep-evento,.rep-resultado,.rep-previsao,.rep-responsavel { display: grid; justify-items: start; gap: 5px; }
+.rep-tipo { border: 0; background: var(--destaque-fundo); color: var(--destaque); }
+.rep-tipo-inseminacao { background: color-mix(in srgb, #4a6fb5 13%, white); color: #385f99; }
+.rep-res-verde { background: var(--destaque-fundo); color: var(--destaque); }
+.rep-res-vermelho { background: #fbe8e4; color: #8a3327; }
+.rep-res-ambar { background: var(--alerta-fundo); color: var(--alerta-texto); }
+.rep-res-cinza { background: #eef1ed; color: var(--texto-suave); }
+.rep-previsao-proximo { color: var(--alerta-texto); font-weight: 650; }
+.rep-previsao-futuro { color: var(--destaque); }
+.rep-previsao-passou { color: #8a3327; }
+.rep-obs { max-width: 220px; overflow-wrap: anywhere; }
+.rep-acoes { justify-content: center; }
+.rep-cartao { overflow-x: auto; }
+.rep-tabela { width: 100%; min-width: 980px; }
+.rep-tabela th,.rep-tabela td { vertical-align: middle; }
+.rep-tabela th { white-space: nowrap; }
+.rep-cartoes { display: none; }
+@container conteudo (max-width: 1000px) {
+  .rep-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rep-previstos { grid-template-columns: minmax(0, 1fr); }
+  .rep-barra { align-items: flex-start; flex-direction: column; }
+  .rep-barra .animais-v3-campos { width: 100%; flex-basis: auto; }
+}
+@container conteudo (max-width: 650px) {
+  .rep-tela .visao-cabecalho { align-items: flex-start; }
+  .rep-cards { gap: 10px; }
+  .rep-card { min-height: 126px; padding: 13px; }
+  .rep-previsto { flex-wrap: wrap; }
+  .rep-previsto .botao { margin-left: 52px; }
+  .rep-cartao .rep-tabela { display: none; }
+  .rep-cartoes { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .rep-cartoes .cartao-animal { display: grid; gap: 12px; padding: 14px; }
+  .rep-cartoes .cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
+  .rep-cartoes .cartao-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--texto-suave); font-size: .82rem; }
+  .rep-cartoes .cartao-numeros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 12px; border-radius: 12px; background: var(--fundo); }
+  .rep-cartoes .cartao-numeros div { display: grid; gap: 4px; }
+  .rep-cartoes .cartao-numeros dt { color: var(--texto-suave); font-size: .75rem; }
+  .rep-cartoes .cartao-numeros dd { margin: 0; font-size: .84rem; }
+  .rep-cartoes .rep-acoes { justify-content: flex-start; flex-wrap: wrap; }
+}

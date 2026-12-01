@@ -622,7 +622,8 @@ export type Fornecimento = {
   produtoNome: string;
   unidade: UnidadeEstoque;
   quantidade: number;
-  custoCentavos: number;
+  /** Custo retorna null para o perfil Campo. */
+  custoCentavos: number | null;
   loteId: number;
   loteNome: string;
   animaisNoLote: number;
@@ -866,13 +867,17 @@ export type Manejo = {
   dose: number | null;
   unidadeDose: string | null;
   animalCodigo: string | null;
+  /** Espécie e raça do animal (avatar da lista); null quando o alvo é um lote. */
+  animalEspecie?: Especie | null;
+  animalRaca?: string | null;
   loteId: number | null;
   loteNome: string | null;
   animaisNoLote: number | null;
   alvo: string;
   responsavel: string | null;
   veterinario: string | null;
-  custoCentavos: number;
+  /** Custo retorna null para o perfil Campo. */
+  custoCentavos: number | null;
   proximaData: string | null;
   observacao: string | null;
   usuario: string;
@@ -884,7 +889,7 @@ export type Manejo = {
   alerta: { id: number; status: StatusAlerta } | null;
 };
 export type ListaManejos = {
-  resumo: { registros: number; vacinacoes: number; custoCentavos: number; proximos: number };
+  resumo: { registros: number; vacinacoes: number; custoCentavos: number | null; proximos: number };
   proximos: { id: number; data: string; tipoRotulo: string; produto: string | null; alvo: string }[];
   manejos: Manejo[];
 };
@@ -905,6 +910,9 @@ export type EventoReprodutivo = {
   tipoRotulo: string;
   femeaCodigo: string;
   femeaNome: string | null;
+  /** Brinco e raça da fêmea (lista da Reprodução: "Brinco:" e avatar). */
+  femeaBrinco?: string | null;
+  femeaRaca?: string | null;
   especie: string;
   machoCodigo: string | null;
   resultado: string | null;
