@@ -1,0 +1,186 @@
+/* ---------- Lotes no visual novo ----------
+   Só as telas /lotes e /lotes/[id]. Tudo com prefixo lot- (sem estilizar classe genérica).
+   Reaproveita do globals.css os cards (.vg-card), as abas (.aba-especie), a busca (.busca-v3),
+   os filtros (.animais-v3-campos), a tabela em cartão (.tabela-animais-v3) e a paginação; e da
+   ficha do animal (ficha.css) o cabeçalho, os 4 cards, as abas-pílula e os painéis (fa-). */
+
+/* ---------- Lista ---------- */
+.lot-lista .cabecalho {
+  gap: 4px;
+}
+
+/* Cards do topo: título, número grande e uma linha de explicação. */
+.lot-card {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.lot-card-sub {
+  font-size: 0.76rem;
+  color: var(--texto-suave);
+}
+
+/* Abas por espécie (links): a ativa em verde. */
+.lot-abas .aba-especie {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.lot-abas .aba-especie[aria-current="page"] {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: var(--superficie);
+}
+
+.lot-abas .aba-especie-num {
+  opacity: 0.8;
+}
+
+/* Filtros: busca larga + 2 selects + "Limpar" numa linha a partir de 900 px. */
+.lot-campos[data-pendente] {
+  opacity: 0.7;
+}
+
+@container conteudo (min-width: 900px) {
+  .lot-lista .lot-campos {
+    grid-template-columns: minmax(240px, 3fr) repeat(2, minmax(140px, 1fr)) auto;
+  }
+}
+
+/* Tabela */
+.lot-tabela .col-numero {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.lot-tabela .col-centro {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.lot-tabela .acoes-linha {
+  justify-content: center;
+}
+
+.lot-nome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lot-nome-icone {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.lot-nome-textos {
+  display: grid;
+  min-width: 0;
+}
+
+.lot-nome-link {
+  font-weight: 700;
+  color: var(--texto);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.lot-nome-link:hover {
+  color: var(--destaque);
+  text-decoration: underline;
+}
+
+.lot-nome-sub {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--texto-suave);
+  overflow-wrap: anywhere;
+}
+
+.lot-especie {
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+  color: var(--texto);
+}
+
+/* Cartões (celular e tablet) */
+.lot-cartoes .cartao-topo {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+
+.lot-cartoes .lot-nome {
+  flex: 1 1 auto;
+}
+
+.lot-nota {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+/* Com a coluna de custo (administrador) a tabela precisa de ~1000 px: entre 900 e 1019 px de
+   conteúdo continuam os cartões, para a página nunca rolar para o lado. */
+@container conteudo (min-width: 900px) and (max-width: 1019px) {
+  .lot-com-custo .lot-tabela {
+    display: none;
+  }
+
+  .lot-com-custo .lot-cartoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---------- Ficha ---------- */
+/* No lugar da foto do animal: o ícone da espécie num quadrado verde claro. */
+.fa-foto.lot-ficha-icone {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+@container conteudo (min-width: 760px) {
+  .fa-foto.lot-ficha-icone {
+    width: 104px;
+    height: 104px;
+  }
+}
+
+.lot-acoes-painel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lot-tabela-dias {
+  width: 100%;
+}
+
+/* Tipo da movimentação: chegada/entrada em verde, saída em âmbar, mudança de local neutra. */
+.fa-tipo-mov.lot-mov-entrada,
+.fa-tipo-mov.lot-mov-chegada {
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.fa-tipo-mov.lot-mov-partida,
+.fa-tipo-mov.lot-mov-saida {
+  background: var(--alerta-fundo);
+  color: var(--alerta-texto);
+}
+
+.fa-tipo-mov.lot-mov-local {
+  background: #e8edf2;
+  color: #3c4a5a;
+}
