@@ -1,7 +1,7 @@
 // Rotas /api/lotes (Parte 4): lista, detalhe, cadastro, edição, encerramento e mudança de local.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { subir, fecharTodos, get, enviar, cards, conferirInvariante, contar, dados, AGORA } from "./apoio.mjs";
+import { subir, fecharTodos, get, enviar, cards, conferirInvariante, contar, dados, AGORA, entrarComo } from "./apoio.mjs";
 
 after(fecharTodos);
 
@@ -21,7 +21,7 @@ test("lista: 3 lotes com os campos da spec, contagem de ativos e peso médio igu
     ],
   );
   assert.deepEqual(Object.keys(corpo.itens[0]).sort(), [
-    "animais", "animaisPesados", "dataFormacao", "especie", "id", "localId", "localNome", "nome", "objetivo", "objetivoRotulo",
+    "animais", "animaisComGmd", "animaisPesados", "custoTotalCentavos", "dataFormacao", "especie", "gmdMedioKgDia", "id", "localId", "localNome", "nome", "objetivo", "objetivoRotulo",
     "observacoes", "pesoMedioKg", "responsavel", "status",
   ]);
   for (const l of corpo.itens) {
@@ -231,4 +231,52 @@ test("segurança: POST/PUT de lote sem JSON dão 415", async () => {
   assert.equal((await enviar(s, "POST", "/api/lotes", "nome=x", "application/x-www-form-urlencoded")).status, 415);
   assert.equal((await enviar(s, "PUT", "/api/lotes/1", "nome=x", "text/plain")).status, 415);
   assert.equal((await enviar(s, "POST", "/api/lotes", "[]")).status, 400);
+});
+
+test("lista: GMD médio e custo total iguais aos do detalhe; o Campo recebe o custo como null", async () => {
+  const s = await subir({ auth: true });
+  const admin = await entrarComo(s, "admin", "fazenda-admin");
+  const lista = (await get(s, "/api/lotes", admin)).corpo;
+  for (const l of lista.itens) {
+    const d = (await get(s, `/api/lotes/${l.id}`, admin)).corpo;
+    assert.equal(l.gmdMedioKgDia, d.resumo.gmdMedioKgDia, l.nome);
+    assert.equal(l.animaisComGmd, d.resumo.animaisComGmd, l.nome);
+    assert.equal(l.custoTotalCentavos, d.custoConsolidado.totalCentavos, l.nome);
+    assert.ok(l.custoTotalCentavos > 0, l.nome);
+  }
+  const campo = await entrarComo(s, "campo", "fazenda-campo");
+  const doCampo = (await get(s, "/api/lotes", campo)).corpo;
+  assert.ok(doCampo.itens.every((l) => l.custoTotalCentavos === null && l.gmdMedioKgDia === lista.itens.find((x) => x.id === l.id).gmdMedioKgDia));
+});
+
+test("detalhe: pesagens por dia (só válidas dos animais do lote) e movimentações do lote", async () => {
+  const s = await subir();
+  const d = (await get(s, "/api/lotes/2")).corpo;
+  // Conta independente pelo seed: pesagens válidas dos ativos do lote 2, agrupadas por data.
+  const ativos = new Set(dados.animais.filter((a) => a.lote_id === 2 && a.status === "ativo").map((a) => a.id));
+  const porData = new Map();
+  for (const p of dados.pesagens.filter((p) => ativos.has(p.animal_id) && !p.anulada_em)) {
+    const x = porData.get(p.data) ?? { n: 0, decimos: 0 };
+    porData.set(p.data, { n: x.n + 1, decimos: x.decimos + Math.round(p.peso_kg * 10) });
+  }
+  const esperado = [...porData].sort(([a], [b]) => a.localeCompare(b)).map(([data, x]) => ({ data, animais: x.n, pesoMedioKg: Math.round(x.decimos / x.n) / 10 }));
+  assert.deepEqual(d.pesagens, esperado);
+  assert.equal(d.pesagens.at(-1).data, d.resumo.ultimaPesagem.data);
+  // Datas da mais nova para a mais antiga.
+  const datas = d.movimentacoes.map((m) => m.data);
+  assert.deepEqual(datas, [...datas].sort().reverse());
+  assert.ok(d.movimentacoes.some((m) => m.tipo === "saida" && m.statusSaida === "vendido" && m.codigos.includes("BOI-040")), "a venda do BOI-040 aparece");
+
+  // Transferência de 2 animais do lote 1 para o 2: aparece nos dois lotes, agrupada.
+  const r = await enviar(s, "POST", "/api/movimentacoes", { animais: ["BOI-001", "BOI-002"], loteDestinoId: 2, localDestinoId: 4, data: "2026-12-01" });
+  assert.equal(r.status, 201, JSON.stringify(r.corpo));
+  const no2 = (await get(s, "/api/lotes/2")).corpo.movimentacoes[0];
+  assert.deepEqual([no2.tipo, no2.data, no2.animais, no2.codigos, no2.origem.loteId, no2.destino.loteId], ["chegada", "2026-12-01", 2, ["BOI-001", "BOI-002"], 1, 2]);
+  const no1 = (await get(s, "/api/lotes/1")).corpo.movimentacoes[0];
+  assert.deepEqual([no1.tipo, no1.animais], ["partida", 2]);
+  // Mudar o local do lote (D2) aparece como "local".
+  await enviar(s, "PUT", "/api/lotes/3", { localId: 5, dataMudancaLocal: "2026-12-02" });
+  const no3 = (await get(s, "/api/lotes/3")).corpo.movimentacoes[0];
+  assert.deepEqual([no3.tipo, no3.animais, no3.destino.localNome], ["local", 20, "Curral de manejo"]);
+  assert.equal(no3.maisCodigos, 20 - no3.codigos.length);
 });
