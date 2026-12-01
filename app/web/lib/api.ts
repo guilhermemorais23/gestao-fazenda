@@ -237,6 +237,11 @@ export function buscarOpcoesFinanceiro(): Promise<OpcoesFinanceiro | null> {
   return buscar<OpcoesFinanceiro>("/api/financeiro/opcoes");
 }
 
+/** Painel do Financeiro: só o período vale (variação, 6 meses, últimas e a vencer). */
+export function buscarPainelFinanceiro(periodo: PeriodoFinanceiro): Promise<import("./tipos.ts").PainelFinanceiro | null> {
+  return buscar<import("./tipos.ts").PainelFinanceiro>(`/api/financeiro/painel?periodo=${encodeURIComponent(String(periodo))}`);
+}
+
 /** Lançamento: { dados }, { naoEncontrado } ou null (API fora do ar). */
 export function buscarLancamento(id: number): Promise<Resultado<DetalheLancamento>> {
   return buscarComStatus<DetalheLancamento>(`/api/financeiro/lancamentos/${encodeURIComponent(String(id))}`);
