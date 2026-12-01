@@ -20,6 +20,7 @@ import {
 } from "./estoque.mjs";
 import { validarFiltrosFinanceiro, idValido } from "./regras-financeiro.mjs";
 import { criarLancamento, detalheLancamento, editarLancamento, listarFinanceiro, opcoesFinanceiro } from "./financeiro.mjs";
+import { painelFinanceiro } from "./financeiro-painel.mjs";
 import { detalheVenda, listarVendas, opcoesVendas, registrarVenda } from "./vendas.mjs";
 import { criarFornecedor, detalheFornecedor, editarFornecedor, listarCompras, listarFornecedores, opcoesFornecedores } from "./compras.mjs";
 import { semDinheiro, veDinheiro, COOKIE_SESSAO, PERFIS, checarHost, cookieSessao, entrar, lerCookie, podeAcessar, sair, usuarioDaSessao } from "./auth.mjs";
@@ -566,6 +567,16 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
 
   app.get("/api/financeiro/opcoes", (_req, res) => {
     res.json(opcoesFinanceiro(db, hoje()));
+  });
+
+  // Painel do Financeiro (variação, 6 meses, últimas e a vencer). Só o período é lido.
+  app.get("/api/financeiro/painel", (req, res) => {
+    const v = validarFiltrosFinanceiro({ periodo: req.query.periodo });
+    if (!v.ok) {
+      res.status(400).json({ erro: v.erro });
+      return;
+    }
+    res.json(painelFinanceiro(db, v.filtros.periodo, hoje()));
   });
 
   app.get("/api/financeiro/lancamentos/:id", (req, res) => {
