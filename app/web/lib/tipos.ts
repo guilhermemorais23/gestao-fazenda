@@ -471,9 +471,12 @@ export type ProdutoDoEstoque = {
   ultimaMovimentacao: string | null;
 };
 
+/** Linha da lista: + consumo médio por dia dos últimos 30 dias e cobertura em dias (null = sem consumo). */
+export type ProdutoDaListaEstoque = ProdutoDoEstoque & { consumoMedioDia: number | null; coberturaDias: number | null };
+
 export type ListaEstoque = {
   total: number;
-  itens: ProdutoDoEstoque[];
+  itens: ProdutoDaListaEstoque[];
   totais: { valorEstimadoCentavos: number; abaixoMinimo: number };
 };
 
