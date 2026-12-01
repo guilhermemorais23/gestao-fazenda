@@ -18,6 +18,10 @@ test("seed: 6 manejos e 5 eventos reprodutivos; os alertas de vacina, vermifuga�
   const r = (await get(s, "/api/manejo/reproducao")).corpo;
   assert.equal(r.eventos.length, 5);
   assert.deepEqual(r.previstos.map((p) => p.femeaCodigo), ["OVI-007"]);
+  // A lista mostra o brinco e a raça da fêmea (avatar e "Brinco:" da tabela em cartão).
+  const ovi7 = r.eventos.find((e) => e.femeaCodigo === "OVI-007");
+  assert.ok("femeaBrinco" in ovi7 && "femeaRaca" in ovi7);
+  assert.equal(ovi7.femeaBrinco, s.db.prepare("SELECT brinco FROM animais WHERE codigo = ?").get("OVI-007").brinco);
   assert.equal(contar(s.db, "SELECT COUNT(*) n FROM alertas WHERE evento_reprodutivo_id = 1 AND tipo = 'parto'"), 1);
 });
 
