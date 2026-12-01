@@ -1,0 +1,321 @@
+/* ---------- Estoque v2 (imagem aprovada) ----------
+   Só a tela /estoque. Reaproveita do globals.css os cards (.vg-card), as abas (.aba-especie),
+   a busca (.busca-v3), a tabela em cartão (.tabela-animais-v3) e a paginação numerada. */
+
+.estoque-v2 .cabecalho h1 {
+  font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.15rem);
+  letter-spacing: -0.01em;
+}
+
+.estoque-v2 .cabecalho-subtitulo {
+  margin-top: 2px;
+}
+
+/* Cards: o número em cima e o título embaixo (como na imagem); crítico em vermelho claro e
+   abaixo do mínimo em laranja claro. Sem o card de R$ (Campo), 3 por linha no largo. */
+.est-card {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.est-card .vg-card-textos {
+  gap: 0;
+}
+
+.est-card .vg-card-titulo {
+  font-weight: 500;
+  color: var(--texto-suave);
+}
+
+.est-card-vermelho {
+  background: #fdf0ef;
+  border-color: #f3d2cf;
+}
+
+.est-card-laranja {
+  background: #fff6ea;
+  border-color: #f4dfc2;
+}
+
+.est-card[aria-current="true"] {
+  border-color: currentColor;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--destaque) 30%, transparent);
+}
+
+.est-card-vermelho[aria-current="true"] {
+  border-color: #b42318;
+}
+
+.est-card-laranja[aria-current="true"] {
+  border-color: #b4630f;
+}
+
+.est-icone-verde {
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.est-icone-vermelho {
+  background: #fbdedb;
+  color: #b42318;
+}
+
+.est-icone-laranja {
+  background: #fde6c8;
+  color: #b4630f;
+}
+
+@container conteudo (min-width: 1000px) {
+  .est-cards:not([data-admin]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Abas-pílula por categoria: links, a ativa em verde; rolam na horizontal dentro da faixa. */
+.estoque-v2 .est-abas {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.estoque-v2 .est-abas .aba-especie {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.estoque-v2 .est-abas .aba-especie[aria-current="page"] {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: var(--superficie);
+}
+
+.estoque-v2 .est-abas .aba-especie-num {
+  opacity: 0.8;
+}
+
+/* Barra: busca larga e os botões ao lado; no celular a busca em cima e os botões quebram. */
+.est-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  min-width: 0;
+}
+
+.est-busca {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.est-busca input {
+  min-height: 44px;
+}
+
+.est-barra-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.est-barra-botoes .botao-secundario {
+  color: var(--texto);
+}
+
+@container conteudo (max-width: 639px) {
+  .est-barra-botoes {
+    width: 100%;
+  }
+
+  .est-barra-botoes > * {
+    flex: 1 1 calc(50% - 4px);
+    justify-content: center;
+  }
+}
+
+.est-filtro-ativo {
+  margin: 0;
+  color: var(--texto-suave);
+}
+
+/* Tabela */
+.est-tabela .col-numero {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.est-tabela .col-centro {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.est-tabela .acoes-linha {
+  justify-content: center;
+}
+
+.est-produto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.est-produto-icone {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.est-produto-textos {
+  display: grid;
+  min-width: 0;
+}
+
+.est-produto-nome {
+  font-weight: 700;
+  color: var(--texto);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.est-produto-nome:hover {
+  color: var(--destaque);
+  text-decoration: underline;
+}
+
+.est-produto-sub {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--texto-suave);
+}
+
+/* Cobertura: a cor pelo consumo médio; o texto (dias) sempre diz o valor. */
+.est-cob {
+  font-weight: 700;
+  color: var(--texto-suave);
+}
+
+.est-cob-verde {
+  color: var(--destaque);
+}
+
+.est-cob-laranja {
+  color: #a35a0c;
+}
+
+.est-cob-vermelho {
+  color: #b42318;
+}
+
+/* Situação */
+.est-sit {
+  display: inline-block;
+  border: 1px solid transparent;
+}
+
+.est-sit-normal {
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.est-sit-atencao {
+  background: #fdeedc;
+  color: #8f4d08;
+}
+
+.est-sit-critico {
+  background: #fbdedb;
+  color: #9b1c12;
+}
+
+.est-sit-inativo {
+  background: #eceff1;
+  color: #4a555c;
+}
+
+.est-cat {
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+  color: var(--texto);
+}
+
+/* Cartões (celular e tablet) */
+.est-cartoes .cartao-topo {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.est-cartoes .est-produto {
+  flex: 1 1 auto;
+}
+
+/* Rodapé: "Mostrando…" à esquerda; "N por página" e as páginas à direita. */
+.est-rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--grade);
+}
+
+.est-rodape .paginacao {
+  display: contents;
+}
+
+.est-rodape .paginacao-status {
+  order: 0;
+  margin-right: auto;
+}
+
+.est-por-pagina {
+  order: 1;
+}
+
+.est-rodape .paginacao-numeros {
+  order: 2;
+}
+
+.est-por-pagina select {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.est-por-pagina[data-pendente] {
+  opacity: 0.6;
+}
+
+@container conteudo (max-width: 639px) {
+  .est-rodape .paginacao-status {
+    flex-basis: 100%;
+  }
+
+  .est-por-pagina select {
+    min-height: 44px;
+  }
+}
+
+.est-nota {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+/* Com as colunas de R$ (administrador) a tabela precisa de ~1100 px: entre 900 e 1099 px de
+   conteúdo continuam os cartões, para a página nunca rolar para o lado. */
+@container conteudo (min-width: 900px) and (max-width: 1099px) {
+  .est-com-valores .est-tabela {
+    display: none;
+  }
+
+  .est-com-valores .est-cartoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
