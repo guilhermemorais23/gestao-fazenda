@@ -121,7 +121,7 @@ export default async function UmRelatorio({ params, searchParams }: { params: Pr
       ) : null}
 
       {rel.periodo ? (
-        <div className="rel-filtros">
+        <div className="rel-filtros animais-v3-campos">
           <FiltrosUrl base={base} campos={[{ nome: "periodo", rotulo: "Período", valor: periodo, padrao: "90", opcoes: PERIODOS_RELATORIO }]} />
         </div>
       ) : null}
@@ -198,7 +198,7 @@ export default async function UmRelatorio({ params, searchParams }: { params: Pr
               </ul>
 
               <div className="rel-rodape">
-                <Paginacao p={pagina} base={base} params={sp} sempreMostrando unidade={pagina.total === 1 ? "linha" : "linhas"} />
+                <Paginacao p={pagina} base={base} params={sp} sempreMostrando unidade={pagina.total === 1 ? "linha" : "linhas"} comTexto />
               </div>
             </div>
           </div>

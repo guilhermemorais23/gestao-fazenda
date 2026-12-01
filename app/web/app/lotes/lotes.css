@@ -44,6 +44,18 @@
   .lot-lista .lot-campos {
     grid-template-columns: minmax(240px, 3fr) repeat(2, minmax(140px, 1fr)) auto;
   }
+
+  /* Sem "Limpar filtros": os selects vão até a borda (sem a coluna vazia + gap). */
+  .lot-lista .lot-campos:not(:has(.link-limpar)) {
+    grid-template-columns: minmax(240px, 3fr) repeat(2, minmax(140px, 1fr));
+  }
+
+  .lot-lista .lot-campos:not(:has(.link-limpar)) .filtros-limpar {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
 }
 
 /* Tabela */

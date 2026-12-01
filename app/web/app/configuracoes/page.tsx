@@ -33,10 +33,12 @@ export default async function Configuracoes({ searchParams }: { searchParams: Pr
     <div className="dashboard visao cfg-pagina">
       <header className="visao-cabecalho">
         <div>
-          <h1>Configurações</h1>
+          <div className="cfg-titulo-linha">
+            <h1>Configurações</h1>
+            <span className="selo">DADOS FICTÍCIOS</span>
+          </div>
           <p className="visao-subtitulo">Dados da fazenda, usuários, perfis e integrações</p>
         </div>
-        <span className="selo">DADOS FICTÍCIOS</span>
       </header>
 
       {c === null ? (

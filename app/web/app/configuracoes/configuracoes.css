@@ -104,7 +104,11 @@
 
 /* ---------- Painel: ícone em quadrado de cor clara + título ---------- */
 .cfg-painel {
-  gap: 12px;
+  gap: 8px 12px;
+}
+
+.cfg-titulo-linha h1 {
+  margin: 0;
 }
 
 .cfg-painel-topo {
@@ -328,4 +332,16 @@
 .cfg-meta {
   font-size: 0.85rem;
   color: var(--texto-suave);
+}
+
+/* Título + selo "DADOS FICTÍCIOS" na mesma linha, como no Financeiro e nos Relatórios. */
+.cfg-titulo-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.cfg-titulo-linha h1 {
+  margin: 0;
 }

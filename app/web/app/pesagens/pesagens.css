@@ -86,6 +86,18 @@ div.pes-card:hover {
   .pesagens-v2 .pes-filtros {
     grid-template-columns: minmax(240px, 2.4fr) repeat(2, minmax(150px, 1fr)) auto;
   }
+
+  /* Sem "Limpar filtros": os selects vão até a borda (sem a coluna vazia + gap). */
+  .pesagens-v2 .pes-filtros:not(:has(.link-limpar)) {
+    grid-template-columns: minmax(240px, 2.4fr) repeat(2, minmax(150px, 1fr));
+  }
+
+  .pesagens-v2 .pes-filtros:not(:has(.link-limpar)) .pes-limpar {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
 }
 
 /* Painel da evolução do peso: cartão branco que recolhe pela seta do título. */
@@ -140,6 +152,16 @@ div.pes-card:hover {
   justify-items: start;
   gap: 4px;
   min-width: 0;
+}
+
+/* Na tabela, o motivo da anulada quebra dentro de uma coluna estreita: não aperta peso e brinco. */
+.pes-tabela .pes-status .motivo-anulacao {
+  max-width: 13rem;
+  white-space: normal;
+}
+
+.pes-tabela td.valor-dado {
+  white-space: nowrap;
 }
 
 .pes-sit {

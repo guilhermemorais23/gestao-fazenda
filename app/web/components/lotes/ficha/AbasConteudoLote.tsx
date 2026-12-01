@@ -121,7 +121,7 @@ export function AbaResumoLote({ d, admin, local }: Base & { local: LocalDaLista 
 
         {admin ? (
           <Painel
-            titulo="Custo consolidado (estimado)"
+            titulo="Custo do lote"
             id="t-custo-resumo"
             icone="etiqueta"
             extra={
@@ -131,7 +131,7 @@ export function AbaResumoLote({ d, admin, local }: Base & { local: LocalDaLista 
             }
           >
             <dl className="fa-dados">
-              <Dado rotulo="Total">
+              <Dado rotulo="Total (estimado)">
                 <strong>{moeda(d.custoConsolidado.totalCentavos)}</strong>
               </Dado>
               <Dado rotulo="Animais ativos">{contagemAnimais(resumo.animais)}</Dado>

@@ -328,6 +328,16 @@
   align-items: center;
 }
 
+/* O select do período no mesmo formato dos filtros de Animais/Lotes/Pesagens (rótulo dentro da caixa). */
+.rel-filtros.animais-v3-campos {
+  display: block;
+}
+
+.rel-filtros.animais-v3-campos .filtro {
+  width: 100%;
+  max-width: 220px;
+}
+
 /* Tabela: texto à esquerda, números à direita, etiquetas no lugar. */
 .rel-cartao-tabela .rel-tabela.tabela-animais :is(th, td) {
   text-align: left;
