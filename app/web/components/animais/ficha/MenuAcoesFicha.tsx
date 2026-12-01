@@ -1,0 +1,77 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
+import Link from "next/link";
+import IconeFicha from "./IconeFicha";
+import type { AcaoFicha } from "../../../lib/ficha.ts";
+
+// "Ações ⌄" da ficha: registrar uma nova ação no animal (pesagem, manejo, transferência, venda...),
+// cada item levando à tela real com o animal já escolhido. Mesmo teclado do "⋯" da lista:
+// Enter/Espaço/↓ abrem, ↑/↓/Home/End andam, Esc fecha e devolve o foco, Tab fecha.
+export default function MenuAcoesFicha({ acoes, quem }: { acoes: AcaoFicha[]; quem: string }) {
+  const id = useId();
+  const [aberto, setAberto] = useState(false);
+  const caixaRef = useRef<HTMLDivElement>(null);
+  const botaoRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    if (!aberto) return;
+    menuRef.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+    function aoTocarFora(e: PointerEvent) {
+      if (!caixaRef.current?.contains(e.target as Node)) setAberto(false);
+    }
+    document.addEventListener("pointerdown", aoTocarFora);
+    return () => document.removeEventListener("pointerdown", aoTocarFora);
+  }, [aberto]);
+
+  function aoTeclarMenu(e: KeyboardEvent<HTMLUListElement>) {
+    const itens = [...(menuRef.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+    const i = itens.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setAberto(false);
+      botaoRef.current?.focus();
+    } else if (e.key === "Tab") setAberto(false);
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      const n = itens.length;
+      const alvo = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : e.key === "ArrowDown" ? (i + 1) % n : (i - 1 + n) % n;
+      itens[alvo]?.focus();
+    }
+  }
+
+  return (
+    <div className="menu-acoes fa-menu" ref={caixaRef}>
+      <button
+        ref={botaoRef}
+        type="button"
+        className="botao botao-secundario fa-botao-acoes"
+        aria-haspopup="menu"
+        aria-expanded={aberto}
+        aria-controls={aberto ? id : undefined}
+        onClick={() => setAberto((a) => !a)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && !aberto) {
+            e.preventDefault();
+            setAberto(true);
+          }
+        }}
+      >
+        Ações <IconeFicha nome="seta-baixo" tamanho={16} />
+      </button>
+      {aberto ? (
+        <ul id={id} ref={menuRef} role="menu" aria-label={`Registrar nova ação em ${quem}`} className="menu-acoes-lista" onKeyDown={aoTeclarMenu}>
+          {acoes.map((a) => (
+            <li key={a.chave} role="none">
+              <Link href={a.href} role="menuitem" tabIndex={-1} className="menu-acoes-item" onClick={() => setAberto(false)}>
+                {a.rotulo}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}

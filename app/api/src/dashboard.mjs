@@ -272,6 +272,104 @@ function atividades(db, pa, hoje) {
   });
 }
 
+// ---------- Topo da Visão geral (KPIs com variação contra o período anterior) ----------
+
+// Variação em %, 1 casa; null sem base (anterior 0 ou sem dado). Base negativa usa o módulo.
+export function variacaoPct(atual, anterior) {
+  if (atual === null || anterior === null || anterior === 0) return null;
+  return umaCasa(((atual - anterior) / Math.abs(anterior)) * 100);
+}
+
+// Ativo numa data: já tinha entrado e ainda não tinha saído (a saída tira o animal no próprio dia).
+const ATIVO_EM = "a.data_entrada <= :data AND (a.data_saida IS NULL OR a.data_saida > :data)";
+
+function rebanhoEm(db, pa, data) {
+  return db.prepare(`SELECT COUNT(*) AS n FROM animais a WHERE ${ATIVO_EM} AND ${FILTRO_ANIMAL}`).get({ ...pa, data }).n;
+}
+
+// Peso médio numa data: última pesagem válida até a data de cada animal ativo nela.
+function pesoMedioEm(db, pa, data) {
+  const r = db
+    .prepare(
+      `SELECT COUNT(*) AS n, SUM(CAST(ROUND(p.peso_kg * 10) AS INTEGER)) AS decimos
+         FROM animais a
+         JOIN pesagens p ON p.id = (SELECT p2.id FROM pesagens p2 WHERE p2.animal_id = a.id AND p2.anulada_em IS NULL
+                                       AND p2.data <= :data ORDER BY p2.data DESC, p2.id DESC LIMIT 1)
+        WHERE ${ATIVO_EM} AND ${FILTRO_ANIMAL}`,
+    )
+    .get({ ...pa, data });
+  return r.n ? Math.round(r.decimos / r.n) / 10 : null;
+}
+
+// Saldo em kg (só produtos em kg, D2) somando as movimentações até a data.
+function estoqueKgEm(db, data) {
+  const r = db
+    .prepare(
+      `SELECT COALESCE(SUM(CASE m.tipo WHEN 'entrada' THEN m.quantidade ELSE -m.quantidade END), 0) AS saldo
+         FROM movimentacoes_estoque m JOIN produtos p ON p.id = m.produto_id
+        WHERE p.unidade = 'kg' AND m.data <= :data`,
+    )
+    .get({ data });
+  return umaCasa(r.saldo);
+}
+
+function totaisFinanceiros(db, inicio, fim) {
+  return db
+    .prepare(
+      `SELECT COALESCE(SUM(CASE tipo WHEN 'receita' THEN valor_centavos END), 0) AS receitas,
+              COALESCE(SUM(CASE tipo WHEN 'despesa' THEN valor_centavos END), 0) AS despesas
+         FROM lancamentos WHERE data_competencia BETWEEN :inicio AND :fim AND status <> 'cancelado'`,
+    )
+    .get({ inicio, fim });
+}
+
+const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+// Semanal e mensal cobrem o período inteiro (somam os totais). Se um mês se repete (365 dias
+// pega dezembro de dois anos), todos os rótulos levam o ano: "dez/25".
+function seriesFinanceiras(db, periodo) {
+  const semanal = barrasFinanceiras(db, periodo, "semana").map((b, i) => ({
+    rotulo: `Sem ${i + 1}`,
+    receitasCentavos: b.receitasCentavos,
+    despesasCentavos: b.despesasCentavos,
+  }));
+  const meses = barrasFinanceiras(db, periodo, "mes");
+  const nomes = meses.map((b) => MESES_CURTOS[Number(b.inicio.slice(5, 7)) - 1]);
+  const repete = new Set(nomes).size !== nomes.length;
+  const mensal = meses.map((b, i) => ({
+    rotulo: repete ? `${nomes[i]}/${b.inicio.slice(2, 4)}` : nomes[i],
+    receitasCentavos: b.receitasCentavos,
+    despesasCentavos: b.despesasCentavos,
+  }));
+  return { semanal, mensal };
+}
+
+// O período anterior tem a mesma duração e termina na véspera do início do atual.
+// Fica fora de montarDashboard: parte2-igual.test.mjs congela o objeto dele por hash.
+export function montarTopo(db, filtros, hoje) {
+  const periodo = { dias: filtros.periodo, ...intervaloPeriodo(hoje, filtros.periodo) };
+  const pa = { especie: filtros.especie, lote: filtros.lote };
+  const fimAnt = somarDias(periodo.inicio, -1);
+  const iniAnt = somarDias(fimAnt, -(periodo.dias - 1));
+  const rebanho = rebanhoEm(db, pa, periodo.fim);
+  const estoqueKg = estoqueKgEm(db, periodo.fim);
+  const atual = totaisFinanceiros(db, periodo.inicio, periodo.fim);
+  const anterior = totaisFinanceiros(db, iniAnt, fimAnt);
+  const resultado = atual.receitas - atual.despesas;
+  const series = seriesFinanceiras(db, periodo);
+  return {
+    rebanho: { atual: rebanho, variacaoPct: variacaoPct(rebanho, rebanhoEm(db, pa, fimAnt)) },
+    estoqueKg: { atual: estoqueKg, variacaoPct: variacaoPct(estoqueKg, estoqueKgEm(db, fimAnt)) },
+    financeiro: { resultadoCentavos: resultado, variacaoPct: variacaoPct(resultado, anterior.receitas - anterior.despesas) },
+    tarefas: { pendentes: db.prepare("SELECT COUNT(*) AS n FROM tarefas WHERE status = 'pendente'").get().n },
+    pesoMedio: { variacaoPct: variacaoPct(pesoMedioEm(db, pa, periodo.fim), pesoMedioEm(db, pa, fimAnt)) },
+    financeiroSemanal: series.semanal,
+    financeiroMensal: series.mensal,
+    receitasTotalCentavos: atual.receitas,
+    despesasTotalCentavos: atual.despesas,
+  };
+}
+
 // filtros = { periodo, especie, lote } já validados; hoje = "AAAA-MM-DD".
 export function montarDashboard(db, filtros, hoje) {
   const periodo = { dias: filtros.periodo, ...intervaloPeriodo(hoje, filtros.periodo) };
@@ -284,13 +382,7 @@ export function montarDashboard(db, filtros, hoje) {
   const produtos = estoque(db);
   // Card de ração: soma só o que é em kg (D2: sem conversão de litro ou unidade).
   const saldoKg = umaCasa(produtos.filter((p) => p.unidade === "kg").reduce((s, p) => s + p.saldoKg, 0));
-  const totais = db
-    .prepare(
-      `SELECT COALESCE(SUM(CASE tipo WHEN 'receita' THEN valor_centavos END), 0) AS receitas,
-              COALESCE(SUM(CASE tipo WHEN 'despesa' THEN valor_centavos END), 0) AS despesas
-         FROM lancamentos WHERE data_competencia BETWEEN :inicio AND :fim AND status <> 'cancelado'`,
-    )
-    .get({ inicio: periodo.inicio, fim: periodo.fim });
+  const totais = totaisFinanceiros(db, periodo.inicio, periodo.fim);
   const resultado = totais.receitas - totais.despesas;
   const agrupamento = filtros.periodo === 30 ? "semana" : "mes";
 

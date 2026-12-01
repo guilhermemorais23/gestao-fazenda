@@ -2,44 +2,51 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { menuDoPerfil } from "../lib/menu.ts";
+import { grupoAtivo, linkAtivo, menuDoPerfil } from "../lib/menu.ts";
 import type { ItemMenu } from "../lib/menu.ts";
 import type { Usuario } from "../lib/tipos.ts";
-import BotaoSair from "./BotaoSair";
+import Icone from "./Icone";
+import BuscaGlobal from "./shell/BuscaGlobal";
+import MenuUsuario from "./shell/MenuUsuario";
 
 const ID_MENU = "menu-lateral";
 /** Igual ao @media do menu fixo no globals.css. */
 const MENU_FIXO = "(min-width: 1024px)";
 
-const ROTULO_PERFIL = { administrador: "Administrador", campo: "Campo/Operador" } as const;
+// Largura da janela sem efeito nem setState: o React assina o matchMedia.
+function assinarLargura(avisar: () => void) {
+  const m = window.matchMedia(MENU_FIXO);
+  m.addEventListener("change", avisar);
+  return () => m.removeEventListener("change", avisar);
+}
+const larguraAgora = () => window.matchMedia(MENU_FIXO).matches;
+const larguraNoServidor = () => true;
 
-export default function Shell({ versao, usuario = null, children }: { versao: string; usuario?: Usuario | null; children: ReactNode }) {
+type Props = { versao: string; usuario?: Usuario | null; alertasNovos?: number | null; children: ReactNode };
+
+// Moldura do app (visual da imagem aprovada): barra lateral verde-escura com grupos que abrem e
+// fecham, cartão de ajuda e versão embaixo; cabeçalho branco com ☰, busca (Ctrl+K), sino e o
+// menu do usuário. No PC o ☰ recolhe a barra (só ícones); abaixo de 1024 px ela vira gaveta.
+export default function Shell({ versao, usuario = null, alertasNovos = null, children }: Props) {
   const pathname = usePathname();
   const login = pathname === "/login";
-  // Guarda em qual página o menu foi aberto: ao trocar de página ele já conta
-  // como fechado, sem precisar de efeito para "fechar ao navegar".
+  const largo = useSyncExternalStore(assinarLargura, larguraAgora, larguraNoServidor);
+  // Guarda em qual página a gaveta foi aberta: ao trocar de página ela já conta como fechada,
+  // e no PC (menu fixo) ela nunca está "aberta".
   const [abertoEm, setAbertoEm] = useState<string | null>(null);
-  const aberto = abertoEm === pathname;
+  const aberto = !largo && abertoEm === pathname;
+  const [recolhidoPc, setRecolhidoPc] = useState(false);
+  const recolhido = largo && recolhidoPc;
+  // Grupos abertos/fechados à mão; sem escolha, abre o grupo da página atual.
+  const [grupos, setGrupos] = useState<Record<string, boolean>>({});
   const menuRef = useRef<HTMLElement>(null);
   const botaoRef = useRef<HTMLButtonElement>(null);
 
-  // Ao alargar a janela até o menu fixo (mesmo ponto de quebra do globals.css), a gaveta
-  // aberta deixa de existir: fecha o estado para não voltar aberta (e com aria-expanded
-  // "true") quando a janela estreitar de novo.
-  useEffect(() => {
-    const largo = window.matchMedia(MENU_FIXO);
-    function aoMudar(evento: MediaQueryListEvent) {
-      if (evento.matches) setAbertoEm(null);
-    }
-    largo.addEventListener("change", aoMudar);
-    return () => largo.removeEventListener("change", aoMudar);
-  }, []);
-
   useEffect(() => {
     if (!aberto) return;
-    menuRef.current?.querySelector<HTMLAnchorElement>("a")?.focus();
+    menuRef.current?.querySelector<HTMLElement>("a, button")?.focus();
 
     function aoTeclar(evento: KeyboardEvent) {
       if (evento.key === "Escape") {
@@ -63,74 +70,126 @@ export default function Shell({ versao, usuario = null, children }: { versao: st
   // Tela de login (Parte 8): sem menu.
   if (login) return <main className="conteudo conteudo-login">{children}</main>;
 
-  return (
-    <div className="shell">
-      <header className="barra-topo">
-        <span className="marca">Fazenda Horizonte</span>
-        <button
-          ref={botaoRef}
-          type="button"
-          className="botao-menu"
-          aria-expanded={aberto}
-          aria-controls={ID_MENU}
-          onClick={() => setAbertoEm(aberto ? null : pathname)}
-        >
-          {aberto ? "Fechar" : "Menu"}
-        </button>
-      </header>
+  const itens = menuDoPerfil(usuario?.perfil ?? null);
+  const fecharGaveta = () => setAbertoEm(null);
 
+  function alternarMenu() {
+    if (largo) setRecolhidoPc((r) => !r);
+    else setAbertoEm(aberto ? null : pathname);
+  }
+
+  function alternarGrupo(item: ItemMenu) {
+    const atual = grupos[item.rotulo] ?? grupoAtivo(item, pathname);
+    // Recolhido (só ícones): tocar no grupo abre a barra com o grupo aberto.
+    if (recolhido) {
+      setRecolhidoPc(false);
+      setGrupos((g) => ({ ...g, [item.rotulo]: true }));
+      return;
+    }
+    setGrupos((g) => ({ ...g, [item.rotulo]: !atual }));
+  }
+
+  const rotuloBotao = largo ? (recolhido ? "Expandir o menu" : "Recolher o menu") : aberto ? "Fechar o menu" : "Abrir o menu";
+
+  return (
+    <div className="shell" data-recolhido={recolhido || undefined}>
       <nav id={ID_MENU} ref={menuRef} className="menu-lateral" data-aberto={aberto} aria-label="Menu principal">
-        <span className="marca">Fazenda Horizonte</span>
+        <div className="menu-marca">
+          <Link href="/" className="menu-marca-link" onClick={fecharGaveta}>
+            <span className="menu-logo">
+              <Icone nome="colinas" tamanho={40} />
+            </span>
+            <span className="menu-texto menu-marca-texto">
+              <span>Fazenda</span> <span>Horizonte</span>
+            </span>
+          </Link>
+          {aberto ? (
+            <button type="button" className="botao-icone menu-fechar" aria-label="Fechar o menu" onClick={() => { fecharGaveta(); botaoRef.current?.focus(); }}>
+              <Icone nome="fechar" />
+            </button>
+          ) : null}
+        </div>
+
         <ul className="menu-lista">
-          {menuDoPerfil(usuario?.perfil ?? null).map((item) => (
-            <ItemDoMenu key={item.href} item={item} pathname={pathname} aoNavegar={() => setAbertoEm(null)} />
-          ))}
+          {itens.map((item) =>
+            item.filhos ? (
+              <ItemGrupo
+                key={item.rotulo}
+                item={item}
+                pathname={pathname}
+                aberto={!recolhido && (grupos[item.rotulo] ?? grupoAtivo(item, pathname))}
+                aoAlternar={() => alternarGrupo(item)}
+                aoNavegar={fecharGaveta}
+              />
+            ) : (
+              <li key={item.href}>
+                {/* Fecha a gaveta também quando o link é da própria página (o endereço não muda). */}
+                <Link href={item.href} className="menu-link" title={recolhido ? item.rotulo : undefined} aria-current={linkAtivo(item.href, pathname) ? "page" : undefined} onClick={fecharGaveta}>
+                  {item.icone ? <Icone nome={item.icone} /> : null}
+                  <span className="menu-texto">{item.rotulo}</span>
+                </Link>
+              </li>
+            ),
+          )}
         </ul>
-        {usuario ? (
-          <div className="menu-usuario">
-            <span className="menu-usuario-nome">{usuario.nome}</span>
-            <span className="menu-usuario-perfil">{ROTULO_PERFIL[usuario.perfil]}</span>
-            <BotaoSair />
-          </div>
-        ) : null}
-        <p className="menu-rodape">{versao}</p>
+
+        <div className="menu-ajuda">
+          <span className="menu-ajuda-icone">
+            <Icone nome="suporte" tamanho={24} />
+          </span>
+          <p className="menu-ajuda-titulo">Precisa de ajuda?</p>
+          <p className="menu-ajuda-texto">Acesse a documentação ou fale com o suporte.</p>
+          <Link href="/ajuda" className="menu-ajuda-botao" title={recolhido ? "Ajuda e suporte" : undefined} onClick={fecharGaveta}>
+            <Icone nome="ajuda" tamanho={20} className="menu-ajuda-botao-icone" />
+            <span className="menu-texto">Suporte</span>
+          </Link>
+        </div>
+        <p className="menu-rodape">
+          <span className="menu-texto">{versao} · Dados fictícios</span>
+        </p>
       </nav>
 
-      <main className="conteudo">{children}</main>
+      <div className="shell-principal">
+        <header className="barra-topo">
+          <button ref={botaoRef} type="button" className="botao-icone botao-menu" aria-expanded={largo ? !recolhido : aberto} aria-controls={ID_MENU} aria-label={rotuloBotao} title={rotuloBotao} onClick={alternarMenu}>
+            <Icone nome="menu" tamanho={22} />
+          </button>
+          <BuscaGlobal />
+          <div className="barra-topo-acoes">
+            <Link href="/alertas" className="botao-icone sino" aria-label={alertasNovos ? `Alertas: ${alertasNovos} ${alertasNovos === 1 ? "novo" : "novos"}` : "Alertas"} title="Alertas">
+              <Icone nome="sino" tamanho={22} />
+              {alertasNovos ? <span className="sino-ponto" aria-hidden="true" /> : null}
+            </Link>
+            {usuario ? <MenuUsuario usuario={usuario} versao={versao} /> : null}
+          </div>
+        </header>
+        <main className="conteudo">{children}</main>
+      </div>
     </div>
   );
 }
 
-type PropsItem = { item: ItemMenu; pathname: string; aoNavegar: () => void };
+type PropsGrupo = { item: ItemMenu; pathname: string; aberto: boolean; aoAlternar: () => void; aoNavegar: () => void };
 
-function ItemDoMenu({ item, pathname, aoNavegar }: PropsItem) {
-  if (item.filhos) {
-    // Grupo sempre aberto: só título, sem link nem botão.
-    const idGrupo = `grupo-${item.href.slice(1)}`;
-    return (
-      <li>
-        <span className="menu-grupo" id={idGrupo}>
-          {item.rotulo}
-        </span>
-        <ul className="menu-sublista" aria-labelledby={idGrupo}>
-          {item.filhos.map((filho) => (
-            <ItemDoMenu key={filho.href} item={filho} pathname={pathname} aoNavegar={aoNavegar} />
-          ))}
-        </ul>
-      </li>
-    );
-  }
+function ItemGrupo({ item, pathname, aberto, aoAlternar, aoNavegar }: PropsGrupo) {
+  const idLista = `grupo-${item.rotulo.normalize("NFD").replace(/[^\w]/g, "").toLowerCase()}`;
+  const ativo = grupoAtivo(item, pathname);
   return (
     <li>
-      {/* Fecha a gaveta também quando o link é da própria página (o endereço não muda). */}
-      <Link
-        href={item.href}
-        className="menu-link"
-        aria-current={pathname === item.href ? "page" : undefined}
-        onClick={aoNavegar}
-      >
-        {item.rotulo}
-      </Link>
+      <button type="button" className="menu-link menu-grupo" aria-expanded={aberto} aria-controls={idLista} data-ativo={ativo || undefined} title={item.rotulo} onClick={aoAlternar}>
+        {item.icone ? <Icone nome={item.icone} /> : null}
+        <span className="menu-texto">{item.rotulo}</span>
+        <Icone nome="seta-baixo" tamanho={16} className="menu-seta" />
+      </button>
+      <ul id={idLista} className="menu-sublista" hidden={!aberto}>
+        {item.filhos!.map((filho) => (
+          <li key={filho.href}>
+            <Link href={filho.href} className="menu-link menu-sublink" aria-current={linkAtivo(filho.href, pathname) ? "page" : undefined} onClick={aoNavegar}>
+              {filho.rotulo}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </li>
   );
 }

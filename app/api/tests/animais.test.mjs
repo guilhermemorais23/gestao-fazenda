@@ -5,7 +5,8 @@ import { createApp } from "../src/app.mjs";
 import { abrirBanco } from "../src/db/abrir.mjs";
 import { gerarDadosDemo } from "../src/seed/gerar.mjs";
 import { aplicarSeed } from "../src/seed/aplicar.mjs";
-import { CATEGORIAS } from "../src/regras.mjs";
+import { CATEGORIAS, gmd } from "../src/regras.mjs";
+import * as apoio from "./apoio.mjs";
 
 const HOJE = "2026-12-02";
 const AGORA = "2026-12-02T13:45:00.000Z";
@@ -27,6 +28,7 @@ after(async () => {
     await new Promise((resolve) => s.server.close(resolve));
     s.db.close();
   }
+  await apoio.fecharTodos();
 });
 
 let L; // servidor só de leitura
@@ -54,6 +56,13 @@ const cods = (r) => r.itens.map((i) => i.codigo);
 const animal = (codigo) => dados.animais.find((a) => a.codigo === codigo);
 const pesagensDe = (codigo) =>
   dados.pesagens.filter((p) => p.animal_id === animal(codigo).id).sort((a, b) => a.data.localeCompare(b.data));
+
+// GMD da última pesagem válida contra a válida anterior, contado à mão nos dados do gerador.
+const gmdEsperado = (codigo) => {
+  const v = pesagensDe(codigo).filter((p) => p.anulada_em === null);
+  const [ant, atual] = v.slice(-2);
+  return v.length >= 2 ? gmd(ant.peso_kg, ant.data, atual.peso_kg, atual.data) : null;
+};
 
 // ---------- Lista ----------
 
@@ -83,6 +92,7 @@ test("lista padrão: só ativos (67), por código, com o formato combinado", asy
     dataEntrada: animal("BOI-012").data_entrada,
     pesoAtualKg: ultima.peso_kg,
     dataUltimaPesagem: ultima.data,
+    gmdKgDia: gmdEsperado("BOI-012"),
   });
 });
 
@@ -131,6 +141,55 @@ test("lista: ordenação por código, entrada e peso, crescente e decrescente", 
   assert.equal(pesos[0], maisPesado);
   const asc = (await lista("?ordem=peso&dir=asc")).itens.map((i) => i.pesoAtualKg);
   assert.deepEqual(asc, [...pesos].reverse());
+});
+
+test("lista: GMD (kg/dia) de cada animal pela última pesagem válida contra a anterior", async () => {
+  const r = await lista("?status=todos");
+  assert.equal(r.total, 68);
+  for (const i of r.itens) assert.equal(i.gmdKgDia, gmdEsperado(i.codigo), i.codigo);
+  const boi12 = r.itens.find((i) => i.codigo === "BOI-012");
+  assert.equal(typeof boi12.gmdKgDia, "number");
+  assert.ok(boi12.gmdKgDia > 0);
+});
+
+test("lista: GMD ignora pesagem anulada, dá null com 1 pesagem e com intervalo zero ou negativo", async () => {
+  const s = await subir();
+  const gmdDe = async (codigo) => (await lista(`?status=todos&q=${codigo}`, s)).itens.find((i) => i.codigo === codigo).gmdKgDia;
+
+  // Anulada a última: o GMD passa a ser a válida anterior contra a de antes dela.
+  const v = pesagensDe("BOI-012");
+  const ultimaId = s.db.prepare("SELECT id FROM pesagens WHERE animal_id = ? ORDER BY data DESC, id DESC LIMIT 1").get(animal("BOI-012").id).id;
+  const an = await enviar(s, "POST", `/api/pesagens/${ultimaId}/anular`, { motivo: "Balança descalibrada" });
+  assert.equal(an.status, 200, JSON.stringify(an.corpo));
+  const [a, b] = v.slice(-3, -1);
+  assert.equal(await gmdDe("BOI-012"), v.length >= 3 ? gmd(a.peso_kg, a.data, b.peso_kg, b.data) : null);
+
+  // Só a pesagem de entrada: null.
+  const novo = await enviar(s, "POST", "/api/animais", OVINO_NOVO);
+  assert.equal(novo.status, 201, JSON.stringify(novo.corpo));
+  assert.equal(await gmdDe(novo.corpo.codigo), null);
+
+  // Intervalo zero ou negativo: o banco não aceita 2 válidas no mesmo dia (índice único), e a regra
+  // reaproveitada pela lista devolve null nesses casos.
+  assert.throws(() =>
+    s.db
+      .prepare("INSERT INTO pesagens (animal_id, data, peso_kg) SELECT id, data_entrada, 19 FROM animais WHERE codigo = ?")
+      .run(novo.corpo.codigo),
+  );
+  assert.equal(gmd(18.4, "2026-11-20", 19, "2026-11-20"), null);
+  assert.equal(gmd(18.4, "2026-11-21", 19, "2026-11-20"), null);
+});
+
+test("lista: o perfil Campo recebe o GMD igual ao administrador (não é dinheiro)", async () => {
+  const s = await apoio.subir({ auth: true });
+  const admin = await apoio.entrarComo(s, "admin", "fazenda-admin");
+  const campo = await apoio.entrarComo(s, "campo", "fazenda-campo");
+  const rA = await apoio.get(s, "/api/animais?status=todos", admin);
+  const rC = await apoio.get(s, "/api/animais?status=todos", campo);
+  assert.equal(rA.status, 200);
+  assert.equal(rC.status, 200);
+  assert.deepEqual(rC.corpo.itens.map((i) => [i.codigo, i.gmdKgDia]), rA.corpo.itens.map((i) => [i.codigo, i.gmdKgDia]));
+  assert.ok(rC.corpo.itens.some((i) => typeof i.gmdKgDia === "number"));
 });
 
 test("lista: parâmetro inválido dá 400 com a mensagem no campo", async () => {

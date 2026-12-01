@@ -1,116 +1,111 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ItemMenu } from "../lib/menu.ts";
-import { MENU, rotasEmConstrucao, encontrarPorSlug, rotuloVersao } from "../lib/menu.ts";
+import { MENU, SO_ADMINISTRADOR, encontrarPorSlug, folhasDoMenu, grupoAtivo, iniciais, linkAtivo, menuDoPerfil, nomeSemNota, rotasEmConstrucao, rotuloVersao } from "../lib/menu.ts";
 
 function todos(itens: ItemMenu[]): ItemMenu[] {
   return itens.flatMap((item) => [item, ...todos(item.filhos ?? [])]);
 }
 
-test("menu tem os 14 itens da spec seção 3, na ordem", () => {
+// Visual novo (30/11): o menu passou a ter os 9 itens da imagem aprovada; os outros entraram nos
+// grupos Manejo e Financeiro. Antes eram 14 itens de primeiro nível (teste antigo trocado por estes).
+test("primeiro nível = os 9 itens da imagem, na ordem, cada um com ícone", () => {
   assert.deepEqual(
     MENU.map((item) => item.rotulo),
-    [
-      "Dashboard",
-      "Animais",
-      "Lotes",
-      "Pesagens",
-      "Manejo",
-      "Estoque",
-      "Financeiro",
-      "Compras",
-      "Vendas",
-      "Equipe",
-      "Locais",
-      "Relatórios",
-      "Alertas",
-      "Configurações / Integrações",
-    ],
+    ["Visão geral", "Animais", "Lotes", "Pesagens", "Estoque", "Manejo", "Financeiro", "Relatórios", "Configurações"],
   );
+  for (const item of MENU) assert.ok(item.icone, `${item.rotulo} sem ícone`);
 });
 
-test("Manejo tem os 4 subitens, na ordem, e é o único grupo", () => {
-  const manejo = MENU.find((item) => item.rotulo === "Manejo");
-  assert.ok(manejo);
-  assert.deepEqual(
-    manejo.filhos?.map((f) => [f.rotulo, f.href, f.parte]),
-    [
-      ["Alimentação", "/manejo/alimentacao", 6],
-      ["Sanidade", "/manejo/sanidade", 8],
-      ["Reprodução", "/manejo/reproducao", 8],
-      ["Atividades", "/manejo/atividades", 8],
-    ],
-  );
-  assert.equal(MENU.filter((item) => item.filhos).length, 1);
+test("todas as páginas do menu antigo continuam no menu novo (nenhuma some)", () => {
+  const antigas = [
+    "/",
+    "/animais",
+    "/lotes",
+    "/pesagens",
+    "/manejo/alimentacao",
+    "/manejo/sanidade",
+    "/manejo/reproducao",
+    "/manejo/atividades",
+    "/estoque",
+    "/financeiro",
+    "/compras",
+    "/vendas",
+    "/equipe",
+    "/locais",
+    "/relatorios",
+    "/alertas",
+    "/configuracoes",
+  ];
+  const novas = folhasDoMenu().map((i) => i.href);
+  for (const href of antigas) assert.ok(novas.includes(href), `${href} sumiu do menu`);
+  // Página nova depois do visual novo: a Agenda (home do manejo, /manejo).
+  assert.deepEqual(novas.filter((h) => !antigas.includes(h)), ["/manejo"]);
 });
 
-test("todos os href são únicos e começam com /", () => {
-  const hrefs = todos(MENU).map((item) => item.href);
+test("grupos Manejo e Financeiro com os subitens, na ordem", () => {
+  const filhos = (rotulo: string) => MENU.find((i) => i.rotulo === rotulo)?.filhos?.map((f) => f.href);
+  assert.deepEqual(filhos("Manejo"), ["/manejo", "/manejo/alimentacao", "/manejo/sanidade", "/manejo/reproducao", "/manejo/atividades", "/alertas", "/locais", "/equipe"]);
+  assert.deepEqual(filhos("Financeiro"), ["/financeiro", "/compras", "/vendas"]);
+  assert.equal(MENU.filter((item) => item.filhos).length, 2);
+});
+
+test("os href das páginas são únicos e começam com /", () => {
+  const hrefs = folhasDoMenu().map((item) => item.href);
   assert.equal(new Set(hrefs).size, hrefs.length);
-  for (const href of hrefs) assert.match(href, /^\/[a-z/]*$/);
+  for (const href of todos(MENU).map((i) => i.href)) assert.match(href, /^\/[a-z/]*$/);
 });
 
-test("Dashboard é / na Parte 1; os outros ficam entre a Parte 2 e a 9", () => {
-  const [dashboard, ...resto] = todos(MENU);
-  assert.equal(dashboard.href, "/");
-  assert.equal(dashboard.parte, 1);
-  for (const item of resto) {
-    assert.ok(item.parte >= 2 && item.parte <= 9, `${item.rotulo}: parte ${item.parte}`);
-  }
+test("Campo não vê nenhum item de dinheiro nem Equipe; grupo vazio (Financeiro) some", () => {
+  const campo = menuDoPerfil("campo");
+  const hrefs = folhasDoMenu(campo).map((i) => i.href);
+  for (const href of SO_ADMINISTRADOR) assert.ok(!hrefs.includes(href), `Campo vê ${href}`);
+  assert.ok(!campo.some((i) => i.rotulo === "Financeiro"));
+  // O resto continua: tudo o que não é só do administrador.
+  const esperado = folhasDoMenu().map((i) => i.href).filter((h) => !SO_ADMINISTRADOR.includes(h));
+  assert.deepEqual(hrefs, esperado);
+  assert.deepEqual(menuDoPerfil("administrador"), MENU);
+  assert.deepEqual(menuDoPerfil(null), MENU);
 });
 
-test("partes de cada módulo seguem o design", () => {
-  const partes = Object.fromEntries(todos(MENU).map((item) => [item.href, item.parte]));
-  assert.deepEqual(partes, {
-    "/": 1,
-    "/animais": 3,
-    "/lotes": 4,
-    "/pesagens": 5,
-    "/manejo": 6,
-    "/manejo/alimentacao": 6,
-    "/manejo/sanidade": 8,
-    "/manejo/reproducao": 8,
-    "/manejo/atividades": 8,
-    "/estoque": 6,
-    "/financeiro": 7,
-    "/compras": 7,
-    "/vendas": 7,
-    "/equipe": 8,
-    "/locais": 4,
-    "/relatorios": 8,
-    "/alertas": 8,
-    "/configuracoes": 9,
-  });
+test("link ativo: a página e as de dentro dela; Visão geral só no /", () => {
+  assert.equal(linkAtivo("/", "/"), true);
+  assert.equal(linkAtivo("/", "/animais"), false);
+  assert.equal(linkAtivo("/animais", "/animais/BOI-001"), true);
+  assert.equal(linkAtivo("/lotes", "/locais"), false);
+  assert.equal(linkAtivo("/financeiro", "/financeiro-x"), false);
+  const manejo = MENU.find((i) => i.rotulo === "Manejo")!;
+  assert.equal(grupoAtivo(manejo, "/manejo/sanidade/novo"), true);
+  assert.equal(grupoAtivo(manejo, "/alertas"), true);
+  assert.equal(grupoAtivo(manejo, "/estoque"), false);
+  // Agenda (/manejo): acende no /manejo e no grupo, mas não junto com Sanidade, Atividades...
+  assert.equal(grupoAtivo(manejo, "/manejo"), true);
+  assert.equal(linkAtivo("/manejo", "/manejo"), true);
+  assert.equal(linkAtivo("/manejo", "/manejo/sanidade"), false);
+  assert.equal(linkAtivo("/manejo", "/manejo/atividades/nova"), false);
+  assert.equal(linkAtivo("/manejo/sanidade", "/manejo/sanidade/3"), true);
+  assert.equal(linkAtivo("/financeiro", "/financeiro/novo"), true);
 });
 
-test("rotasEmConstrucao: na Parte 9 todas as páginas do menu têm tela própria", () => {
+test("avatar: iniciais e nome sem a nota entre parênteses", () => {
+  assert.equal(iniciais("Marina Alves (fictícia)"), "MA");
+  assert.equal(iniciais("João Batista da Silva"), "JS");
+  assert.equal(iniciais("joão"), "J");
+  assert.equal(iniciais("(fictícia)"), "?");
+  assert.equal(nomeSemNota("Marina Alves (fictícia)"), "Marina Alves");
+});
+
+test("rotasEmConstrucao: todas as páginas do menu têm tela própria", () => {
   assert.deepEqual(rotasEmConstrucao(), []);
 });
 
-test("encontrarPorSlug: nenhuma página fica Em construção", () => {
-  assert.equal(encontrarPorSlug(["configuracoes"]), null, "Configurações tem tela própria desde a Parte 9");
-  assert.equal(encontrarPorSlug(["manejo", "sanidade"]), null);
-  assert.equal(encontrarPorSlug(["financeiro"]), null);
-});
-
-test("encontrarPorSlug devolve null para endereço inventado, grupo e Dashboard", () => {
-  assert.equal(encontrarPorSlug(["inexistente"]), null);
-  assert.equal(encontrarPorSlug(["manejo"]), null);
-  assert.equal(encontrarPorSlug([]), null);
-  assert.equal(encontrarPorSlug(["financeiro", "extra"]), null);
-  assert.equal(encontrarPorSlug(["estoque"]), null, "Estoque não é mais Em construção");
-  assert.equal(encontrarPorSlug(["manejo", "alimentacao"]), null, "Alimentação não é mais Em construção");
-  assert.equal(encontrarPorSlug(["animais"]), null, "Animais não é mais Em construção");
-  assert.equal(encontrarPorSlug(["lotes"]), null, "Lotes não é mais Em construção");
-  assert.equal(encontrarPorSlug(["locais"]), null, "Locais não é mais Em construção");
-  assert.equal(encontrarPorSlug(["pesagens"]), null, "Pesagens não é mais Em construção");
+test("encontrarPorSlug devolve null para endereço inventado, grupo e páginas prontas", () => {
+  for (const slug of [["inexistente"], ["manejo"], [], ["financeiro", "extra"], ["estoque"], ["configuracoes"], ["manejo", "sanidade"]]) {
+    assert.equal(encontrarPorSlug(slug), null, slug.join("/"));
+  }
 });
 
 test("rotuloVersao mostra a versão e a parte (número do meio)", () => {
   assert.equal(rotuloVersao("0.1.0"), "v0.1.0 · Parte 1");
-  assert.equal(rotuloVersao("0.2.3"), "v0.2.3 · Parte 2");
-  assert.equal(rotuloVersao("0.3.0"), "v0.3.0 · Parte 3");
-  assert.equal(rotuloVersao("0.4.0"), "v0.4.0 · Parte 4");
-  assert.equal(rotuloVersao("0.5.0"), "v0.5.0 · Parte 5");
-  assert.equal(rotuloVersao("0.6.0"), "v0.6.0 · Parte 6");
+  assert.equal(rotuloVersao("0.10.0"), "v0.10.0 · Parte 10");
 });

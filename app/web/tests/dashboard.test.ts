@@ -131,9 +131,11 @@ test("os outros cards mantêm a dica com ou sem filtro", () => {
   }
 });
 
-test("dashboard simples: 4 cards principais de cara, os outros em Ver mais números", async () => {
+// Visual novo (D2): os cards de cara são Rebanho, Estoque, Resultado e Pendências. Pendências vem
+// dos alertas (cardsDoTopo), por isso aqui ficam 3; o Peso médio passou para "Ver mais números".
+test("dashboard simples: cards principais de cara, os outros em Ver mais números", async () => {
   const { CARDS_PRINCIPAIS } = await import("../lib/dashboard.ts");
-  assert.deepEqual([...CARDS_PRINCIPAIS], ["animaisAtivos", "pesoMedio", "estoque", "resultado"]);
+  assert.deepEqual([...CARDS_PRINCIPAIS], ["animaisAtivos", "estoque", "resultado"]);
   for (const c of CARDS_PRINCIPAIS) assert.ok(CARDS.some((x) => x.chave === c), c);
 });
 

@@ -1,7 +1,7 @@
 import express from "express";
 import { categoriasExtras, criarCategoria } from "./categorias.mjs";
 import { validarFiltros, validarFiltrosAnimais, hojeLocal } from "./regras.mjs";
-import { listarLotes, montarDashboard, montarFiltros } from "./dashboard.mjs";
+import { listarLotes, montarDashboard, montarFiltros, montarTopo } from "./dashboard.mjs";
 import { criarAnimal, editarAnimal, fichaAnimal, idsDeLotesELocais, listarAnimais, opcoesAnimais } from "./animais.mjs";
 import { criarLote, detalheLote, editarLote, idDaRota, listarLotesCompleto, opcoesLotes } from "./lotes.mjs";
 import { criarLocal, detalheLocal, editarLocal, listarLocais } from "./locais.mjs";
@@ -20,6 +20,7 @@ import {
 } from "./estoque.mjs";
 import { validarFiltrosFinanceiro, idValido } from "./regras-financeiro.mjs";
 import { criarLancamento, detalheLancamento, editarLancamento, listarFinanceiro, opcoesFinanceiro } from "./financeiro.mjs";
+import { painelFinanceiro } from "./financeiro-painel.mjs";
 import { detalheVenda, listarVendas, opcoesVendas, registrarVenda } from "./vendas.mjs";
 import { criarFornecedor, detalheFornecedor, editarFornecedor, listarCompras, listarFornecedores, opcoesFornecedores } from "./compras.mjs";
 import { semDinheiro, veDinheiro, COOKIE_SESSAO, PERFIS, checarHost, cookieSessao, entrar, lerCookie, podeAcessar, sair, usuarioDaSessao } from "./auth.mjs";
@@ -30,6 +31,7 @@ import { listarAlertas, mudarStatusAlerta, sincronizarAlertas } from "./alertas.
 import { validarFiltrosAlertas } from "./regras-manejo.mjs";
 import { RELATORIOS, gerarRelatorio, paraCsv, validarRelatorio } from "./relatorios.mjs";
 import { montarConfiguracoes } from "./configuracoes.mjs";
+import { buscar, validarBusca } from "./busca.mjs";
 
 // ?pagina=N&porPagina=M (opcionais). Inteiros pequenos; fora disso -> null (400).
 function lerPaginacao(q) {
@@ -177,9 +179,26 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
     // sincronizados aqui também, para o Dashboard mostrar o mesmo que a tela de Alertas.
     sincronizarAlertas(db, hoje());
     const d = montarDashboard(db, validacao.filtros, hoje());
+    d.topo = montarTopo(db, validacao.filtros, hoje());
     // Despesa acima do limite é assunto de dinheiro: só o administrador vê (igual à tela de Alertas).
-    if (!ehAdmin(req)) d.blocos.alertas = d.blocos.alertas.filter((a) => a.tipo !== "despesa_limite");
+    if (!ehAdmin(req)) {
+      d.blocos.alertas = d.blocos.alertas.filter((a) => a.tipo !== "despesa_limite");
+      // A variação do resultado não termina em "Centavos" e o semDinheiro não a pega: sai inteira.
+      d.topo.financeiro = null;
+      d.topo.financeiroSemanal = [];
+      d.topo.financeiroMensal = [];
+    }
     res.json(d);
+  });
+
+  // Busca global do cabeçalho (Ctrl+K). Lançamentos e movimentações só para o administrador.
+  app.get("/api/busca", (req, res) => {
+    const v = validarBusca(req.query.q);
+    if (!v.ok) {
+      res.status(400).json({ erro: v.erro });
+      return;
+    }
+    res.json(buscar(db, v.texto, { comDinheiro: ehAdmin(req) }));
   });
 
   // ---------- Animais (Parte 3) ----------
@@ -447,7 +466,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
   // ---------- Estoque e alimentação (Parte 6) ----------
 
   app.get("/api/estoque", (_req, res) => {
-    res.json(listarEstoque(db));
+    res.json(listarEstoque(db, hoje()));
   });
 
   app.get("/api/estoque/opcoes", (_req, res) => {
@@ -548,6 +567,16 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
 
   app.get("/api/financeiro/opcoes", (_req, res) => {
     res.json(opcoesFinanceiro(db, hoje()));
+  });
+
+  // Painel do Financeiro (variação, 6 meses, últimas e a vencer). Só o período é lido.
+  app.get("/api/financeiro/painel", (req, res) => {
+    const v = validarFiltrosFinanceiro({ periodo: req.query.periodo });
+    if (!v.ok) {
+      res.status(400).json({ erro: v.erro });
+      return;
+    }
+    res.json(painelFinanceiro(db, v.filtros.periodo, hoje()));
   });
 
   app.get("/api/financeiro/lancamentos/:id", (req, res) => {

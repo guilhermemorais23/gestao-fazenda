@@ -100,7 +100,30 @@ export type Dashboard = {
     alertas: Alerta[];
     atividades: Atividade[];
   };
+  /** Visão geral nova: KPIs com variação e o financeiro por semana/mês. Pode faltar (API antiga). */
+  topo?: TopoDashboard;
 };
+
+/** Barra do financeiro do topo ("Sem 1", "dez/26"). */
+export type PontoFinanceiroTopo = { rotulo: string; receitasCentavos: number; despesasCentavos: number };
+
+/** variacaoPct: % contra o período anterior; null = sem base para comparar (a pílula some). */
+export type TopoDashboard = {
+  rebanho: { atual: number; variacaoPct: number | null };
+  estoqueKg: { atual: number; variacaoPct: number | null };
+  /** null para quem não vê dinheiro (Campo). */
+  financeiro: { resultadoCentavos: number; variacaoPct: number | null } | null;
+  tarefas: { pendentes: number };
+  pesoMedio: { variacaoPct: number | null };
+  financeiroSemanal: PontoFinanceiroTopo[];
+  financeiroMensal: PontoFinanceiroTopo[];
+  receitasTotalCentavos: number | null;
+  despesasTotalCentavos: number | null;
+};
+
+/** GET /api/busca?q= (busca do cabeçalho). */
+export type TipoResultadoBusca = "animal" | "lote" | "produto" | "lancamento";
+export type ResultadoBusca = { tipo: TipoResultadoBusca; titulo: string; subtitulo: string; href: string };
 
 // ---------- Animais (Parte 3: app/api/src/animais.mjs) ----------
 
@@ -124,6 +147,8 @@ export type AnimalDaLista = {
   dataEntrada: string;
   pesoAtualKg: number | null;
   dataUltimaPesagem: string | null;
+  /** GMD da última pesagem válida contra a válida anterior; null sem dado (D6). */
+  gmdKgDia: number | null;
 };
 
 export type ListaAnimais = { total: number; itens: AnimalDaLista[] };
@@ -248,6 +273,41 @@ export type FichaAnimal = {
   manejo: Manejo[];
   reproducao: EventoReprodutivo[];
   auditoria: RegistroAuditoria[];
+  /** Visual novo da ficha (app/api/src/ficha-extra.mjs). Opcional: API antiga não manda. */
+  alimentacao?: AlimentacaoAnimal;
+  proximasAcoes?: ProximaAcao[];
+};
+
+/** Um fornecimento ao lote em que o animal estava no dia, com a parte dele (estimada). R$ null para o Campo. */
+export type FornecimentoDoAnimal = {
+  id: number;
+  data: string;
+  loteId: number;
+  loteNome: string;
+  produtoId: number;
+  produto: string;
+  unidade: string;
+  quantidadeLote: number;
+  animaisNoLote: number;
+  quantidadeAnimal: number;
+  custoLoteCentavos: number | null;
+  custoAnimalCentavos: number | null;
+};
+export type AlimentacaoAnimal = {
+  itens: FornecimentoDoAnimal[];
+  totalPorUnidade: { unidade: string; quantidade: number }[];
+  custoTotalCentavos: number | null;
+  nota: string;
+};
+export type ProximaAcao = {
+  tipo: "manejo" | "parto" | "atividade" | "alerta";
+  data: string | null;
+  titulo: string;
+  alvo: "animal" | "lote";
+  atrasada?: boolean;
+  manejoId: number | null;
+  tarefaId: number | null;
+  alertaId: number | null;
 };
 
 // ---------- Lotes e locais (Parte 4: app/api/src/lotes.mjs e locais.mjs) ----------
@@ -446,9 +506,12 @@ export type ProdutoDoEstoque = {
   ultimaMovimentacao: string | null;
 };
 
+/** Linha da lista: + consumo médio por dia dos últimos 30 dias e cobertura em dias (null = sem consumo). */
+export type ProdutoDaListaEstoque = ProdutoDoEstoque & { consumoMedioDia: number | null; coberturaDias: number | null };
+
 export type ListaEstoque = {
   total: number;
-  itens: ProdutoDoEstoque[];
+  itens: ProdutoDaListaEstoque[];
   totais: { valorEstimadoCentavos: number; abaixoMinimo: number };
 };
 
@@ -612,6 +675,21 @@ export type OpcoesFinanceiro = {
 };
 
 export type DetalheLancamento = { lancamento: Lancamento; auditoria: RegistroAuditoria[] };
+
+/** GET /api/financeiro/painel (visual novo): variação, 6 meses, últimas e contas a vencer. */
+export type LancamentoCurto = Pick<Lancamento, "id" | "tipo" | "categoria" | "descricao" | "valorCentavos" | "dataCompetencia" | "status">;
+export type PainelFinanceiro = {
+  hoje: string;
+  periodo: { dias: number | null; inicio: string; fim: string; todos: boolean };
+  atual: { receitasCentavos: number; despesasCentavos: number; resultadoCentavos: number };
+  anterior: { inicio: string; fim: string; receitasCentavos: number; despesasCentavos: number; resultadoCentavos: number } | null;
+  variacao: { receitasPct: number | null; despesasPct: number | null; resultadoPct: number | null };
+  meses: { inicio: string; fim: string; pontos: { mes: string; receitasCentavos: number; despesasCentavos: number }[] };
+  ultimas: LancamentoCurto[];
+  aVencer: { total: number; itens: (LancamentoCurto & { dias: number })[] };
+  /** O banco não guarda vencimento: a data de competência faz o papel dele. */
+  vencimentoPor: "data_competencia";
+};
 
 export type CustoConsolidadoAnimal = {
   estimado: true;

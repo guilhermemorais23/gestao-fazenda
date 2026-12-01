@@ -3,9 +3,11 @@
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
+import Icone from "../Icone";
+import { contarMaisFiltros } from "../../lib/listaAnimais.ts";
 import { useRouter } from "next/navigation";
 import { LIMITE_BUSCA, ROTULO_ESPECIE, queryDosFiltros, trocarFiltroAnimais } from "../../lib/animais.ts";
-import type { CampoFiltroAnimais, FiltrosAnimais } from "../../lib/animais.ts";
+import type { CampoFiltroAnimais, ContagemEspecie, FiltrosAnimais } from "../../lib/animais.ts";
 import type { OpcoesAnimais } from "../../lib/tipos.ts";
 
 type Props = {
@@ -13,7 +15,17 @@ type Props = {
   opcoes: OpcoesAnimais | null;
   /** Filtros que a página leu da URL. */
   atuais: FiltrosAnimais;
+  /** Quantos animais de cada espécie com os outros filtros (abas); null = sem lista. */
+  contagem: ContagemEspecie | null;
 };
+
+// Ordem da imagem aprovada: Todos, Bovinos, Equinos e, no lugar de "Outros", Ovinos.
+const ABAS = [
+  { valor: "", chave: "todos", rotulo: "Todos" },
+  { valor: "bovino", chave: "bovino", rotulo: "Bovinos" },
+  { valor: "equino", chave: "equino", rotulo: "Equinos" },
+  { valor: "ovino", chave: "ovino", rotulo: "Ovinos" },
+] as const;
 
 const ESPERA_BUSCA_MS = 350;
 
@@ -36,11 +48,13 @@ const STATUS = [
 
 // Mesmo padrão do Dashboard: mudar um select muda a URL na hora (sem "Aplicar") e a página
 // do servidor busca a lista nova. A busca espera a pessoa parar de digitar (ou o Enter).
-export default function FiltrosAnimais({ opcoes, atuais }: Props) {
+export default function FiltrosAnimais({ opcoes, atuais, contagem }: Props) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
   const [mostrado, mostrar] = useOptimistic(atuais);
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // "Mais filtros" (sexo, local e ordem) começa aberto se um deles já vem ligado na URL.
+  const [maisAberto, setMaisAberto] = useState(() => contarMaisFiltros(atuais) > 0);
   // Saiu da página com a busca esperando: não navega depois.
   useEffect(() => () => {
     if (espera.current) clearTimeout(espera.current);
@@ -108,37 +122,60 @@ export default function FiltrosAnimais({ opcoes, atuais }: Props) {
           itens: opcoes.categoriasPorEspecie[e.valor].filter((c) => !mostrado.sexo || !c.sexo || c.sexo === mostrado.sexo),
         }))
     : [];
-  const filtrado = queryDosFiltros({ ...mostrado, ordem: "codigo", dir: "asc" }) !== "";
+  const nMais = contarMaisFiltros(mostrado);
 
   return (
-    <div className="filtros-animais" data-pendente={pendente || undefined}>
-      <form role="search" className="busca-animais" onSubmit={aoEnviar}>
-        {/* "Atualizando…" fica na linha do rótulo: não ocupa altura própria e não empurra a lista. */}
-        <div className="busca-topo">
-          <label htmlFor="busca-animal">Buscar por código, brinco ou nome</label>
-          <p className="filtros-status" aria-live="polite">
-            {pendente ? "Atualizando…" : ""}
-          </p>
-        </div>
-        <div className="busca-linha">
+    <div className="filtros-animais animais-v3-filtros" data-pendente={pendente || undefined}>
+      {/* As abas e o select Espécie fazem a mesma coisa (trocar("especie")): ficam sempre iguais. */}
+      <div className="abas-especie" role="group" aria-label="Espécie">
+        {ABAS.filter((a) => a.valor === "" || desligado || especies.some((e) => e.valor === a.valor)).map((a) => {
+          const ativa = (mostrado.especie ?? "") === a.valor;
+          return (
+            <button key={a.chave} type="button" className="aba-especie" aria-pressed={ativa} disabled={desligado} onClick={() => trocar("especie", a.valor)}>
+              {a.rotulo}
+              {contagem ? <span className="aba-especie-num">({contagem[a.chave]})</span> : null}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="animais-v3-campos" role="group" aria-label="Filtros da lista">
+        <form role="search" className="busca-animais busca-v3" onSubmit={aoEnviar}>
+          <label htmlFor="busca-animal" className="sr-only">
+            Buscar por brinco, código ou nome
+          </label>
+          <span className="busca-v3-lupa" aria-hidden="true">
+            <Icone nome="busca" tamanho={18} />
+          </span>
           <input
             id="busca-animal"
             type="search"
             enterKeyHint="search"
             autoComplete="off"
             maxLength={LIMITE_BUSCA}
-            placeholder="Ex.: BOI-012, BR-0030, Trovão"
+            placeholder="Buscar por brinco, código ou nome..."
             value={texto}
             disabled={desligado}
             onChange={(e) => digitar(e.target.value)}
           />
-          <button type="submit" className="botao botao-secundario" disabled={desligado}>
-            Buscar
-          </button>
+        </form>
+        <div className="filtro">
+          <label htmlFor="filtro-lote">Lote</label>
+          <select
+            id="filtro-lote"
+            value={mostrado.lote === null ? "" : String(mostrado.lote)}
+            disabled={desligado}
+            onChange={(e) => trocar("lote", e.target.value)}
+          >
+            <option value="">Todos os lotes</option>
+            <option value="sem">Sem lote</option>
+            {lotes.map((l) => (
+              <option key={l.id} value={String(l.id)}>
+                {l.nome}
+              </option>
+            ))}
+          </select>
         </div>
-      </form>
-
-      <div className="filtros filtros-lista" role="group" aria-label="Filtros da lista">
         <div className="filtro">
           <label htmlFor="filtro-especie">Espécie</label>
           <select id="filtro-especie" value={mostrado.especie ?? ""} disabled={desligado} onChange={(e) => trocar("especie", e.target.value)}>
@@ -148,14 +185,6 @@ export default function FiltrosAnimais({ opcoes, atuais }: Props) {
                 {e.rotulo}
               </option>
             ))}
-          </select>
-        </div>
-        <div className="filtro">
-          <label htmlFor="filtro-sexo">Sexo</label>
-          <select id="filtro-sexo" value={mostrado.sexo ?? ""} disabled={desligado} onChange={(e) => trocar("sexo", e.target.value)}>
-            <option value="">Todos</option>
-            <option value="M">Macho</option>
-            <option value="F">Fêmea</option>
           </select>
         </div>
         <div className="filtro">
@@ -179,20 +208,49 @@ export default function FiltrosAnimais({ opcoes, atuais }: Props) {
           </select>
         </div>
         <div className="filtro">
-          <label htmlFor="filtro-lote">Lote</label>
-          <select
-            id="filtro-lote"
-            value={mostrado.lote === null ? "" : String(mostrado.lote)}
-            disabled={desligado}
-            onChange={(e) => trocar("lote", e.target.value)}
-          >
-            <option value="">Todos</option>
-            <option value="sem">Sem lote</option>
-            {lotes.map((l) => (
-              <option key={l.id} value={String(l.id)}>
-                {l.nome}
+          <label htmlFor="filtro-status">Status</label>
+          <select id="filtro-status" value={mostrado.status} disabled={desligado} onChange={(e) => trocar("status", e.target.value)}>
+            {STATUS.map((s) => (
+              <option key={s.valor} value={s.valor}>
+                {s.rotulo}
               </option>
             ))}
+          </select>
+        </div>
+        {/* Fim da linha (imagem): "Limpar filtros" sempre à vista (volta à lista padrão, página 1)
+            e, ao lado, "Mais filtros" (sexo, local e ordem), que não cabem na linha. */}
+        <div className="filtros-limpar">
+          <button
+            type="button"
+            className="botao-texto mais-filtros-botao"
+            aria-expanded={maisAberto}
+            aria-controls="mais-filtros"
+            title="Mais filtros: sexo, local e ordem"
+            disabled={desligado}
+            onClick={() => setMaisAberto((a) => !a)}
+          >
+            <Icone nome="filtro" tamanho={16} />
+            <span className="mais-filtros-texto">Mais filtros</span>
+            <span className="mais-filtros-num">{nMais || ""}</span>
+          </button>
+          {!desligado ? (
+            <Link href="/animais" className="link-acao link-limpar" scroll={false}>
+              <Icone nome="atualizar" tamanho={16} />
+              Limpar filtros
+            </Link>
+          ) : null}
+          <p className="filtros-status sr-only" aria-live="polite">
+            {pendente ? "Atualizando…" : ""}
+          </p>
+        </div>
+      </div>
+      <div id="mais-filtros" className="mais-filtros" hidden={!maisAberto}>
+        <div className="filtro">
+          <label htmlFor="filtro-sexo">Sexo</label>
+          <select id="filtro-sexo" value={mostrado.sexo ?? ""} disabled={desligado} onChange={(e) => trocar("sexo", e.target.value)}>
+            <option value="">Todos</option>
+            <option value="M">Macho</option>
+            <option value="F">Fêmea</option>
           </select>
         </div>
         <div className="filtro">
@@ -207,16 +265,6 @@ export default function FiltrosAnimais({ opcoes, atuais }: Props) {
             {(opcoes?.locais ?? []).map((l) => (
               <option key={l.id} value={String(l.id)}>
                 {l.nome}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filtro">
-          <label htmlFor="filtro-status">Status</label>
-          <select id="filtro-status" value={mostrado.status} disabled={desligado} onChange={(e) => trocar("status", e.target.value)}>
-            {STATUS.map((s) => (
-              <option key={s.valor} value={s.valor}>
-                {s.rotulo}
               </option>
             ))}
           </select>
@@ -240,14 +288,6 @@ export default function FiltrosAnimais({ opcoes, atuais }: Props) {
           </select>
         </div>
       </div>
-
-      {filtrado && !desligado ? (
-        <div className="filtros-rodape">
-          <Link href="/animais" className="link-acao" scroll={false}>
-            Limpar filtros
-          </Link>
-        </div>
-      ) : null}
     </div>
   );
 }

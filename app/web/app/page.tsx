@@ -1,148 +1,117 @@
-import { BLOCOS, CARDS, CARDS_DE_DINHEIRO, VER_MAIS_DOS_BLOCOS, cardsPrincipais, dicaDoCard, valoresDosCards } from "../lib/dashboard.ts";
-import { buscarDashboard, buscarFiltros } from "../lib/api.ts";
+import { buscarDashboard, buscarFiltros, buscarSessao } from "../lib/api.ts";
 import { lerFiltros } from "../lib/filtros.ts";
 import type { ParametrosUrl } from "../lib/filtros.ts";
-import { data, numero } from "../lib/formato.ts";
-import { descricaoDoPeso, notaDoPeso } from "../lib/peso.ts";
-import Bloco, { SemDados } from "../components/Bloco";
-import Recolhivel from "../components/Recolhivel";
-import CardIndicador from "../components/CardIndicador";
-import Filtros from "../components/Filtros";
-import Linha from "../components/graficos/Linha";
-import LinhasFinanceiras from "../components/graficos/LinhasFinanceiras";
-import SemaforoDoDia from "../components/painel/SemaforoDoDia";
-import ListaRebanho from "../components/listas/ListaRebanho";
-import { manchete, oQueFazer, semaforo } from "../lib/painel.ts";
+import { data, kg, mesAno, mesCurto } from "../lib/formato.ts";
+import { acoesRapidas, cardsResumo, pesoMedioMensal, saudacao, seriesFinanceiras, variacao } from "../lib/painel.ts";
+import CardResumo from "../components/visao/CardResumo";
+import Cartao from "../components/visao/Cartao";
+import GraficoArea from "../components/visao/GraficoArea";
+import PainelFinanceiro from "../components/visao/PainelFinanceiro";
+import Pilula from "../components/visao/Pilula";
+import Rosca from "../components/visao/Rosca";
+import SeletorPeriodo from "../components/visao/SeletorPeriodo";
 import ListaEstoque from "../components/listas/ListaEstoque";
-import ListaAlertas from "../components/listas/ListaAlertas";
-import ListaAtividades from "../components/listas/ListaAtividades";
+import PainelAlertasDoDia from "../components/painel/PainelAlertasDoDia";
+import AcoesRapidas from "../components/painel/AcoesRapidas";
 
 const SEM_API = "Sem dados — a API não respondeu.";
-const AVISO_FAZENDA_TODA = "Fazenda toda — não filtra por espécie/lote";
 
-// Página de servidor: ler searchParams (assíncrono no Next 16) já a torna dinâmica,
-// e as buscas na API são sem cache. O navegador nunca chama a API direto.
+// Página de servidor: ler searchParams (assíncrono no Next 16) já a torna dinâmica, e as buscas
+// na API são sem cache. O navegador nunca chama a API direto.
+// Visual da imagem aprovada (30/11): saudação + seletor de período, 4 cards com variação,
+// rosca + peso médio, receitas x despesas + alertas do dia e as ações rápidas.
+// O que saiu daqui (manchete, "Ver mais números", "Mais detalhes") continua nas telas próprias:
+// espécies e peso em Animais/Pesagens, receitas e despesas no Financeiro, estoque crítico no
+// Estoque e em Alertas, atividades em Atividades.
 export default async function VisaoGeral({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   const params = await searchParams;
-  const opcoes = await buscarFiltros();
+  const [opcoes, sessao] = await Promise.all([buscarFiltros(), buscarSessao()]);
   // Sem a API não dá para conferir o lote: ele fica só para o select desligado mostrar
   // (a busca do dashboard nem acontece nesse caso).
   const filtros = lerFiltros(params, opcoes ? opcoes.lotes.map((l) => l.id) : null);
   const d = opcoes ? await buscarDashboard(filtros) : null;
-  const valores = valoresDosCards(d);
-  const [rebanho, peso, financeiro, estoque, alertas, atividades] = BLOCOS;
-  // Perfil Campo (B2): sem cards, semáforo nem painel de dinheiro.
+  // Perfil Campo (B2): sem nenhum R$ (card, painel de dinheiro e ações de cadastro).
   const semDinheiro = d?.semDinheiro === true;
-  const visiveis = CARDS.filter((c) => !semDinheiro || !CARDS_DE_DINHEIRO.includes(c.chave));
-  const principais = cardsPrincipais(semDinheiro);
+  const peso = d ? pesoMedioMensal(d.blocos.peso.series) : [];
+  const financeiro = d && !semDinheiro ? seriesFinanceiras(d) : null;
 
   return (
-    <div className="dashboard">
-      <header className="cabecalho">
-        <div className="cabecalho-titulo">
-          <h1>Visão geral</h1>
-          <span className="selo">DADOS FICTÍCIOS</span>
+    <div className="dashboard visao">
+      <header className="visao-cabecalho">
+        <div>
+          <h1>
+            {saudacao(new Date(), sessao?.usuario.nome ?? null)} <span aria-hidden="true">👋</span>
+          </h1>
+          <p className="visao-subtitulo">Aqui está o resumo da operação da {d?.fazenda?.nome ?? "Fazenda Horizonte"}.</p>
         </div>
-        {d?.fazenda ? (
-          <p className="cabecalho-fazenda">
-            {d.fazenda.nome} · {d.fazenda.municipio}/{d.fazenda.uf} · {numero(d.fazenda.areaHa)} ha
-          </p>
-        ) : null}
-        <Filtros opcoes={opcoes} atuais={filtros} />
-        {d === null ? (
-          <p className="aviso aviso-erro" role="alert">
-            Não foi possível carregar os dados da demo. A API está ligada?
-          </p>
-        ) : null}
-        {d?.semResultado ? (
-          <p className="aviso" role="status">
-            Nenhum animal com esses filtros.
-          </p>
-        ) : null}
-        {d?.cards.despesas.fazendaToda ? (
-          <p className="aviso-suave">Financeiro e estoque mostram a fazenda toda — não filtram por espécie/lote.</p>
-        ) : null}
+        <SeletorPeriodo opcoes={opcoes} atuais={filtros} />
       </header>
 
-      {/* Acerto da demo: proposta 1 (semáforo) em cima e proposta 2 (manchete + números) embaixo. */}
-      {d && !d.semResultado ? <SemaforoDoDia luzes={semaforo(d)} tarefas={oQueFazer(d.blocos.alertas)} /> : null}
+      {d === null ? (
+        <p className="aviso aviso-erro" role="alert">
+          Não foi possível carregar os dados da demo. A API está ligada?
+        </p>
+      ) : null}
+      {d?.semResultado ? (
+        <p className="aviso" role="status">
+          Nenhum animal com esses filtros.
+        </p>
+      ) : null}
+      {d?.cards.despesas.fazendaToda ? <p className="aviso-suave">Financeiro e estoque mostram a fazenda toda — não filtram por espécie/lote.</p> : null}
 
       <section aria-labelledby="titulo-indicadores">
         <h2 id="titulo-indicadores" className="sr-only">
           Indicadores
         </h2>
-        {d && !d.semResultado ? <p className="manchete">{manchete(d)}</p> : null}
-        <div className="grade-cards">
-          {visiveis.filter((c) => principais.includes(c.chave)).map((card) => (
-            <CardIndicador key={card.chave} titulo={card.titulo} dica={dicaDoCard(card, filtros)} valor={valores[card.chave]} />
+        <div className="grade-resumo">
+          {cardsResumo(d).map((card) => (
+            <CardResumo key={card.chave} card={card} />
           ))}
         </div>
-        {/* Dashboard simples: o resto dos números fica a um toque, sem encher a tela. */}
-        <Recolhivel className="mais-numeros" resumo={`Ver mais números (${visiveis.length - principais.length})`}>
-          <div className="grade-cards">
-            {visiveis.filter((c) => !principais.includes(c.chave)).map((card) => (
-              <CardIndicador key={card.chave} titulo={card.titulo} dica={dicaDoCard(card, filtros)} valor={valores[card.chave]} />
-            ))}
-          </div>
-        </Recolhivel>
       </section>
 
-      <section aria-labelledby="titulo-blocos">
-        <h2 id="titulo-blocos" className="titulo-paineis">
-          Detalhes
-        </h2>
-        <p className="texto-suave dica-paineis">Toque em um assunto para abrir.</p>
-        <div className="grade-blocos grade-blocos-simples">
-          <Bloco recolhivel verMais={VER_MAIS_DOS_BLOCOS[rebanho.titulo]} {...rebanho}>
-            {d ? (
-              <ListaRebanho itens={d.blocos.rebanho} />
-            ) : (
-              <SemDados texto={SEM_API} />
-            )}
-          </Bloco>
+      <div className="grade-visao grade-visao-1">
+        <Cartao titulo="Composição do rebanho" id="titulo-rebanho">
+          {d ? <Rosca itens={d.blocos.rebanho} /> : <p className="lista-vazia">{SEM_API}</p>}
+        </Cartao>
 
-          <Bloco
-            recolhivel
-            verMais={VER_MAIS_DOS_BLOCOS[peso.titulo]}
-            {...peso}
-            descricao={d?.blocos.peso.janela ? descricaoDoPeso(d.blocos.peso.janela.meses) : peso.descricao}
-            nota={d ? notaDoPeso(d.blocos.peso.minimoPesagens) : undefined}
-          >
-            {!d ? (
-              <SemDados texto={SEM_API} />
-            ) : d.blocos.peso.series.length ? (
-              <Linha series={d.blocos.peso.series} janela={d.blocos.peso.janela} />
-            ) : (
-              <SemDados texto="Nenhuma pesagem suficiente com esses filtros." />
-            )}
-          </Bloco>
-
-{semDinheiro ? null : (
-          <Bloco recolhivel verMais={VER_MAIS_DOS_BLOCOS[financeiro.titulo]} {...financeiro} nota={d?.blocos.financeiro.fazendaToda ? AVISO_FAZENDA_TODA : undefined}>
-            {d ? (
-              <LinhasFinanceiras barras={d.blocos.financeiro.barras} agrupamento={d.blocos.financeiro.agrupamento} />
-            ) : (
-              <SemDados texto={SEM_API} />
-            )}
-          </Bloco>
+        <Cartao titulo="Evolução do peso médio" id="titulo-peso" extra={<Pilula v={variacao(d?.topo?.pesoMedio.variacaoPct)} />}>
+          {!d ? (
+            <p className="lista-vazia">{SEM_API}</p>
+          ) : peso.length ? (
+            <GraficoArea
+              rotulos={peso.map((p) => mesCurto(p.mes))}
+              formato="kg"
+              doZero={false}
+              series={[{ chave: "peso", nome: "Peso médio", cor: "verde", valores: peso.map((p) => p.kg) }]}
+              descricao={`Peso médio do rebanho por mês: ${peso.map((p) => `${mesAno(p.mes)} ${kg(p.kg)}`).join("; ")}.`}
+            />
+          ) : (
+            <p className="lista-vazia">Nenhuma pesagem suficiente com esses filtros.</p>
           )}
+        </Cartao>
+      </div>
 
-          <Bloco recolhivel verMais={VER_MAIS_DOS_BLOCOS[estoque.titulo]} {...estoque} nota={d?.cards.estoque.fazendaToda ? AVISO_FAZENDA_TODA : undefined}>
-            {d ? <ListaEstoque itens={d.blocos.estoqueCritico} /> : <SemDados texto={SEM_API} />}
-          </Bloco>
+      <div className="grade-visao grade-visao-2">
+        {/* Campo: sem o painel de dinheiro; o Estoque crítico (em kg) fica no lugar dele. */}
+        {semDinheiro ? (
+          <Cartao titulo="Estoque crítico" id="titulo-estoque-critico">
+            {d ? <ListaEstoque itens={d.blocos.estoqueCritico} /> : <p className="lista-vazia">{SEM_API}</p>}
+          </Cartao>
+        ) : financeiro ? (
+          <PainelFinanceiro opcoes={financeiro.opcoes} receitas={financeiro.receitas} despesas={financeiro.despesas} variacao={variacao(d?.topo?.financeiro?.variacaoPct)} />
+        ) : (
+          <Cartao titulo="Receitas x Despesas" id="titulo-financeiro">
+            <p className="lista-vazia">{SEM_API}</p>
+          </Cartao>
+        )}
+        <PainelAlertasDoDia alertas={d ? d.blocos.alertas : null} />
+      </div>
 
-          <Bloco recolhivel verMais={VER_MAIS_DOS_BLOCOS[alertas.titulo]} {...alertas}>{d ? <ListaAlertas itens={d.blocos.alertas} /> : <SemDados texto={SEM_API} />}</Bloco>
-
-          <Bloco recolhivel verMais={VER_MAIS_DOS_BLOCOS[atividades.titulo]} {...atividades}>
-            {d ? <ListaAtividades itens={d.blocos.atividades} /> : <SemDados texto={SEM_API} />}
-          </Bloco>
-        </div>
-      </section>
+      <AcoesRapidas acoes={acoesRapidas(semDinheiro)} />
 
       <footer className="rodape-dados">
-        {d?.dataReferencia
-          ? `Dados fictícios gerados em ${data(d.dataReferencia)} · período de ${data(d.periodo.inicio)} a ${data(d.periodo.fim)}`
-          : "Dados fictícios"}
+        {d?.dataReferencia ? `Dados fictícios gerados em ${data(d.dataReferencia)} · período de ${data(d.periodo.inicio)} a ${data(d.periodo.fim)}` : "Dados fictícios"}
       </footer>
     </div>
   );

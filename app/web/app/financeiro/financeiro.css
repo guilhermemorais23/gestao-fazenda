@@ -1,0 +1,554 @@
+/* Financeiro no visual da imagem aprovada (30/11). Arquivo próprio da tela (importado na página):
+   tudo com prefixo fin- ou dentro de .financeiro-v2, porque o CSS global fica carregado ao trocar
+   de tela. Usa os tokens do globals.css (cores, raio e sombra dos cartões da Visão geral). */
+
+.financeiro-v2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+.financeiro-v2 .linha-voltar {
+  margin: 0;
+}
+
+/* ---------- Cabeçalho ---------- */
+
+.fin-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.fin-cabecalho-titulo {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fin-titulo-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.fin-titulo-linha h1 {
+  margin: 0;
+}
+
+.fin-cabecalho .cabecalho-subtitulo {
+  margin: 0;
+}
+
+.fin-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.fin-acoes .botao {
+  padding-inline: 16px;
+}
+
+.fin-periodo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.fin-periodo .link-acao {
+  min-height: 36px;
+  color: var(--destaque);
+}
+
+/* ---------- 5 cards: 2 colunas no celular, 3 + 2 no tablet, 5 em linha no desktop ---------- */
+
+.fin-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fin-cards > :last-child {
+  grid-column: 1 / -1;
+}
+
+@container conteudo (min-width: 600px) {
+  .fin-cards {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .fin-cards > * {
+    grid-column: span 2;
+  }
+
+  .fin-cards > :nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+
+@container conteudo (min-width: 1100px) {
+  .fin-cards {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .fin-cards > *,
+  .fin-cards > :nth-child(n + 4),
+  .fin-cards > :last-child {
+    grid-column: auto;
+  }
+}
+
+.fin-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 14px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-card, 14px);
+  box-shadow: var(--sombra-card, none);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.fin-card:hover,
+.fin-card:focus-visible {
+  border-color: var(--folha);
+  box-shadow: 0 2px 4px rgb(20 60 32 / 0.05), 0 10px 24px rgb(20 60 32 / 0.09);
+}
+
+.fin-card-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+
+.fin-tom-verde {
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.fin-tom-vermelho {
+  background: #fde7e5;
+  color: #b42318;
+}
+
+.fin-tom-amarelo {
+  background: #fbefc9;
+  color: #8a6300;
+}
+
+.fin-tom-azul {
+  background: #e4ecf8;
+  color: #3b5f9e;
+}
+
+.fin-card-textos {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fin-card-titulo {
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.fin-card-valor {
+  max-width: 100%;
+  font-family: var(--fonte-titulo);
+  font-weight: 700;
+  font-size: 1.22rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.fin-card-valor[data-negativo] {
+  color: var(--negativo);
+}
+
+.fin-card .variacao {
+  justify-items: start;
+}
+
+.fin-card-nota {
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: var(--texto-suave);
+}
+
+/* ---------- Grades dos painéis ---------- */
+
+.fin-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@container conteudo (min-width: 1000px) {
+  .fin-grade-graficos,
+  .fin-grade-listas {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+}
+
+@container conteudo (min-width: 900px) {
+  .fin-grade-detalhes {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.financeiro-v2 .vg-painel .link-acao {
+  white-space: nowrap;
+}
+
+/* ---------- Barras dos 6 meses ---------- */
+
+.fin-barras {
+  container: finbarras / inline-size;
+  display: grid;
+  gap: 8px;
+}
+
+.fin-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+}
+
+.fin-legenda li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fin-bolinha-receita {
+  --cor: #1f6b30;
+}
+
+.fin-bolinha-despesa {
+  --cor: #e5675f;
+}
+
+.fin-barras-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.fin-barras-estreito {
+  display: none;
+}
+
+@container finbarras (max-width: 440px) {
+  .fin-barras-largo {
+    display: none;
+  }
+
+  .fin-barras-estreito {
+    display: block;
+  }
+}
+
+.fin-barras-grade {
+  stroke: var(--grade);
+  stroke-width: 1;
+}
+
+.fin-barras-eixo {
+  fill: var(--texto-suave);
+  font-family: var(--fonte-texto);
+  font-size: 13px;
+}
+
+.fin-barra-receita {
+  fill: #1f6b30;
+}
+
+.fin-barra-despesa {
+  fill: #e5675f;
+}
+
+/* ---------- Rosca das despesas (desenho da rosca da Visão geral) ---------- */
+
+.fin-fatia-1 {
+  --cor: #1f6b30;
+}
+
+.fin-fatia-2 {
+  --cor: #3f9a4f;
+}
+
+.fin-fatia-3 {
+  --cor: #6cc07a;
+}
+
+.fin-fatia-4 {
+  --cor: #a8dca0;
+}
+
+.fin-fatia-5 {
+  --cor: #d3ecce;
+}
+
+.fin-painel-rosca {
+  grid-template-rows: auto 1fr;
+}
+
+.fin-rosca {
+  align-self: center;
+}
+
+.fin-rosca .rosca-legenda li {
+  font-size: 0.88rem;
+}
+
+.fin-rosca-total {
+  fill: var(--texto);
+  font-family: var(--fonte-titulo);
+  font-weight: 700;
+  font-size: 22px;
+}
+
+/* ---------- Últimas movimentações ---------- */
+
+.fin-ultimas-tabela {
+  display: none;
+  overflow-x: auto;
+}
+
+.fin-ultimas-cartoes {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container painel (min-width: 560px) {
+  .fin-ultimas-tabela {
+    display: block;
+  }
+
+  .fin-ultimas-cartoes {
+    display: none;
+  }
+}
+
+.fin-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.fin-tabela th,
+.fin-tabela td {
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--grade);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.fin-tabela thead th {
+  padding-top: 0;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--texto-suave);
+  white-space: nowrap;
+}
+
+.fin-tabela tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.fin-tabela .fin-col-descricao {
+  font-weight: 500;
+}
+
+.fin-tabela a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.fin-tabela a:hover,
+.fin-tabela a:focus-visible {
+  color: var(--destaque);
+  text-decoration: underline;
+}
+
+.fin-col-data {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-tabela .fin-col-valor {
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-tipo {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.fin-tipo-receita {
+  background: #e2f3df;
+  color: #1d6a2c;
+}
+
+.fin-tipo-despesa {
+  background: #fde7e5;
+  color: #b42318;
+}
+
+.fin-valor-receita {
+  color: var(--texto);
+}
+
+.fin-valor-despesa {
+  color: var(--negativo);
+}
+
+.fin-ultimas-cartoes li {
+  display: grid;
+  gap: 4px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--grade);
+}
+
+.fin-ultimas-cartoes li:last-child {
+  border-bottom: 0;
+}
+
+.fin-ultimas-linha {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 650;
+}
+
+.fin-ultimas-linha > :last-child {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-ultimas-nome {
+  min-width: 0;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.fin-ultimas-meta {
+  font-size: 0.82rem;
+  color: var(--texto-suave);
+}
+
+/* ---------- Contas a vencer ---------- */
+
+.fin-contas {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fin-contas li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--grade);
+}
+
+.fin-contas li:last-child {
+  border-bottom: 0;
+}
+
+.fin-contas-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+
+.fin-contas-textos {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fin-contas-nome {
+  font-weight: 650;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.fin-contas-nome:hover,
+.fin-contas-nome:focus-visible {
+  color: var(--destaque);
+  text-decoration: underline;
+}
+
+.fin-contas-prazo {
+  font-size: 0.82rem;
+  color: var(--texto-suave);
+}
+
+.fin-contas-valor {
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-nota {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--texto-suave);
+}
+
+/* ---------- Lista completa ---------- */
+
+.fin-ancora,
+#filtros-financeiro {
+  scroll-margin-top: calc(var(--altura-topo, 68px) + 16px);
+}
+
+.fin-lista .bloco-descricao {
+  margin: 0;
+}
+
+.fin-filtros .filtros {
+  margin: 0;
+}

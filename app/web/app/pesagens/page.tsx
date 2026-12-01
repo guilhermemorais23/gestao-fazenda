@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { buscarOpcoesPesagens, buscarPesagens } from "../../lib/api.ts";
+import { buscarDashboard, buscarOpcoesPesagens, buscarPesagens } from "../../lib/api.ts";
 import { contagemAnimais, gmdTexto, hrefAba } from "../../lib/animais.ts";
 import { lerFiltros } from "../../lib/filtros.ts";
 import type { ParametrosUrl } from "../../lib/filtros.ts";
@@ -11,6 +11,8 @@ import Paginacao from "../../components/Paginacao";
 import Recolhivel from "../../components/Recolhivel";
 import { lerPaginaUrl } from "../../lib/paginacao.ts";
 import BotaoVoltar from "../../components/BotaoVoltar";
+import Linha from "../../components/graficos/Linha";
+import { descricaoDoPeso, notaDoPeso } from "../../lib/peso.ts";
 
 export const metadata: Metadata = { title: "Pesagens — Fazenda Horizonte" };
 
@@ -20,7 +22,9 @@ export default async function Pesagens({ searchParams }: { searchParams: Promise
   const params = await searchParams;
   const opcoes = await buscarOpcoesPesagens();
   const filtros = lerFiltros(params, opcoes ? opcoes.lotes.map((l) => l.id) : null);
-  const lista = opcoes ? await buscarPesagens(filtros, lerPaginaUrl(params.pagina)) : null;
+  // A evolução do peso por lote (antes no Dashboard) mora aqui desde a Visão geral nova.
+  const [lista, painel] = opcoes ? await Promise.all([buscarPesagens(filtros, lerPaginaUrl(params.pagina)), buscarDashboard(filtros)]) : [null, null];
+  const peso = painel?.blocos.peso ?? null;
   // A API já devolve só a página pedida; aqui só monta o "Mostrando 1–20 de N".
   const pagina = lista
     ? {
@@ -89,6 +93,14 @@ export default async function Pesagens({ searchParams }: { searchParams: Promise
               <p className="card-aux">Ficam na lista, fora das contas.</p>
             </div>
           </section>
+
+          {peso && peso.series.length ? (
+            <Recolhivel className="bloco bloco-recolhivel" resumo={<h2>Evolução do peso por lote</h2>}>
+              <p className="bloco-descricao">{peso.janela ? descricaoDoPeso(peso.janela.meses) : "Peso médio mês a mês de cada lote."}</p>
+              <p className="bloco-nota">{notaDoPeso(peso.minimoPesagens)}</p>
+              <Linha series={peso.series} janela={peso.janela} />
+            </Recolhivel>
+          ) : null}
 
           <Recolhivel className="bloco bloco-recolhivel" aberto resumo={<h2 id="t-lista">Pesagens do período ({numero(lista.total)})</h2>}>
             {lista.itens.length === 0 ? (

@@ -19,7 +19,7 @@ import {
   valoresIniciaisManejo,
   valoresIniciaisReproducao,
 } from "../lib/manejo.ts";
-import { MENU, destinoDoLogin, menuDoPerfil } from "../lib/menu.ts";
+import { MENU, destinoDoLogin, menuDoPerfil, folhasDoMenu } from "../lib/menu.ts";
 
 test("manejo: alvo da URL, corpo com animal OU lote, custo em centavos e dose com vírgula", () => {
   assert.deepEqual(alvoDaUrl({ animal: "boi-001" }), { animalCodigo: "BOI-001", loteId: "" });
@@ -77,7 +77,8 @@ test("relatórios: período padrão 90, célula formatada e link do CSV codifica
 });
 
 test("login: menu do Campo sem financeiro/compras/vendas/equipe; destino só interno", () => {
-  const campo = menuDoPerfil("campo").map((i) => i.href);
+  // Visual novo: Alertas virou subitem de Manejo, então a conta olha todas as páginas (folhas).
+  const campo = folhasDoMenu(menuDoPerfil("campo")).map((i) => i.href);
   for (const h of ["/financeiro", "/compras", "/vendas", "/equipe"]) assert.ok(!campo.includes(h), h);
   assert.ok(campo.includes("/animais") && campo.includes("/alertas"));
   assert.equal(menuDoPerfil("administrador"), MENU);

@@ -237,6 +237,11 @@ export function buscarOpcoesFinanceiro(): Promise<OpcoesFinanceiro | null> {
   return buscar<OpcoesFinanceiro>("/api/financeiro/opcoes");
 }
 
+/** Painel do Financeiro: só o período vale (variação, 6 meses, últimas e a vencer). */
+export function buscarPainelFinanceiro(periodo: PeriodoFinanceiro): Promise<import("./tipos.ts").PainelFinanceiro | null> {
+  return buscar<import("./tipos.ts").PainelFinanceiro>(`/api/financeiro/painel?periodo=${encodeURIComponent(String(periodo))}`);
+}
+
 /** Lançamento: { dados }, { naoEncontrado } ou null (API fora do ar). */
 export function buscarLancamento(id: number): Promise<Resultado<DetalheLancamento>> {
   return buscarComStatus<DetalheLancamento>(`/api/financeiro/lancamentos/${encodeURIComponent(String(id))}`);
@@ -288,3 +293,20 @@ export const buscarAlertas = (status: string | null, tipo: string | null) => bus
 export const buscarRelatorios = () => buscar<{ relatorios: InfoRelatorio[] }>("/api/relatorios");
 export const buscarRelatorio = (chave: string, periodo: string | null) => buscarComStatus<Relatorio>(`/api/relatorios/${encodeURIComponent(chave)}${q({ periodo })}`);
 export const buscarConfiguracoes = () => buscar<Configuracoes>("/api/configuracoes");
+
+/**
+ * Sino do cabeçalho: quantos alertas novos há. Não redireciona (roda no layout de toda página);
+ * null = sem sessão, API fora ou resposta estranha (o sino fica sem o ponto).
+ */
+export async function contarAlertasNovos(): Promise<number | null> {
+  const sessao = (await cookies()).get(COOKIE_SESSAO)?.value;
+  if (!sessao) return null;
+  try {
+    const r = await fetch(`${API}/api/alertas?status=novo`, { cache: "no-store", signal: AbortSignal.timeout(ESPERA_MS), headers: { cookie: `${COOKIE_SESSAO}=${sessao}` } });
+    if (!r.ok) return null;
+    const n = ((await r.json()) as Partial<ListaAlertasCompleta>).contagem?.novo;
+    return typeof n === "number" && Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
