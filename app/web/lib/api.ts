@@ -199,12 +199,14 @@ export function buscarOpcoesPesagens(): Promise<OpcoesPesagens | null> {
   return buscar<OpcoesPesagens>("/api/pesagens/opcoes");
 }
 
-export function buscarPesagens(filtros: Filtros, pagina = 1): Promise<ListaPesagens | null> {
+export function buscarPesagens(filtros: Filtros, pagina = 1, busca = ""): Promise<ListaPesagens | null> {
   // Mesmos parâmetros da URL da tela: "/pesagens?periodo=90" -> "/api/pesagens?periodo=90".
   // A API pagina no banco (20 por página): a tela nunca recebe a lista inteira.
-  const q = montarQuery(filtros).slice(1);
-  const pag = pagina > 1 ? `${q ? "&" : "?"}pagina=${pagina}` : "";
-  return buscar<ListaPesagens>(`/api/pesagens${q}${pag}`);
+  const p = new URLSearchParams(montarQuery(filtros).slice(2));
+  if (pagina > 1) p.set("pagina", String(pagina));
+  if (busca) p.set("q", busca);
+  const q = p.toString();
+  return buscar<ListaPesagens>(`/api/pesagens${q ? `?${q}` : ""}`);
 }
 
 // ---------- Estoque e alimentação (Parte 6) ----------

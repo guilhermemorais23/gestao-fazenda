@@ -468,18 +468,37 @@ export type PesagemDaLista = PesagemDaFicha & {
   especie: Especie;
   loteId: number | null;
   loteNome: string | null;
+  /** Tela nova de Pesagens (podem faltar numa API antiga). */
+  brinco?: string | null;
+  raca?: string | null;
+  animalStatus?: StatusAnimal;
+  /** Peso da pesagem válida anterior (base do GMD); null sem base ou na anulada. */
+  pesoAnteriorKg?: number | null;
+  origemDado?: string;
 };
 
 /** GET /api/pesagens. Anuladas vêm marcadas e não entram no resumo. */
 export type ListaPesagens = {
-  filtros: { periodo: number; especie: Especie | null; lote: number | null };
+  filtros: { periodo: number; especie: Especie | null; lote: number | null; q?: string | null };
   periodo: { dias: number; inicio: string; fim: string };
   total: number;
   truncado: boolean;
   pagina: number;
   paginas: number;
   porPagina: number;
-  resumo: { pesagens: number; animais: number; pesoMedioKg: number | null; anuladas: number };
+  resumo: {
+    pesagens: number;
+    animais: number;
+    pesoMedioKg: number | null;
+    anuladas: number;
+    /** Média dos GMD das pesagens válidas do período (só intervalo positivo). */
+    gmdMedioKgDia?: number | null;
+    pesagensComGmd?: number;
+    /** Animais ativos (espécie e lote do filtro) sem pesagem válida há mais de `dias`. */
+    semPesagem?: { dias: number; animais: number };
+  };
+  /** Pesagens de cada espécie com os outros filtros (abas). */
+  porEspecie?: Record<Especie, number>;
   itens: PesagemDaLista[];
 };
 
