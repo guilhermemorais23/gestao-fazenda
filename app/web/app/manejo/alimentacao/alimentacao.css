@@ -1,0 +1,64 @@
+/* Alimentação: painel de consumo e fornecimentos; valores do Campo já chegam sem custo. */
+.ali-pagina { display: grid; gap: 20px; }
+.ali-pagina .visao-cabecalho { align-items: center; }
+.ali-pagina .acoes-cabecalho { display: flex; flex-wrap: wrap; gap: 9px; }
+.ali-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ali-card { min-height: 138px; }
+.ali-card-valor { font-variant-numeric: tabular-nums; }
+.ali-card-aux,.ali-sub { color: var(--texto-suave); font-size: .8rem; line-height: 1.35; }
+.ali-filtros { display: grid; grid-template-columns: minmax(190px, 1fr) repeat(3, minmax(140px, .55fr)) auto; align-items: end; gap: 12px; }
+.ali-filtros .busca-v3 { min-width: 0; }
+.ali-limpar { display: flex; min-height: 42px; align-items: center; }
+.ali-pilula { display: inline-flex; align-items: center; min-height: 28px; padding: 3px 10px; border: 1px solid var(--borda); border-radius: 999px; color: var(--texto-suave); font-size: .78rem; white-space: nowrap; }
+.ali-grafico-descricao,.ali-nota { margin: 0 0 12px; font-size: .84rem; line-height: 1.5; }
+.ali-paineis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.ali-paineis .painel-peso { min-width: 0; padding: 14px; border: 1px solid var(--borda); border-radius: 14px; background: #fff; }
+.ali-paineis .painel-cabecalho { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ali-paineis .painel-rotulo { font-weight: 650; }
+.ali-paineis .painel-variacao { margin-left: auto; color: var(--texto-suave); font-size: .78rem; }
+.ali-lotes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ali-lote { display: grid; gap: 10px; min-width: 0; padding: 15px; border: 1px solid var(--borda); border-radius: 14px; background: #fff; }
+.ali-com-icone { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.ali-icone { display: grid; flex: 0 0 auto; place-items: center; width: 38px; height: 38px; border-radius: 11px; color: var(--destaque); background: var(--destaque-fundo); }
+.ali-icone-ovino { color: #76549b; background: #f2ebf8; }
+.ali-icone-equino { color: #94641f; background: #f8f0df; }
+.ali-icone-produto { color: #527b4b; }
+.ali-textos { display: grid; min-width: 0; gap: 3px; }
+.ali-nome { overflow: hidden; color: var(--texto); font-weight: 650; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.ali-nome:hover { color: var(--destaque); text-decoration: underline; }
+.ali-lote-produtos { margin: 0; color: var(--texto-suave); font-size: .82rem; line-height: 1.45; }
+.ali-lote-numeros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 12px; border-radius: 12px; background: var(--fundo); }
+.ali-lote-numeros div { display: grid; gap: 4px; }
+.ali-lote-numeros dt { color: var(--texto-suave); font-size: .75rem; }
+.ali-lote-numeros dd { margin: 0; font-size: .86rem; }
+.ali-lote-acao { justify-self: start; }
+.ali-lista { min-width: 0; }
+.ali-cartao { overflow-x: auto; }
+.ali-tabela { width: 100%; min-width: 760px; }
+.ali-tabela th,.ali-tabela td { vertical-align: middle; }
+.ali-tabela th { white-space: nowrap; }
+.ali-qtd { font-weight: 650; }
+.ali-custo { display: grid; justify-items: end; gap: 2px; }
+.ali-dia { white-space: nowrap; }
+.ali-acoes { justify-content: center; }
+.ali-cartoes { display: none; }
+@container conteudo (max-width: 920px) {
+  .ali-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ali-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ali-filtros .busca-v3 { grid-column: 1 / -1; }
+  .ali-lotes { grid-template-columns: minmax(0, 1fr); }
+}
+@container conteudo (max-width: 650px) {
+  .ali-pagina .visao-cabecalho { align-items: flex-start; }
+  .ali-pagina .acoes-cabecalho { width: 100%; }
+  .ali-pagina .acoes-cabecalho .botao { flex: 1; justify-content: center; }
+  .ali-cards { gap: 10px; }
+  .ali-card { min-height: 126px; padding: 13px; }
+  .ali-paineis { grid-template-columns: minmax(0, 1fr); }
+  .ali-lote-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ali-cartao .ali-tabela { display: none; }
+  .ali-cartoes { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .ali-cartoes .cartao-animal { display: grid; gap: 12px; padding: 14px; }
+  .ali-cartoes .cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ali-cartoes .cartao-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

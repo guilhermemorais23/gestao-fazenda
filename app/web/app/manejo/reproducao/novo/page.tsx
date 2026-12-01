@@ -3,13 +3,16 @@ import Link from "next/link";
 import { buscarOpcoesReproducao } from "../../../../lib/api.ts";
 import type { ParametrosUrl } from "../../../../lib/filtros.ts";
 import { alvoDaUrl } from "../../../../lib/manejo.ts";
+import { tipoInicialDaUrl } from "../../../../lib/reproducao.ts";
 import FormReproducao from "../../../../components/manejo/FormReproducao";
 
 export const metadata: Metadata = { title: "Registrar evento reprodutivo — Fazenda Horizonte" };
 
-// ?animal=OVI-012 (da ficha) já preenche a fêmea.
+// ?animal=OVI-012 (da ficha) já preenche a fêmea; ?tipo=parto ("Registrar parto" da lista) já escolhe o tipo.
 export default async function NovoEventoReprodutivo({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
-  const { animalCodigo } = alvoDaUrl(await searchParams);
+  const params = await searchParams;
+  const { animalCodigo } = alvoDaUrl(params);
+  const tipo = tipoInicialDaUrl(params);
   const opcoes = await buscarOpcoesReproducao();
   return (
     <div className="pagina pagina-form">
@@ -27,7 +30,7 @@ export default async function NovoEventoReprodutivo({ searchParams }: { searchPa
           Não foi possível carregar os dados da demo. A API está ligada?
         </p>
       ) : (
-        <FormReproducao opcoes={opcoes} femea={animalCodigo} />
+        <FormReproducao opcoes={opcoes} femea={animalCodigo} tipo={tipo} />
       )}
     </div>
   );

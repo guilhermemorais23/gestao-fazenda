@@ -1,0 +1,74 @@
+/* Sanidade: classes próprias para não interferir nas outras áreas do Manejo. */
+.san-tela { display: grid; gap: 20px; }
+.san-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.san-card { min-height: 138px; text-decoration: none; }
+.san-card-ativo { outline: 2px solid var(--destaque); outline-offset: 2px; }
+.san-card-valor { font-variant-numeric: tabular-nums; }
+.san-card-aux { color: var(--texto-suave); font-size: .82rem; line-height: 1.35; }
+.san-doses ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; margin: 0; padding: 0; list-style: none; }
+.san-doses li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 13px 0; border-bottom: 1px solid var(--borda); }
+.san-mini-icone,.san-tipo-icone { display: grid; flex: 0 0 auto; place-items: center; color: var(--destaque); background: var(--destaque-fundo); border-radius: 11px; }
+.san-mini-icone { width: 36px; height: 36px; }
+.san-dose-texto { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.san-dose-texto > a,.san-nome { overflow: hidden; color: var(--texto); font-weight: 650; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.san-dose-texto > a:hover,.san-nome:hover { color: var(--destaque); text-decoration: underline; }
+.san-dose-texto > span,.san-meta { color: var(--texto-suave); font-size: .8rem; }
+.san-proxima { display: grid; gap: 3px; min-width: 90px; font-variant-numeric: tabular-nums; }
+.san-proxima > span { color: var(--texto-suave); font-size: .76rem; }
+.san-proxima-a-vencer { color: var(--destaque); }
+.san-proxima-atrasada { color: var(--alerta-texto); font-weight: 650; }
+.san-proxima-anulado,.san-proxima-sem,.san-proxima-feita { color: var(--texto-suave); }
+.san-pilula { display: inline-flex; align-items: center; min-height: 28px; padding: 3px 10px; border: 1px solid var(--borda); border-radius: 999px; color: var(--texto-suave); font-size: .78rem; white-space: nowrap; }
+.san-barra { display: grid; gap: 14px; }
+.san-abas { display: flex; gap: 7px; overflow-x: auto; padding: 2px 1px 5px; scrollbar-width: thin; }
+.san-aba { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; min-height: 38px; padding: 0 13px; border: 1px solid var(--borda); border-radius: 999px; color: var(--texto-suave); font-size: .86rem; text-decoration: none; }
+.san-aba:hover { border-color: var(--folha); color: var(--destaque); }
+.san-aba[aria-current="page"] { border-color: var(--destaque); background: var(--destaque); color: white; }
+.san-aba span { font-size: .76rem; opacity: .8; }
+.san-filtros { grid-template-columns: minmax(220px, 1fr) minmax(150px, .45fr) minmax(190px, .55fr) auto; align-items: end; }
+.san-filtros .busca-v3 { min-width: 0; }
+.san-limpar { display: flex; align-items: center; gap: 10px; min-height: 42px; }
+.san-lista { min-width: 0; }
+.san-tabela-rolavel { overflow-x: auto; }
+.san-tabela { width: 100%; min-width: 880px; }
+.san-tabela th,.san-tabela td { vertical-align: middle; }
+.san-tabela th { white-space: nowrap; }
+.san-data { display: grid; justify-items: start; gap: 5px; white-space: nowrap; }
+.san-tipo-celula { display: flex; align-items: center; gap: 9px; min-width: 190px; }
+.san-tipo-icone { width: 38px; height: 38px; }
+.san-tipo-azul { color: #385f99; background: color-mix(in srgb, #4a6fb5 13%, white); }
+.san-tipo-amarelo { color: #825d15; background: color-mix(in srgb, var(--alerta) 14%, white); }
+.san-tipo-laranja { color: #8a4f16; background: color-mix(in srgb, var(--alerta) 19%, white); }
+.san-tipo-verde { color: var(--destaque); background: var(--destaque-fundo); }
+.san-linha-principal { display: grid; min-width: 0; gap: 3px; }
+.san-animal { min-width: 150px; }
+.san-alvo-lote { display: inline-flex; align-items: center; gap: 7px; max-width: 210px; color: var(--texto); }
+.san-cartoes { display: none; margin: 0; padding: 0; list-style: none; }
+.san-cartao-linha { display: grid; gap: 13px; padding: 15px; border-bottom: 1px solid var(--borda); }
+.san-cartao-linha[data-anulado="true"] { background: color-mix(in srgb, var(--alerta) 5%, white); }
+.san-cartao-topo { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.san-cartao-topo .san-tipo-icone { width: 40px; height: 40px; }
+.san-cartao-topo .san-linha-principal { flex: 1; }
+.san-cartao-alvo { padding-left: 49px; }
+.san-cartao-dados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 12px; border-radius: 12px; background: var(--fundo); }
+.san-cartao-dados div { display: grid; gap: 4px; }
+.san-cartao-dados dt { color: var(--texto-suave); font-size: .75rem; }
+.san-cartao-dados dd { margin: 0; font-size: .86rem; }
+.san-anulacao { margin: 0; color: var(--alerta-texto); font-size: .82rem; }
+.san-cartao-linha .menu-acoes { margin-left: auto; }
+@container conteudo (max-width: 900px) {
+  .san-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .san-filtros { grid-template-columns: minmax(0, 1fr) minmax(130px, .5fr) minmax(170px, .6fr); }
+  .san-limpar { grid-column: 1 / -1; }
+}
+@container conteudo (max-width: 650px) {
+  .san-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .san-card { min-height: 126px; padding: 13px; }
+  .san-card .vg-card-icone { width: 35px; height: 35px; }
+  .san-doses ul { grid-template-columns: minmax(0, 1fr); }
+  .san-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .san-filtros .busca-v3 { grid-column: 1 / -1; }
+  .san-lista .vg-painel-topo { align-items: flex-start; }
+  .san-lista .san-tabela { display: none; }
+  .san-cartoes { display: grid; }
+}

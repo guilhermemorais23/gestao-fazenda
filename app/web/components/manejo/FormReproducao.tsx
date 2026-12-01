@@ -24,9 +24,13 @@ const ROTULOS: Record<string, string> = {
 };
 
 // Evento reprodutivo (spec 11): só registro. A previsão de parto é a informada por quem registra.
-export default function FormReproducao({ opcoes, femea }: { opcoes: OpcoesReproducao; femea: string }) {
+export default function FormReproducao({ opcoes, femea, tipo = null }: { opcoes: OpcoesReproducao; femea: string; tipo?: string | null }) {
   const router = useRouter();
-  const [v, setV] = useState<ValoresReproducao>(() => valoresIniciaisReproducao(opcoes.hoje, femea));
+  const [v, setV] = useState<ValoresReproducao>(() => {
+    const v0 = valoresIniciaisReproducao(opcoes.hoje, femea);
+    // ?tipo=parto vindo de "Registrar parto": só vale um tipo que a API oferece.
+    return tipo && opcoes.tipos.some((t) => t.valor === tipo) ? { ...v0, tipo } : v0;
+  });
   const envio = useEnvio();
   const { erroDe, ligar, enviando } = envio;
   const especie = opcoes.femeas.find((f) => f.codigo === v.femea.toUpperCase())?.especie ?? null;

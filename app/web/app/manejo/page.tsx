@@ -19,18 +19,10 @@ import Cartao from "../../components/visao/Cartao";
 import CalendarioMes from "../../components/manejo/agenda/CalendarioMes";
 import IconeAgenda from "../../components/manejo/agenda/IconeAgenda";
 import MenuEvento from "../../components/manejo/agenda/MenuEvento";
+import AbasManejo from "../../components/manejo/AbasManejo";
 import "./manejo.css";
 
 export const metadata: Metadata = { title: "Manejo — Fazenda Horizonte" };
-
-// Abas da home do manejo: a Agenda é esta página; as outras abrem as telas que já existem.
-const ABAS = [
-  { rotulo: "Agenda", href: "/manejo" },
-  { rotulo: "Atividades", href: "/manejo/atividades" },
-  { rotulo: "Sanidade", href: "/manejo/sanidade" },
-  { rotulo: "Reprodução", href: "/manejo/reproducao" },
-  { rotulo: "Alimentação", href: "/manejo/alimentacao" },
-];
 
 /** Dia de hoje em Brasília (só se a API de atividades não respondeu: ela é quem diz o "hoje" da demo). */
 function hojeBrasilia(): string {
@@ -68,17 +60,7 @@ export default async function Manejo({ searchParams }: { searchParams: Promise<P
         </Link>
       </header>
 
-      <nav className="manejo-abas" aria-label="Seções do manejo">
-        <ul>
-          {ABAS.map((a) => (
-            <li key={a.href}>
-              <Link href={a.href} className="manejo-aba" aria-current={a.href === "/manejo" ? "page" : undefined}>
-                {a.rotulo}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <AbasManejo atual="/manejo" />
 
       {faltando.length === 3 ? (
         <p className="aviso aviso-erro" role="alert">

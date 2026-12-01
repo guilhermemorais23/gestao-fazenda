@@ -25,7 +25,7 @@ export function animalPorCodigo(db, codigo) {
 // ---------- Sanidade ----------
 
 const SQL_MANEJO = `
-  SELECT e.*, a.codigo AS animal_codigo, a.especie AS animal_especie, l.nome AS lote_nome,
+  SELECT e.*, a.codigo AS animal_codigo, a.especie AS animal_especie, a.raca AS animal_raca, l.nome AS lote_nome,
          (SELECT al.id FROM alertas al WHERE al.evento_sanitario_id = e.id ORDER BY al.id LIMIT 1) AS alerta_id,
          (SELECT al.status FROM alertas al WHERE al.evento_sanitario_id = e.id ORDER BY al.id LIMIT 1) AS alerta_status
     FROM eventos_sanitarios e
@@ -42,6 +42,9 @@ function itemManejo(e) {
     dose: e.dose,
     unidadeDose: e.unidade_dose,
     animalCodigo: e.animal_codigo,
+    // Espécie e raça do animal: só para o avatar da lista de sanidade (null quando o alvo é lote).
+    animalEspecie: e.animal_especie ?? null,
+    animalRaca: e.animal_raca ?? null,
     loteId: e.lote_id,
     loteNome: e.lote_nome,
     animaisNoLote: e.animais_no_lote,
@@ -217,7 +220,7 @@ export function anularManejo(db, id, entrada, { agora, usuario }) {
 // ---------- Reprodução ----------
 
 const SQL_REPRODUCAO = `
-  SELECT r.*, f.codigo AS femea_codigo, f.nome AS femea_nome, f.especie, m.codigo AS macho_codigo, fi.codigo AS filhote_codigo
+  SELECT r.*, f.codigo AS femea_codigo, f.nome AS femea_nome, f.brinco AS femea_brinco, f.raca AS femea_raca, f.especie, m.codigo AS macho_codigo, fi.codigo AS filhote_codigo
     FROM eventos_reprodutivos r
     JOIN animais f ON f.id = r.femea_id
     LEFT JOIN animais m ON m.id = r.macho_id
@@ -231,6 +234,8 @@ function itemReproducao(r) {
     tipoRotulo: rotulo(TIPOS_REPRODUCAO, r.tipo),
     femeaCodigo: r.femea_codigo,
     femeaNome: r.femea_nome,
+    femeaBrinco: r.femea_brinco,
+    femeaRaca: r.femea_raca,
     especie: r.especie,
     machoCodigo: r.macho_codigo,
     resultado: r.resultado,
