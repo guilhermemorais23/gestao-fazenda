@@ -34,13 +34,13 @@ const reais = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", curr
 // Busca sem diferenciar maiúsculas e acentos: "trovao" acha "Trovão".
 export const semAcento = (t) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const comFuncoes = new WeakSet();
-function prepararFuncoes(db) {
+export function prepararFuncoes(db) {
   if (comFuncoes.has(db)) return;
   db.function("sem_acento", { deterministic: true }, (t) => (typeof t === "string" ? semAcento(t) : null));
   comFuncoes.add(db);
 }
 // % e _ do usuário viram texto (ESCAPE '\').
-const padraoLike = (q) => `%${semAcento(q).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+export const padraoLike = (q) => `%${semAcento(q).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 export function idsDeLotesELocais(db) {
   return {

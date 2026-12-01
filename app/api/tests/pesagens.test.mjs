@@ -280,3 +280,51 @@ test("lista de pesagens paginada no banco: páginas de 20 somam o todo, GMD igua
   for (const q of ["?pagina=0", "?pagina=abc", "?porPagina=-1", "?pagina=1.5"]) assert.equal((await get(s, `/api/pesagens${q}`)).status, 400, q);
   assert.equal((await get(s, "/api/pesagens?porPagina=5000")).corpo.porPagina, 200, "teto de 200 por página");
 });
+
+test("lista de pesagens da tela nova: brinco, peso anterior, busca, abas por espécie, GMD médio e sem pesagem", async () => {
+  const s = await subir();
+  const todas = (await get(s, "/api/pesagens?periodo=365&porPagina=200")).corpo;
+  const itens = [...todas.itens];
+  for (let n = 2; n <= todas.paginas; n++) itens.push(...(await get(s, `/api/pesagens?periodo=365&porPagina=200&pagina=${n}`)).corpo.itens);
+
+  // Cada linha traz brinco, raça, status do animal e o peso anterior válido (base do GMD).
+  for (const item of itens.slice(0, 40)) {
+    const a = animal(item.codigo);
+    assert.equal(item.brinco, a.brinco);
+    assert.equal(item.raca, a.raca);
+    assert.equal(item.animalStatus, a.status);
+    if (item.gmdDesdeAnterior !== null) assert.equal(umaCasa(item.pesoKg - item.pesoAnteriorKg), item.ganhoKg, item.codigo);
+    if (item.anulada) assert.equal(item.pesoAnteriorKg, null);
+  }
+
+  // Abas: a soma das espécies é o total; com espécie, o total é o da aba.
+  assert.deepEqual(Object.keys(todas.porEspecie).sort(), ["bovino", "equino", "ovino"]);
+  const soma = Object.values(todas.porEspecie).reduce((x, y) => x + y, 0);
+  assert.equal(soma, todas.total);
+  const ov = (await get(s, "/api/pesagens?periodo=365&especie=ovino")).corpo;
+  assert.equal(ov.total, todas.porEspecie.ovino);
+  assert.deepEqual(ov.porEspecie, todas.porEspecie, "as abas não mudam com a espécie escolhida");
+
+  // GMD médio = média dos GMD das linhas válidas (só intervalo positivo), arredondada.
+  const gmds = itens.filter((p) => !p.anulada && p.gmdDesdeAnterior !== null).map((p) => p.gmdDesdeAnterior);
+  assert.equal(todas.resumo.pesagensComGmd, gmds.length);
+  assert.ok(Math.abs(todas.resumo.gmdMedioKgDia - gmds.reduce((x, y) => x + y, 0) / gmds.length) < 0.001);
+
+  // Sem pesagem há mais de 60 dias: a mesma regra do alerta (data de entrada se nunca pesou).
+  const limite = new Date(Date.parse(`${HOJE}T12:00:00Z`) - 60 * 86400000).toISOString().slice(0, 10);
+  const esperado = dados.animais.filter((a) => {
+    if (a.status !== "ativo") return false;
+    const ult = dados.pesagens.filter((p) => p.animal_id === a.id && !p.anulada_em).map((p) => p.data).sort().at(-1);
+    return (ult ?? a.data_entrada) < limite;
+  }).length;
+  assert.deepEqual(todas.resumo.semPesagem, { dias: 60, animais: esperado });
+
+  // Busca por código (sem diferenciar maiúsculas); % é texto, não curinga.
+  const cod = itens[0].codigo;
+  const b = (await get(s, `/api/pesagens?periodo=365&porPagina=200&q=${encodeURIComponent(cod.toLowerCase())}`)).corpo;
+  assert.ok(b.total > 0 && b.itens.every((p) => p.codigo === cod || (p.brinco ?? "").toLowerCase().includes(cod.toLowerCase())));
+  assert.equal(b.filtros.q, cod.toLowerCase());
+  assert.equal((await get(s, "/api/pesagens?q=%25")).corpo.total, 0);
+  assert.equal((await get(s, `/api/pesagens?q=${"x".repeat(61)}`)).status, 400);
+  assert.equal((await get(s, "/api/pesagens?q=a&q=b")).status, 400);
+});
