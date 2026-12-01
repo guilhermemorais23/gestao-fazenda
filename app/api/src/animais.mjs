@@ -21,6 +21,7 @@ import { SQL_ULTIMA_PESAGEM, historicoPesagens, ultimoGmdPorAnimal } from "./pes
 import { custoAlimentacaoDoAnimal } from "./estoque.mjs";
 import { custoDoAnimal } from "./custos.mjs";
 import { listarManejos, listarReproducao } from "./manejo.mjs";
+import { alimentacaoDoAnimal, proximasAcoesDoAnimal } from "./ficha-extra.mjs";
 
 export { USUARIO_DEMO };
 
@@ -322,6 +323,9 @@ export function fichaAnimal(db, codigo, hoje) {
     // Parte 8: manejos do animal (e dos lotes em que ele estava) e eventos reprodutivos.
     manejo: listarManejos(db, { animalId: a.id }, hoje).manejos,
     reproducao: listarReproducao(db, { animalId: a.id }, hoje).eventos,
+    // Visual novo da ficha: fornecimentos que alimentaram o animal e o que está previsto.
+    alimentacao: alimentacaoDoAnimal(db, a.id),
+    proximasAcoes: proximasAcoesDoAnimal(db, { id: a.id, loteId: a.lote_id, sexo: a.sexo, status: a.status }, hoje),
     movimentacoes,
     linhaDoTempo: eventos.map(({ data, tipo, texto }) => ({ data, tipo, texto })),
     auditoria,
