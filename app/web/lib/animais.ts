@@ -268,11 +268,11 @@ export function ordenarErros(campos: Record<string, string>, ordem: readonly str
 export const ABAS_FICHA = [
   { chave: "resumo", rotulo: "Resumo" },
   { chave: "pesagens", rotulo: "Pesagens" },
+  { chave: "manejo", rotulo: "Manejo" },
+  { chave: "alimentacao", rotulo: "Alimentação" },
+  { chave: "genealogia", rotulo: "Genealogia" },
   { chave: "movimentacoes", rotulo: "Movimentações" },
-  { chave: "genealogia", rotulo: "Reprodução/genealogia" },
-  { chave: "manejo", rotulo: "Manejo e sanidade" },
-  { chave: "custos", rotulo: "Alimentação/custos" },
-  { chave: "documentos", rotulo: "Documentos e fotos" },
+  { chave: "custos", rotulo: "Custos" },
 ] as const;
 export type ChaveAba = (typeof ABAS_FICHA)[number]["chave"];
 

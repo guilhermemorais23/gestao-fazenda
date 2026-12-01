@@ -257,7 +257,7 @@ test("idade em meses e anos", () => {
 test("abas válidas; inválida volta ao Resumo", () => {
   assert.deepEqual(
     ABAS_FICHA.map((a) => a.chave),
-    ["resumo", "pesagens", "movimentacoes", "genealogia", "manejo", "custos", "documentos"],
+    ["resumo", "pesagens", "manejo", "alimentacao", "genealogia", "movimentacoes", "custos"],
   );
   assert.equal(lerAba("pesagens"), "pesagens");
   assert.equal(lerAba(undefined), "resumo");

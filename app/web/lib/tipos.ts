@@ -273,6 +273,41 @@ export type FichaAnimal = {
   manejo: Manejo[];
   reproducao: EventoReprodutivo[];
   auditoria: RegistroAuditoria[];
+  /** Visual novo da ficha (app/api/src/ficha-extra.mjs). Opcional: API antiga não manda. */
+  alimentacao?: AlimentacaoAnimal;
+  proximasAcoes?: ProximaAcao[];
+};
+
+/** Um fornecimento ao lote em que o animal estava no dia, com a parte dele (estimada). R$ null para o Campo. */
+export type FornecimentoDoAnimal = {
+  id: number;
+  data: string;
+  loteId: number;
+  loteNome: string;
+  produtoId: number;
+  produto: string;
+  unidade: string;
+  quantidadeLote: number;
+  animaisNoLote: number;
+  quantidadeAnimal: number;
+  custoLoteCentavos: number | null;
+  custoAnimalCentavos: number | null;
+};
+export type AlimentacaoAnimal = {
+  itens: FornecimentoDoAnimal[];
+  totalPorUnidade: { unidade: string; quantidade: number }[];
+  custoTotalCentavos: number | null;
+  nota: string;
+};
+export type ProximaAcao = {
+  tipo: "manejo" | "parto" | "atividade" | "alerta";
+  data: string | null;
+  titulo: string;
+  alvo: "animal" | "lote";
+  atrasada?: boolean;
+  manejoId: number | null;
+  tarefaId: number | null;
+  alertaId: number | null;
 };
 
 // ---------- Lotes e locais (Parte 4: app/api/src/lotes.mjs e locais.mjs) ----------
