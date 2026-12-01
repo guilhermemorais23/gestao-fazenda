@@ -428,3 +428,30 @@ test("quantidade com mais de uma casa decimal é recusada no próprio campo, sem
   assert.match(lerQuantidade(2.55, "unidade").erro, /número inteiro/);
   assert.deepEqual(lerQuantidade(3, "unidade"), { decimos: 30 });
 });
+
+test("lista: consumo médio dos últimos 30 dias e cobertura em dias, sem mudar nenhum outro número", async () => {
+  const s = await subir();
+  const { corpo } = await get(s, "/api/estoque");
+  const { listarEstoque, DIAS_CONSUMO } = await import("../src/estoque.mjs");
+  const semHoje = listarEstoque(s.db);
+  assert.equal(DIAS_CONSUMO, 30);
+  // Os campos antigos continuam iguais; só entram consumoMedioDia e coberturaDias.
+  assert.deepEqual(corpo.totais, semHoje.totais);
+  assert.deepEqual(corpo.itens.map(({ consumoMedioDia, coberturaDias, ...resto }) => resto), semHoje.itens);
+  for (const p of corpo.itens) {
+    const d = s.db
+      .prepare(
+        "SELECT COALESCE(SUM(CAST(ROUND(quantidade * 10) AS INTEGER)), 0) d FROM movimentacoes_estoque WHERE produto_id = ? AND tipo = 'consumo' AND data > date(?, '-30 days') AND data <= ?",
+      )
+      .get(p.id, HOJE, HOJE).d;
+    assert.ok(d > 0, `${p.nome}: o seed consome nos últimos 30 dias`);
+    assert.equal(p.consumoMedioDia, Math.round(d / 30) / 10);
+    assert.equal(p.coberturaDias, Math.floor((Math.round(p.saldo * 10) * 30) / d));
+  }
+  // Produto novo, sem consumo: sem cobertura (a tela mostra "—").
+  const novo = await enviar(s, "POST", "/api/estoque/produtos", { nome: "Sal grosso", categoria: "sal_mineral", unidade: "kg", estoqueMinimo: 10 });
+  assert.equal(novo.status, 201, JSON.stringify(novo.corpo));
+  const p = await produto(s, novo.corpo.id);
+  assert.equal(p.consumoMedioDia, null);
+  assert.equal(p.coberturaDias, null);
+});

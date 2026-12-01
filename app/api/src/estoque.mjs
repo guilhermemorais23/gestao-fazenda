@@ -16,6 +16,7 @@ import {
   multDiv,
   qtdBR,
   ratear,
+  somarDias,
   tituloEstoqueMinimo,
   validarConsumo,
   validarEntradaEstoque,
@@ -91,9 +92,36 @@ export function resumoEstoque(db) {
   return situacoes(db).map((s) => ({ ...item(s), abaixoDesde: s.abaixoDesde }));
 }
 
-// GET /api/estoque
-export function listarEstoque(db) {
-  const itens = situacoes(db).map(item);
+// Consumo dos últimos DIAS_CONSUMO dias (até hoje) e cobertura: quantos dias o saldo dura nesse
+// ritmo. Só leitura das movimentações; nenhum número existente muda. Sem consumo ou produto
+// inativo: consumoMedioDia e coberturaDias null (a tela mostra "—").
+export const DIAS_CONSUMO = 30;
+function coberturas(db, itens, hoje) {
+  const desde = somarDias(hoje, -DIAS_CONSUMO);
+  const porProduto = new Map(
+    db
+      .prepare(
+        `SELECT produto_id, SUM(CAST(ROUND(quantidade * 10) AS INTEGER)) AS d
+           FROM movimentacoes_estoque WHERE tipo = 'consumo' AND data > ? AND data <= ? GROUP BY produto_id`,
+      )
+      .all(desde, hoje)
+      .map((r) => [r.produto_id, r.d]),
+  );
+  return itens.map((p) => {
+    const d = p.status === "ativo" ? (porProduto.get(p.id) ?? 0) : 0;
+    const saldo10 = Math.max(0, decimos(p.saldo));
+    return {
+      ...p,
+      consumoMedioDia: d > 0 ? Math.round(d / DIAS_CONSUMO) / 10 : null,
+      coberturaDias: d > 0 ? Math.floor((saldo10 * DIAS_CONSUMO) / d) : null,
+    };
+  });
+}
+
+// GET /api/estoque (com hoje: + consumoMedioDia e coberturaDias de cada produto)
+export function listarEstoque(db, hoje = null) {
+  const base = situacoes(db).map(item);
+  const itens = hoje ? coberturas(db, base, hoje) : base;
   return {
     total: itens.length,
     itens,

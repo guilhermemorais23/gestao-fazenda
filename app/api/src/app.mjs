@@ -465,7 +465,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
   // ---------- Estoque e alimentação (Parte 6) ----------
 
   app.get("/api/estoque", (_req, res) => {
-    res.json(listarEstoque(db));
+    res.json(listarEstoque(db, hoje()));
   });
 
   app.get("/api/estoque/opcoes", (_req, res) => {
