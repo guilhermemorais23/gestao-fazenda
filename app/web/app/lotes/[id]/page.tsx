@@ -3,18 +3,33 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { ReactNode } from "react";
-import { buscarLocais, buscarLote } from "../../../lib/api.ts";
-import { ROTULO_ESPECIE, contagemAnimais, gmdTexto } from "../../../lib/animais.ts";
+import { buscarLocais, buscarLote, buscarSessao } from "../../../lib/api.ts";
+import { ROTULO_ESPECIE, contagemAnimais, textoGmd } from "../../../lib/animais.ts";
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
-import { data, kg, moeda } from "../../../lib/formato.ts";
+import { data, hojeLocal, moeda } from "../../../lib/formato.ts";
 import { ocupacao } from "../../../lib/locais.ts";
-import { hrefPesarLote } from "../../../lib/pesagens.ts";
-import { hrefConsumo, qtd } from "../../../lib/estoque.ts";
-import { hrefNovoManejo } from "../../../lib/manejo.ts";
-import { avisoLoteSalvo, hrefLote, idValido, lerMovidos, pesoMedioTexto, rotuloObjetivo, valorAuditoriaLote } from "../../../lib/lotes.ts";
-import HistoricoAlteracoes from "../../../components/HistoricoAlteracoes";
+import { avisoLoteSalvo, hrefLote, idValido, lerMovidos, pesoMedioTexto, rotuloObjetivo } from "../../../lib/lotes.ts";
+import { abasDoLote, acoesDaFichaLote, custoPorCabeca, diasDesde, lerAbaLote } from "../../../lib/listaLotes.ts";
+import type { ChaveAbaLote } from "../../../lib/listaLotes.ts";
+import { perfilDaSessao } from "../../../lib/listaAnimais.ts";
+import type { DetalheLote, LocalDaLista } from "../../../lib/tipos.ts";
+import Icone from "../../../components/Icone";
+import IconeFicha from "../../../components/animais/ficha/IconeFicha";
+import type { NomeIconeFicha } from "../../../components/animais/ficha/IconeFicha";
+import MenuAcoesFicha from "../../../components/animais/ficha/MenuAcoesFicha";
 import { EtiquetaCapacidade, EtiquetaLote } from "../../../components/lotes/EtiquetaLote";
-import SelecaoAnimais from "../../../components/lotes/SelecaoAnimais";
+import AbasLote from "../../../components/lotes/ficha/AbasLote";
+import {
+  AbaAlimentacaoLote,
+  AbaAnimaisLote,
+  AbaCustosLote,
+  AbaHistoricoLote,
+  AbaMovimentacoesLote,
+  AbaPesagensLote,
+  AbaResumoLote,
+} from "../../../components/lotes/ficha/AbasConteudoLote";
+import "../../animais/[codigo]/ficha.css";
+import "../lotes.css";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<ParametrosUrl> };
 
@@ -30,27 +45,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: r ? `${r.dados.lote.nome} — Lotes — Fazenda Horizonte` : "Lote — Fazenda Horizonte" };
 }
 
-function Dado({ rotulo, children }: { rotulo: string; children: ReactNode }) {
-  return (
-    <div className="dado">
-      <dt>{rotulo}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
-// Detalhe do lote (servidor). Id fora do formato ou que a API não conhece -> notFound().
-export default async function DetalheDoLote({ params, searchParams }: Props) {
+// Ficha do lote (servidor) no padrão da ficha do animal: trilha, cabeçalho com o ícone da
+// espécie, "Ações ⌄" e "Editar", 4 cards, abas-pílula na URL (?aba=) e o conteúdo da aba.
+// params e searchParams são Promises no Next 16. Id fora do formato ou desconhecido -> 404.
+// O Campo não vê R$ (a API manda null): sem card de custo, sem aba Custos, sem Editar.
+export default async function FichaDoLote({ params, searchParams }: Props) {
   const id = idValido((await params).id);
   if (id === null) notFound();
   const busca = await searchParams;
-  const [r, locais] = await Promise.all([loteDoId(id), buscarLocais()]);
+  const [r, locais, sessao] = await Promise.all([loteDoId(id), buscarLocais(), buscarSessao()]);
   if (r && "naoEncontrado" in r) notFound();
 
   if (r === null) {
     return (
-      <div className="pagina pagina-ficha">
-        <p>
+      <div className="pagina fa-pagina">
+        <Trilha />
+        <p className="fa-voltar">
           <Link href="/lotes" className="link-acao">
             ← Voltar para a lista
           </Link>
@@ -63,16 +73,25 @@ export default async function DetalheDoLote({ params, searchParams }: Props) {
     );
   }
 
-  const { lote, animais, resumo, lancamentos, consumo, custoAlimentacao, auditoria } = r.dados;
+  const d = r.dados;
+  const { lote, resumo } = d;
+  const perfil = perfilDaSessao(sessao);
+  const admin = perfil === "administrador";
+  const abas = abasDoLote(perfil);
+  const aba = lerAbaLote(busca.aba, perfil);
   const salvo = avisoLoteSalvo(busca.salvo, lerMovidos(busca.movidos));
   // D3: a capacidade só avisa. O número vem da lista de locais (contagem atual da API).
   const local = locais?.itens.find((l) => l.id === lote.localId) ?? null;
   const nomesLocais = Object.fromEntries((locais?.itens ?? []).map((l) => [l.id, l.nome]));
-  const ativo = lote.status === "ativo";
+  const acoes = acoesDaFichaLote(lote, d.animais.map((a) => a.codigo), perfil);
+  const gmd = textoGmd(resumo.gmdMedioKgDia ?? null);
+  const temGmd = resumo.gmdMedioKgDia !== null && resumo.gmdMedioKgDia !== undefined;
+  const porCabeca = custoPorCabeca(d.custoConsolidado.totalCentavos, resumo.animais);
 
   return (
-    <div className="pagina pagina-ficha">
-      <p>
+    <div className="pagina fa-pagina lot-ficha">
+      <Trilha />
+      <p className="fa-voltar">
         <Link href="/lotes" className="link-acao">
           ← Voltar para a lista
         </Link>
@@ -89,213 +108,136 @@ export default async function DetalheDoLote({ params, searchParams }: Props) {
         </p>
       ) : null}
 
-      <header className="cabecalho-ficha cabecalho-lote">
-        <div className="cabecalho-ficha-texto">
-          <h1>{lote.nome}</h1>
-          <p className="ficha-sub">
-            {ROTULO_ESPECIE[lote.especie]} · {rotuloObjetivo(lote.objetivo)}
-            {lote.localNome ? ` · ${lote.localNome}` : ""}
-          </p>
-          <div className="ficha-etiquetas">
+      <header className="fa-topo">
+        <div className="fa-foto lot-ficha-icone" aria-hidden="true">
+          <Icone nome={lote.especie} tamanho={56} />
+        </div>
+        <div className="fa-identidade">
+          <div className="fa-titulo">
+            <h1>{lote.nome}</h1>
             <EtiquetaLote status={lote.status} />
             {local?.acimaDaCapacidade ? <EtiquetaCapacidade /> : null}
           </div>
+          {lote.responsavel ? <p className="fa-nome">Responsável: {lote.responsavel}</p> : null}
+          <ul className="fa-atributos" aria-label="Dados rápidos">
+            <Atributo icone="animal">{ROTULO_ESPECIE[lote.especie]}</Atributo>
+            <Atributo icone="etiqueta">Objetivo: {rotuloObjetivo(lote.objetivo)}</Atributo>
+            <Atributo icone="local">{lote.localNome ?? "Sem local"}</Atributo>
+            <Atributo icone="calendario">Formado em {data(lote.dataFormacao)}</Atributo>
+          </ul>
         </div>
-        <div className="acoes-cabecalho">
-          {ativo && animais.length > 0 ? (
-            <Link href={hrefPesarLote(lote.id)} className="botao botao-secundario">
-              Pesar lote
+        <div className="fa-acoes">
+          {acoes.length ? <MenuAcoesFicha acoes={acoes} quem={`lote ${lote.nome}`} /> : null}
+          {admin ? (
+            <Link href={`${hrefLote(lote.id)}/editar`} className="botao botao-principal so-admin fa-editar">
+              <IconeFicha nome="lapis" tamanho={16} /> Editar
             </Link>
           ) : null}
-          {ativo && animais.length > 0 ? (
-            <Link href={hrefNovoManejo({ lote: lote.id })} className="botao botao-secundario">
-              Registrar manejo
-            </Link>
-          ) : null}
-          <Link href={`${hrefLote(lote.id)}/editar`} className="botao botao-principal so-admin">
-            Editar
-          </Link>
         </div>
       </header>
 
-      <div className="grade-ficha">
-        <section className="bloco" aria-labelledby="t-dados">
-          <h2 id="t-dados">Dados do lote</h2>
-          <dl className="lista-dados">
-            <Dado rotulo="Espécie">{ROTULO_ESPECIE[lote.especie]}</Dado>
-            <Dado rotulo="Objetivo">{rotuloObjetivo(lote.objetivo)}</Dado>
-            <Dado rotulo="Formação">{data(lote.dataFormacao)}</Dado>
-            <Dado rotulo="Local">
-              {lote.localNome ?? "—"}
-              {local ? <span className="texto-suave"> ({ocupacao(local.animais, local.capacidade)})</span> : null}
-            </Dado>
-            <Dado rotulo="Responsável">{lote.responsavel ?? "—"}</Dado>
-          </dl>
-          {lote.observacoes ? (
-            <div className="observacoes">
-              <h3>Observações</h3>
-              <p>{lote.observacoes}</p>
-            </div>
-          ) : null}
-        </section>
-
-        <section className="bloco" aria-labelledby="t-resumo">
-          <h2 id="t-resumo">Resumo</h2>
-          <dl className="lista-dados">
-            <Dado rotulo="Animais ativos">
-              <span className="valor-dado">{contagemAnimais(resumo.animais)}</span>
-            </Dado>
-            <Dado rotulo="Peso médio">
-              <span className="valor-dado">{pesoMedioTexto(resumo.pesoMedioKg, resumo.animaisPesados)}</span>
-              {resumo.animaisPesados > 0 ? <span className="texto-suave"> de {contagemAnimais(resumo.animaisPesados).toLowerCase()} pesados</span> : null}
-            </Dado>
-            <Dado rotulo="GMD médio">
-              {resumo.gmdMedioKgDia !== null && resumo.gmdMedioKgDia !== undefined ? (
-                <>
-                  <span className="valor-dado">{gmdTexto(resumo.gmdMedioKgDia)}</span>
-                  <span className="texto-suave"> de {contagemAnimais(resumo.animaisComGmd ?? 0).toLowerCase()} com duas pesagens</span>
-                </>
-              ) : (
-                <span className="texto-suave">Precisa de animais com duas pesagens válidas</span>
-              )}
-            </Dado>
-            <Dado rotulo="Última pesagem">
-              {resumo.ultimaPesagem ? (
-                <>
-                  {data(resumo.ultimaPesagem.data)}
-                  <span className="texto-suave"> · {contagemAnimais(resumo.ultimaPesagem.animais).toLowerCase()}</span>
-                </>
-              ) : (
-                <span className="texto-suave">Sem pesagem</span>
-              )}
-            </Dado>
-            <Dado rotulo="Consumo de ração">
-              <span className="valor-dado">{kg(consumo.totalKg)}</span>
-            </Dado>
-            <Dado rotulo="Custo de alimentação">
-              <span className="valor-dado">{moeda(custoAlimentacao.totalCentavos)}</span>
-            </Dado>
-          </dl>
-          {r.dados.custoConsolidado ? (
-            <>
-              <h3>Custo consolidado (estimado)</h3>
-              <dl className="lista-dados">
-                <Dado rotulo="Aquisição">
-                  <span className="valor-dado">{moeda(r.dados.custoConsolidado.aquisicaoCentavos)}</span>
-                  {r.dados.custoConsolidado.animaisComprados > 0 ? (
-                    <span className="texto-suave"> · {contagemAnimais(r.dados.custoConsolidado.animaisComprados).toLowerCase()} comprados para o lote</span>
-                  ) : null}
-                </Dado>
-                <Dado rotulo="Alimentação">
-                  <span className="valor-dado">{moeda(r.dados.custoConsolidado.alimentacaoCentavos)}</span>
-                </Dado>
-                <Dado rotulo="Sanidade">
-                  <span className="valor-dado">{moeda(r.dados.custoConsolidado.sanidadeCentavos)}</span>
-                </Dado>
-                <Dado rotulo="Outros custos">
-                  <span className="valor-dado">{moeda(r.dados.custoConsolidado.outrosCentavos)}</span>
-                </Dado>
-                <Dado rotulo="Total">
-                  <strong className="valor-dado">{moeda(r.dados.custoConsolidado.totalCentavos)}</strong>
-                </Dado>
-                {r.dados.custoConsolidado.vendas.animais > 0 ? (
-                  <Dado rotulo="Vendas do lote">
-                    <span className="valor-dado">{moeda(r.dados.custoConsolidado.vendas.receitaCentavos)}</span>
-                    <span className="texto-suave"> · {contagemAnimais(r.dados.custoConsolidado.vendas.animais).toLowerCase()} vendidos</span>
-                  </Dado>
-                ) : null}
-              </dl>
-              <p className="bloco-nota">{r.dados.custoConsolidado.nota}</p>
-            </>
-          ) : null}
-        </section>
-      </div>
-
-      <section className="bloco" aria-labelledby="t-animais">
-        <h2 id="t-animais">Animais do lote</h2>
-        {ativo ? (
-          <p className="bloco-descricao">Marque os animais e toque em “Transferir selecionados”. A transferência é tudo ou nada: se um animal não puder ir, nada é gravado.</p>
+      <section className="fa-cards" aria-label="Indicadores do lote">
+        <Card icone="lote" titulo="Animais" valor={String(resumo.animais)} sub={lote.status === "ativo" ? "Ativos no lote" : "Lote encerrado"} />
+        <Card
+          icone="balanca"
+          titulo="Peso médio"
+          valor={resumo.pesoMedioKg !== null && resumo.animaisPesados > 0 ? pesoMedioTexto(resumo.pesoMedioKg, resumo.animaisPesados) : null}
+          sub={resumo.animaisPesados > 0 ? `De ${contagemAnimais(resumo.animaisPesados).toLowerCase()} pesados` : "Sem pesagem"}
+        />
+        <Card
+          icone="tendencia"
+          titulo="GMD médio"
+          valor={temGmd ? gmd.texto : null}
+          sinal={temGmd ? gmd.sinal : null}
+          sub={temGmd ? `De ${contagemAnimais(resumo.animaisComGmd ?? 0).toLowerCase()} com duas pesagens` : "Precisa de duas pesagens"}
+        />
+        {admin ? (
+          <Card
+            icone="etiqueta"
+            titulo="Custo por cabeça"
+            valor={porCabeca === null ? null : moeda(porCabeca)}
+            sub={porCabeca === null ? "Sem animais ativos" : `Estimado: ${moeda(d.custoConsolidado.totalCentavos)} ÷ ${resumo.animais}`}
+            tom="amarelo"
+          />
         ) : (
-          <p className="bloco-descricao">Lote encerrado: não tem animais nem recebe.</p>
+          <Card
+            icone="calendario"
+            titulo="Última pesagem"
+            valor={resumo.ultimaPesagem ? data(resumo.ultimaPesagem.data) : null}
+            sub={resumo.ultimaPesagem ? `${diasDesde(resumo.ultimaPesagem.data, hojeLocal())} · ${contagemAnimais(resumo.ultimaPesagem.animais).toLowerCase()}` : "Sem pesagem"}
+            tom="amarelo"
+          />
         )}
-        <SelecaoAnimais loteId={lote.id} animais={animais} podeTransferir={ativo} />
       </section>
 
-      <div className="grade-ficha">
-        <section className="bloco" aria-labelledby="t-lancamentos">
-          <h2 id="t-lancamentos">Lançamentos do lote</h2>
-          {lancamentos.length === 0 ? (
-            <p className="lista-vazia">Nenhum lançamento ligado a este lote.</p>
-          ) : (
-            <ol className="lista">
-              {lancamentos.map((l) => (
-                <li key={l.id} className="item-atividade">
-                  <time dateTime={l.data} className="item-data">
-                    {data(l.data)}
-                  </time>
-                  <div>
-                    <p>{l.descricao}</p>
-                    <p className="item-meta">
-                      {l.tipo === "receita" ? "Receita" : "Despesa"} · {l.categoria} ·{" "}
-                      <span className="valor-dado">
-                        {l.tipo === "despesa" ? "−" : ""}
-                        {moeda(l.valorCentavos)}
-                      </span>
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
+      <AbasLote id={lote.id} abas={abas} atual={aba} />
 
-        <section className="bloco" aria-labelledby="t-consumo">
-          <h2 id="t-consumo">Custo de alimentação</h2>
-          {custoAlimentacao.produtos.length === 0 ? (
-            <p className="lista-vazia">Nenhum fornecimento registrado para este lote.</p>
-          ) : (
-            <ul className="lista">
-              {custoAlimentacao.produtos.map((p) => (
-                <li key={p.produtoId} className="item-linha">
-                  <span>
-                    {p.nome} <span className="texto-suave">· {qtd(p.quantidade, p.unidade)}</span>
-                  </span>
-                  <span className="valor-dado">{moeda(p.custoCentavos)}</span>
-                </li>
-              ))}
-              <li className="item-linha">
-                <strong>
-                  Total{" "}
-                  <span className="texto-suave">
-                    · {custoAlimentacao.fornecimentos === 1 ? "1 fornecimento" : `${custoAlimentacao.fornecimentos} fornecimentos`}
-                  </span>
-                </strong>
-                <strong className="valor-dado">{moeda(custoAlimentacao.totalCentavos)}</strong>
-              </li>
-            </ul>
-          )}
-          <p className="bloco-nota">Custo médio móvel de cada fornecimento. O consumo não lança despesa: ela entrou na compra do estoque.</p>
-          <div className="acoes-linha">
-            {ativo ? (
-              <Link href={hrefConsumo(null, lote.id)} className="botao botao-secundario botao-pequeno">
-                Registrar consumo
-              </Link>
-            ) : null}
-            <Link href={`/manejo/alimentacao?lote=${encodeURIComponent(String(lote.id))}`} className="botao botao-secundario botao-pequeno">
-              Ver fornecimentos
-            </Link>
-          </div>
-        </section>
-      </div>
-
-      <section className="bloco" aria-labelledby="t-historico">
-        <h2 id="t-historico">Histórico de alterações</h2>
-        <HistoricoAlteracoes
-          registros={auditoria}
-          formatar={(campo, valor) => valorAuditoriaLote(campo, valor, nomesLocais)}
-          vazio="Nenhuma alteração registrada. O lote veio dos dados fictícios da demo."
-        />
+      <section className="fa-conteudo" aria-label={abas.find((x) => x.chave === aba)?.rotulo ?? "Resumo"}>
+        <ConteudoDaAba aba={aba} d={d} admin={admin} local={local} nomesLocais={nomesLocais} />
       </section>
     </div>
   );
+}
+
+function Trilha() {
+  return (
+    <nav className="fa-trilha" aria-label="Você está em">
+      <ol>
+        <li>
+          <Link href="/lotes">Lotes</Link>
+        </li>
+        <li aria-current="page">Detalhes do lote</li>
+      </ol>
+    </nav>
+  );
+}
+
+function Atributo({ icone, children }: { icone: NomeIconeFicha; children: ReactNode }) {
+  return (
+    <li>
+      <IconeFicha nome={icone} tamanho={18} />
+      <span>{children}</span>
+    </li>
+  );
+}
+
+type PropsCard = { icone: NomeIconeFicha; titulo: string; valor: string | null; sub: string | null; sinal?: "positivo" | "negativo" | null; tom?: "verde" | "amarelo" };
+
+function Card({ icone, titulo, valor, sub, sinal = null, tom = "verde" }: PropsCard) {
+  return (
+    <div className="fa-card">
+      <span className={`fa-card-icone tom-${tom}`}>
+        <IconeFicha nome={icone} tamanho={24} />
+      </span>
+      <span className="fa-card-textos">
+        <span className="fa-card-titulo">{titulo}</span>
+        <span className="fa-card-valor" data-sinal={sinal ?? undefined}>
+          {valor ?? "—"}
+        </span>
+        {sub ? <span className="fa-card-sub">{sub}</span> : null}
+      </span>
+    </div>
+  );
+}
+
+type PropsConteudo = { aba: ChaveAbaLote; d: DetalheLote; admin: boolean; local: LocalDaLista | null; nomesLocais: Readonly<Record<number, string>> };
+
+function ConteudoDaAba({ aba, d, admin, local, nomesLocais }: PropsConteudo) {
+  switch (aba) {
+    case "resumo":
+      return <AbaResumoLote d={d} admin={admin} local={local} />;
+    case "animais":
+      return <AbaAnimaisLote d={d} />;
+    case "pesagens":
+      return <AbaPesagensLote d={d} />;
+    case "alimentacao":
+      return <AbaAlimentacaoLote d={d} admin={admin} />;
+    case "custos":
+      // lerAbaLote já devolve Resumo ao Campo; a checagem aqui é a segunda trava.
+      return admin ? <AbaCustosLote d={d} /> : <AbaResumoLote d={d} admin={admin} local={local} />;
+    case "movimentacoes":
+      return <AbaMovimentacoesLote d={d} />;
+    case "historico":
+      return <AbaHistoricoLote d={d} nomesLocais={nomesLocais} />;
+  }
 }

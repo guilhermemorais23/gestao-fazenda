@@ -8,6 +8,7 @@ import { ROTULO_ESPECIE, ROTULO_SEXO, ROTULO_STATUS, avisoSalvo, codigoValido, l
 import type { ChaveAba } from "../../../lib/animais.ts";
 import { abasDoPerfil, acoesDaFicha, lerAbaDoPerfil, textoDias } from "../../../lib/ficha.ts";
 import { perfilDaSessao } from "../../../lib/listaAnimais.ts";
+import { hrefLoteAba } from "../../../lib/listaLotes.ts";
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import { data, hojeLocal, kg } from "../../../lib/formato.ts";
 import { pesagensValidas } from "../../../lib/pesagens.ts";
@@ -53,7 +54,7 @@ export default async function FichaDoAnimal({ params, searchParams }: Props) {
   if (resultado && "naoEncontrado" in resultado) notFound();
   // Veio do detalhe de um lote (?lote=3): o "Voltar" leva de volta a ele, não à lista de animais.
   const loteOrigem = lerLoteDeOrigem(busca.lote);
-  const voltar = loteOrigem !== null ? { href: `/lotes/${loteOrigem}`, rotulo: "Voltar para o lote" } : { href: "/animais", rotulo: "Voltar para a listagem" };
+  const voltar = loteOrigem !== null ? { href: hrefLoteAba(loteOrigem, "animais"), rotulo: "Voltar para o lote" } : { href: "/animais", rotulo: "Voltar para a listagem" };
 
   if (resultado === null) {
     return (
