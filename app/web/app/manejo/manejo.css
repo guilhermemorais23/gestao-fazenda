@@ -2,41 +2,6 @@
    tira a folha ao navegar, toda classe aqui começa com "manejo-" ou "agenda-" (sem mexer em
    classe global). Cores só pelos tokens do globals.css. */
 
-/* ---------- Abas-pílula ---------- */
-.manejo-abas ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.manejo-aba {
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-  padding: 6px 18px;
-  border: 1px solid var(--borda);
-  border-radius: 999px;
-  background: var(--superficie);
-  color: var(--texto);
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.manejo-aba:hover {
-  background: var(--destaque-fundo);
-  color: var(--destaque);
-}
-
-.manejo-aba[aria-current="page"] {
-  background: var(--destaque);
-  border-color: var(--destaque);
-  color: var(--superficie);
-}
-
 /* ---------- Topo: calendário + atividades do dia ---------- */
 .agenda-topo {
   display: grid;
