@@ -11,6 +11,8 @@ type Props = { codigo: string; pesagens: PesagemDaFicha[] };
 // aos dias entre as pesagens e eixo de kg que não começa em 0. Dois desenhos (largo e estreito),
 // trocados por container query em ficha.css, para a letra do eixo não encolher no celular.
 const LARGA: Area = { largura: 560, altura: 230, esquerda: 58, direita: 22, topo: 14, base: 28 };
+// Painel de largura inteira (aba Pesagens): desenho mais largo, para a letra não crescer demais.
+const AMPLA: Area = { largura: 1040, altura: 280, esquerda: 62, direita: 22, topo: 14, base: 28 };
 const ESTREITA: Area = { largura: 330, altura: 220, esquerda: 54, direita: 16, topo: 14, base: 28 };
 
 function Desenho({ pesagens, area, classe, descricao, distancia }: { pesagens: PesagemDaFicha[]; area: Area; classe: string; descricao: string; distancia: number }) {
@@ -60,6 +62,7 @@ export default function GraficoPesoFicha({ codigo, pesagens }: Props) {
   const descricao = `Evolução do peso de ${codigo}: ${pesagens.map((p) => `${data(p.data)} ${kg(p.pesoKg)}`).join("; ")}.`;
   return (
     <div className="fa-grafico">
+      <Desenho pesagens={pesagens} area={AMPLA} classe="fa-grafico-amplo" descricao={descricao} distancia={60} />
       <Desenho pesagens={pesagens} area={LARGA} classe="fa-grafico-largo" descricao={descricao} distancia={52} />
       <Desenho pesagens={pesagens} area={ESTREITA} classe="fa-grafico-estreito" descricao={descricao} distancia={50} />
     </div>

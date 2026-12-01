@@ -488,8 +488,26 @@ a.fa-etiqueta-lote:hover {
   font-size: 13px;
 }
 
-.fa-grafico-estreito {
+.fa-grafico-estreito,
+.fa-grafico-amplo {
   display: none;
+}
+
+/* Gráfico em painel de largura inteira (aba Pesagens): troca para o desenho amplo, senão o SVG
+   cresce junto com a largura e a letra do eixo fica enorme. */
+@container fagrafico (min-width: 820px) {
+  .fa-grafico-largo {
+    display: none;
+  }
+
+  .fa-grafico-amplo {
+    display: block;
+  }
+}
+
+/* "Válida" e o botão Anular não ficam colados. */
+.fa-tabela .col-situacao .botao {
+  margin-left: 10px;
 }
 
 @container fagrafico (max-width: 460px) {

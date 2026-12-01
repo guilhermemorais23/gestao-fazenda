@@ -7,8 +7,12 @@
   letter-spacing: -0.01em;
 }
 
+.estoque-v2 .cabecalho {
+  gap: 4px;
+}
+
 .estoque-v2 .cabecalho-subtitulo {
-  margin-top: 2px;
+  margin: 0;
 }
 
 /* Cards: o número em cima e o título embaixo (como na imagem); crítico em vermelho claro e
