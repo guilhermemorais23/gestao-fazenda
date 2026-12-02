@@ -40,3 +40,8 @@ test("409 sem pedido de confirmação: a mensagem do conflito", () => {
   assert.deepEqual(interpretarResposta(409, { erro: "Esta pesagem já foi anulada." }), { tipo: "erro", erro: "Esta pesagem já foi anulada." });
   assert.deepEqual(interpretarResposta(409, { avisos: { a: "b" } }), { tipo: "erro", erro: null });
 });
+
+test("409 da troca de modo em outra aba (Parte 11, D7): a mensagem da API aparece", () => {
+  const msg = "Você trocou de modo em outra aba. Recarregue a página.";
+  assert.deepEqual(interpretarResposta(409, { erro: msg }), { tipo: "erro", erro: msg });
+});

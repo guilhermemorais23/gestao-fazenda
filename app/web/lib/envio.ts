@@ -1,6 +1,9 @@
 // Envio de formulário para a API (pelo repasse /api/* do Next) e leitura da resposta.
 // interpretarResposta é pura (testada); enviarJson só roda no navegador.
 
+import { cabecalhosEscrita, modoDoBody } from "./modo.ts";
+import type { ModoFazenda } from "./tipos.ts";
+
 export type RespostaEnvio =
   | { tipo: "ok"; json: Record<string, unknown> }
   | { tipo: "campos"; erro: string; campos: Record<string, string>; json: Record<string, unknown> }
@@ -37,7 +40,7 @@ export async function enviarJson(url: string, method: "POST" | "PUT" | "PATCH", 
   try {
     resposta = await fetch(url, {
       method,
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: cabecalhosEscrita(modoDaPagina()),
       body: JSON.stringify(corpo),
     });
   } catch {
@@ -45,6 +48,14 @@ export async function enviarJson(url: string, method: "POST" | "PUT" | "PATCH", 
   }
   const json: unknown = await resposta.json().catch(() => null);
   return interpretarResposta(resposta.status, json);
+}
+
+/**
+ * Parte 11 (D7): modo da página aberta, lido do <body data-modo>. Vai em toda escrita: se outra aba
+ * trocou o modo, a API responde 409 com a mensagem e nada é gravado no banco errado.
+ */
+export function modoDaPagina(): ModoFazenda | null {
+  return typeof document === "undefined" ? null : modoDoBody(document.body.dataset.modo);
 }
 
 export const SEM_RESPOSTA = "Não foi possível salvar agora. A API está ligada? Tente de novo.";
