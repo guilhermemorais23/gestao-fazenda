@@ -3,7 +3,8 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { abrirBanco, VERSAO_ESQUEMA } from "../src/db/abrir.mjs";
-import { prepararCliente } from "../src/seed/aplicar.mjs";
+import { aplicarSeed, prepararCliente } from "../src/seed/aplicar.mjs";
+import { gerarDadosDemo } from "../src/seed/gerar.mjs";
 import { createApp } from "../src/app.mjs";
 import { RELATORIOS } from "../src/relatorios.mjs";
 import { entrar } from "../src/auth.mjs";
@@ -13,7 +14,7 @@ const servidores = [];
 after(async () => {
   for (const s of servidores.splice(0)) {
     await new Promise((r) => s.server.close(r));
-    s.db.close();
+    if (s.db?.isOpen) s.db.close();
   }
 });
 
@@ -78,7 +79,7 @@ function semLixo(valor, caminho = "") {
 const ROTAS = [
   "/api/health",
   "/api/sessao",
-  // "/api/inicio" entra no B3
+  "/api/inicio",
   "/api/filtros",
   "/api/dashboard",
   "/api/dashboard?periodo=30",
@@ -141,11 +142,91 @@ test("B2: perfil Campo sem funcionário: listas vazias e ponto próprio recusado
   assert.equal(login.status, 200);
   const cookie = login.headers.get("set-cookie").split(";")[0];
   assert.equal((await login.json()).usuario.funcionarioId, null);
-  for (const rota of ["/api/dashboard", "/api/atividades", "/api/atividades?status=pendente", "/api/alertas", "/api/animais", "/api/pesagens", "/api/estoque"]) {
+  for (const rota of ["/api/dashboard", "/api/atividades", "/api/atividades?status=pendente", "/api/alertas", "/api/inicio", "/api/animais", "/api/pesagens", "/api/estoque"]) {
     const r = await get(s, rota, cookie);
     assert.equal(r.status, 200, rota);
     semLixo(r.corpo, rota);
   }
   const ponto = await fetch(`${s.base}/api/ponto/meu`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ data: HOJE, entrada: "07:00" }) });
   assert.equal(ponto.status, 403);
+  await ponto.json();
+});
+
+// ---------- B3: createApp com dbSessao, modo e /api/inicio ----------
+
+async function subirCom(opcoes) {
+  const server = createApp({ hoje: () => HOJE, agora: () => AGORA, ...opcoes }).listen(0, "127.0.0.1");
+  await new Promise((r) => server.once("listening", r));
+  const s = { db: opcoes.db, server, base: `http://127.0.0.1:${server.address().port}` };
+  servidores.push(s);
+  return s;
+}
+
+const loginEm = async (s, login, senha, extra = {}) => {
+  const r = await fetch(`${s.base}/api/login`, { method: "POST", headers: { "content-type": "application/json", ...extra }, body: JSON.stringify({ login, senha }) });
+  return { status: r.status, corpo: await r.json(), cookies: r.headers.getSetCookie() };
+};
+
+test("B3: dbSessao diferente de db: login e sessão no banco A, dados lidos do banco B", async () => {
+  const sessao = bancoCliente();
+  const dados = abrirBanco(":memory:");
+  aplicarSeed(dados, gerarDadosDemo(HOJE));
+  const s = await subirCom({ db: dados, dbSessao: sessao, auth: true, modo: "demo" });
+  const l = await loginEm(s, "admin", "fazenda-admin");
+  assert.equal(l.status, 200);
+  assert.equal(contar(sessao, "sessoes"), 1, "sessão gravada no banco A");
+  assert.equal(contar(dados, "sessoes"), 0, "nada no banco B");
+  const cookie = l.cookies[0].split(";")[0];
+  const animais = (await get(s, "/api/dashboard", cookie)).corpo.cards.animaisAtivos.total;
+  assert.ok(animais > 0, "dashboard lido do banco B (demo)");
+  const ses = (await get(s, "/api/sessao", cookie)).corpo;
+  assert.equal(ses.modo, "demo");
+  // No banco B, o "admin" é ligado ao funcionário da própria demo (ponto e minhas tarefas funcionam lá).
+  assert.equal(ses.usuario.funcionarioId, 1);
+  // Gravar no banco B: auditoria com o login real, só no banco B.
+  const r = await fetch(`${s.base}/api/locais`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ nome: "Pasto B3", tipo: "pasto" }) });
+  assert.equal(r.status, 201, JSON.stringify(await r.json()));
+  assert.equal(dados.prepare("SELECT usuario FROM auditoria ORDER BY id DESC LIMIT 1").get().usuario, "admin");
+  assert.equal(contar(sessao, "auditoria"), 0);
+  assert.equal(contar(sessao, "locais"), 0);
+});
+
+test("B3: /api/sessao traz o modo; login com cookie de modo também o apaga", async () => {
+  const s = await subirCom({ db: bancoCliente(), auth: true });
+  const sem = await loginEm(s, "admin", "fazenda-admin");
+  assert.equal(sem.cookies.length, 1, "sem cookie de modo, só o de sessão (como na Parte 8)");
+  const com = await loginEm(s, "admin", "fazenda-admin", { cookie: "fazenda_modo=demo" });
+  assert.equal(com.cookies.length, 2);
+  assert.equal(com.cookies[1], "fazenda_modo=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
+  const cookie = com.cookies[0].split(";")[0];
+  assert.equal((await get(s, "/api/sessao", cookie)).corpo.modo, "cliente");
+  const semAuth = await subirCom({ db: bancoCliente() });
+  assert.equal((await get(semAuth, "/api/sessao")).corpo.modo, "cliente");
+});
+
+test("B3: /api/inicio só com contagens; Campo recebe as de dinheiro como null", async () => {
+  const db = bancoCliente();
+  const s = await subirCom({ db, auth: true });
+  const admin = (await loginEm(s, "admin", "fazenda-admin")).cookies[0].split(";")[0];
+  const r = (await get(s, "/api/inicio", admin)).corpo;
+  assert.deepEqual(r, {
+    modo: "cliente",
+    fazenda: { nome: "Minha fazenda", ficticio: false },
+    contagens: { animais: 0, lotes: 0, pesagens: 0, produtos: 0, lancamentos: 0, locais: 0, manejos: 0, tarefas: 0, funcionarios: 0, vendas: 0 },
+  });
+  const campo = (await loginEm(s, "campo", "fazenda-campo")).cookies[0].split(";")[0];
+  const c = (await get(s, "/api/inicio", campo)).corpo;
+  assert.equal(c.contagens.lancamentos, null);
+  assert.equal(c.contagens.vendas, null);
+  assert.equal(c.contagens.animais, 0);
+
+  const demo = abrirBanco(":memory:");
+  aplicarSeed(demo, gerarDadosDemo(HOJE));
+  const sd = await subirCom({ db: demo, dbSessao: db, auth: true, modo: "demo" });
+  const d = (await get(sd, "/api/inicio", admin)).corpo;
+  assert.equal(d.modo, "demo");
+  assert.equal(d.fazenda.ficticio, true);
+  assert.equal(d.contagens.animais, contar(demo, "animais"));
+  assert.equal(d.contagens.lancamentos, contar(demo, "lancamentos"));
+  for (const v of Object.values(d.contagens)) assert.ok(Number.isInteger(v));
 });
