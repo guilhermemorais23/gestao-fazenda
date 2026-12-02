@@ -38,6 +38,7 @@ import IconeAgenda from "../../../components/manejo/agenda/IconeAgenda";
 import MenuEvento from "../../../components/manejo/agenda/MenuEvento";
 import FiltroTipoReproducao from "../../../components/manejo/reproducao/FiltroTipoReproducao";
 import "./reproducao.css";
+import VazioSimples from "../../../components/VazioSimples";
 
 export const metadata: Metadata = { title: "Reprodução — Fazenda Horizonte" };
 
@@ -202,6 +203,7 @@ export default async function Reproducao({ searchParams }: { searchParams: Promi
       </header>
 
       <AbasManejo atual="/manejo/reproducao" />
+      <VazioSimples tela="reproducao" />
 
       {lista === null ? (
         <p className="aviso aviso-erro" role="alert">
@@ -211,7 +213,7 @@ export default async function Reproducao({ searchParams }: { searchParams: Promi
         <Conteudo lista={lista} filtros={filtros} params={params} hoje={hoje} femeas={opcoes?.femeas ?? null} />
       )}
 
-      <footer className="rodape-dados">Dados fictícios · só registro: a previsão de parto é a informada por quem registrou · pai e mãe ficam na genealogia da ficha</footer>
+      <footer className="rodape-dados"><span className="so-demo">Dados fictícios · </span>só registro: a previsão de parto é a informada por quem registrou · pai e mãe ficam na genealogia da ficha</footer>
     </div>
   );
 }

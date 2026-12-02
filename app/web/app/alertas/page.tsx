@@ -8,6 +8,7 @@ import { ROTULO_STATUS_ALERTA, acoesDoAlerta, lerFiltrosAlertas } from "../../li
 import FiltrosUrl from "../../components/FiltrosUrl";
 import BotaoAcao from "../../components/BotaoAcao";
 import BotaoVoltar from "../../components/BotaoVoltar";
+import VazioSimples from "../../components/VazioSimples";
 
 export const metadata: Metadata = { title: "Alertas — Fazenda Horizonte" };
 
@@ -51,6 +52,7 @@ export default async function Alertas({ searchParams }: { searchParams: Promise<
           />
         ) : null}
       </header>
+      <VazioSimples tela="alertas" />
       {lista === null ? (
         <p className="aviso aviso-erro" role="alert">
           Não foi possível carregar os dados da demo. A API está ligada?

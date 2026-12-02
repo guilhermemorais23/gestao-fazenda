@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { urlDaApi } from "./config.ts";
+import { COOKIE_MODO, cabecalhoCookie } from "./modo.ts";
 import { montarQuery } from "./filtros.ts";
 import type { Filtros } from "./filtros.ts";
 import { queryDosFiltros, FILTROS_ANIMAIS_PADRAO } from "./animais.ts";
@@ -37,6 +38,7 @@ import type {
   OpcoesFinanceiro,
   OpcoesVendas,
   Sessao,
+  Inicio,
   DetalheFuncionario,
   DetalheManejo,
   ListaAlertasCompleta,
@@ -60,14 +62,23 @@ type Resultado<T> = { dados: T } | { naoEncontrado: true } | null;
 
 // Parte 8: o servidor do Next repassa o cookie da sessão para a API. Sem sessão (401) vai para o
 // login; perfil sem acesso (403) vai para "Sem acesso". O redirect fica fora do try (ele lança).
+// Parte 11: repassa também o cookie do modo (fazenda do cliente ou demonstração).
+async function cabecalhos(): Promise<Record<string, string> | null> {
+  const c = await cookies();
+  const sessao = c.get(COOKIE_SESSAO)?.value;
+  if (!sessao) return null;
+  const cookie = cabecalhoCookie(sessao, c.get(COOKIE_MODO)?.value);
+  return cookie ? { cookie } : null;
+}
+
 async function chamar(caminho: string): Promise<Response | null> {
-  const sessao = (await cookies()).get(COOKIE_SESSAO)?.value;
+  const headers = (await cabecalhos()) ?? {};
   let resposta: Response;
   try {
     resposta = await fetch(`${API}${caminho}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(ESPERA_MS),
-      headers: sessao ? { cookie: `${COOKIE_SESSAO}=${sessao}` } : {},
+      headers,
     });
   } catch (erro) {
     console.error(`[web] API não respondeu em ${caminho}: ${(erro as Error).message}`);
@@ -88,10 +99,10 @@ export async function exigirAdministrador(): Promise<void> {
 }
 
 export async function buscarSessao(): Promise<Sessao | null> {
-  const sessao = (await cookies()).get(COOKIE_SESSAO)?.value;
-  if (!sessao) return null;
+  const headers = await cabecalhos();
+  if (!headers) return null;
   try {
-    const r = await fetch(`${API}/api/sessao`, { cache: "no-store", signal: AbortSignal.timeout(ESPERA_MS), headers: { cookie: `${COOKIE_SESSAO}=${sessao}` } });
+    const r = await fetch(`${API}/api/sessao`, { cache: "no-store", signal: AbortSignal.timeout(ESPERA_MS), headers });
     return r.ok ? ((await r.json()) as Sessao) : null;
   } catch {
     return null;
@@ -129,6 +140,11 @@ async function buscar<T>(caminho: string): Promise<T | null> {
     console.error(`[web] API não respondeu em ${caminho}: ${(erro as Error).message}`);
     return null;
   }
+}
+
+/** Parte 11 (D12): modo e contagens para as boas-vindas; null = API fora (ou antiga): sem boas-vindas. */
+export function buscarInicio(): Promise<Inicio | null> {
+  return buscar<Inicio>("/api/inicio");
 }
 
 export function buscarFiltros(): Promise<OpcoesFiltro | null> {
@@ -301,10 +317,10 @@ export const buscarConfiguracoes = () => buscar<Configuracoes>("/api/configuraco
  * null = sem sessão, API fora ou resposta estranha (o sino fica sem o ponto).
  */
 export async function contarAlertasNovos(): Promise<number | null> {
-  const sessao = (await cookies()).get(COOKIE_SESSAO)?.value;
-  if (!sessao) return null;
+  const headers = await cabecalhos();
+  if (!headers) return null;
   try {
-    const r = await fetch(`${API}/api/alertas?status=novo`, { cache: "no-store", signal: AbortSignal.timeout(ESPERA_MS), headers: { cookie: `${COOKIE_SESSAO}=${sessao}` } });
+    const r = await fetch(`${API}/api/alertas?status=novo`, { cache: "no-store", signal: AbortSignal.timeout(ESPERA_MS), headers });
     if (!r.ok) return null;
     const n = ((await r.json()) as Partial<ListaAlertasCompleta>).contagem?.novo;
     return typeof n === "number" && Number.isFinite(n) ? n : null;

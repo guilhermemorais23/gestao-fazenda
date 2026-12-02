@@ -5,6 +5,7 @@ import { buscarEquipe } from "../../lib/api.ts";
 import { data, numero } from "../../lib/formato.ts";
 import { horas, hrefFuncionario } from "../../lib/manejo.ts";
 import BotaoVoltar from "../../components/BotaoVoltar";
+import VazioSimples from "../../components/VazioSimples";
 
 export const metadata: Metadata = { title: "Equipe — Fazenda Horizonte" };
 
@@ -30,6 +31,7 @@ export default async function Equipe() {
         </div>
         <p className="texto-suave">Funcionários, ponto simplificado e atividades. Quem sai fica inativo, nunca é apagado.</p>
       </header>
+      <VazioSimples tela="equipe" />
       {e === null ? (
         <p className="aviso aviso-erro" role="alert">
           Não foi possível carregar os dados da demo. A API está ligada?

@@ -82,7 +82,7 @@ const ROTULO_ENTIDADE = {
 const ROTULO_ACAO = { criado: "Criado", editado: "Editado", anulado: "Anulado" };
 
 export function montarConfiguracoes(db, { admin }) {
-  const fazenda = db.prepare("SELECT nome, municipio, uf, area_ha AS areaHa, data_referencia AS dataReferencia FROM fazenda WHERE id = 1").get() ?? null;
+  const fazenda = db.prepare("SELECT nome, municipio, uf, area_ha AS areaHa, ficticio, data_referencia AS dataReferencia FROM fazenda WHERE id = 1").get() ?? null;
   const n = (sql) => db.prepare(sql).get().n;
   const numeros = {
     animaisAtivos: n("SELECT count(*) AS n FROM animais WHERE status = 'ativo'"),
@@ -97,7 +97,8 @@ export function montarConfiguracoes(db, { admin }) {
         .map((h) => ({ ...h, acaoRotulo: ROTULO_ACAO[h.acao] ?? h.acao, entidadeRotulo: ROTULO_ENTIDADE[h.entidade] ?? h.entidade }))
     : null;
   return {
-    fazenda: fazenda ? { ...fazenda, ficticio: true } : null,
+    // Parte 11: a fazenda do cliente tem ficticio = 0 e município, UF e área podem ser nulos.
+    fazenda: fazenda ? { ...fazenda, ficticio: fazenda.ficticio === 1 } : null,
     numeros,
     integracoes: INTEGRACOES,
     perfis: PERFIS,

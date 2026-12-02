@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { buscarLotes, buscarSessao } from "../../lib/api.ts";
+import { buscarInicio, buscarLotes, buscarSessao } from "../../lib/api.ts";
+import { mostrarBoasVindas, temFiltroNaUrl } from "../../lib/boasVindas.ts";
+import BoasVindas from "../../components/BoasVindas";
 import { ROTULO_ESPECIE, contagemAnimais, textoGmd } from "../../lib/animais.ts";
 import { kg, moeda, numero } from "../../lib/formato.ts";
 import { ROTULO_OBJETIVO, hrefLote, pesoMedioTexto, rotuloObjetivo } from "../../lib/lotes.ts";
@@ -91,7 +93,9 @@ function Acoes({ l, perfil }: { l: LoteDaListaCompleta; perfil: Perfil }) {
 export default async function Lotes({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   await connection();
   const params = await searchParams;
-  const [lista, sessao] = await Promise.all([buscarLotes(), buscarSessao()]);
+  const [lista, sessao, inicio] = await Promise.all([buscarLotes(), buscarSessao(), buscarInicio()]);
+  // Parte 11: nenhum lote na fazenda do cliente = boas-vindas.
+  if (inicio && mostrarBoasVindas("lotes", inicio, temFiltroNaUrl(params))) return <BoasVindas tela="lotes" contagens={inicio.contagens} />;
   const perfil = perfilDaSessao(sessao);
   const admin = perfil === "administrador";
   const todos = lista?.itens ?? [];

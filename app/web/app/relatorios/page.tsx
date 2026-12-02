@@ -8,6 +8,7 @@ import { abasRelatorios, etiquetasDoRelatorio, extraDoRelatorio, filtrarPorAssun
 import BotaoVoltar from "../../components/BotaoVoltar";
 import Icone from "../../components/Icone";
 import "./relatorios.css";
+import VazioSimples from "../../components/VazioSimples";
 
 export const metadata: Metadata = { title: "Relatórios — Fazenda Horizonte" };
 
@@ -36,6 +37,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
           <p className="cabecalho-subtitulo">Relatórios gerenciais da fazenda, prontos para conferir e exportar</p>
         </div>
       </header>
+      <VazioSimples tela="relatorios" />
 
       {r === null ? (
         <p className="aviso aviso-erro" role="alert">

@@ -5,10 +5,11 @@
 CREATE TABLE fazenda (
   id              INTEGER PRIMARY KEY CHECK (id = 1),
   nome            TEXT    NOT NULL,
-  municipio       TEXT    NOT NULL,
-  uf              TEXT    NOT NULL CHECK (length(uf) = 2),
-  area_ha         REAL    NOT NULL CHECK (area_ha > 0),
-  ficticio        INTEGER NOT NULL DEFAULT 1 CHECK (ficticio = 1),
+  -- Parte 11: a fazenda do cliente (ficticio = 0) nasce só com o nome; o resto pode ficar vazio.
+  municipio       TEXT,
+  uf              TEXT    CHECK (uf IS NULL OR length(uf) = 2),
+  area_ha         REAL    CHECK (area_ha IS NULL OR area_ha > 0),
+  ficticio        INTEGER NOT NULL DEFAULT 1 CHECK (ficticio IN (0, 1)),
   data_referencia TEXT    NOT NULL CHECK (date(data_referencia) = data_referencia)
 );
 

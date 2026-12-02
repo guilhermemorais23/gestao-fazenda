@@ -5,7 +5,7 @@ import path from "node:path";
 
 // Suba este número sempre que schema.sql mudar: o banco antigo é apagado e recriado (no servidor,
 // só com backup e FAZENDA_RECRIAR_BANCO=sim; ver prepararEsquema).
-export const VERSAO_ESQUEMA = 10;
+export const VERSAO_ESQUEMA = 11;
 
 const ESQUEMA = readFileSync(new URL("./schema.sql", import.meta.url), "utf8");
 
@@ -66,6 +66,26 @@ export function prepararEsquema(db, { producao = false, recriar = false, caminho
     db.exec("PRAGMA foreign_keys = ON");
   }
   return true;
+}
+
+// Parte 11 (D11), primeiro deploy: até aqui o único banco era o da demo, e no servidor alguém pode
+// ter cadastrado coisa de verdade nele. Se o banco do cliente ainda não existe e a demo tem qualquer
+// linha na auditoria, faz uma cópia ANTES de a demo ser recriada/regravada. Devolve o caminho da
+// cópia ou null (nada a copiar). Abre a demo só para ler; não cria arquivo que não existe.
+export function backupAntesDaParte11({ caminhoDemo, caminhoCliente, agora = new Date() }) {
+  if (existsSync(caminhoCliente) || !existsSync(caminhoDemo)) return null;
+  const db = new DatabaseSync(caminhoDemo);
+  try {
+    const temAuditoria = db.prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'auditoria'").get();
+    if (!temAuditoria || db.prepare("SELECT COUNT(*) AS n FROM auditoria").get().n === 0) return null;
+    const d = agora;
+    const marca = `${d.getFullYear()}${doisDigitos(d.getMonth() + 1)}${doisDigitos(d.getDate())}-${doisDigitos(d.getHours())}${doisDigitos(d.getMinutes())}`;
+    const destino = path.join(path.dirname(caminhoDemo), `${path.basename(caminhoDemo, ".db")}-backup-parte11-${marca}.db`);
+    if (!existsSync(destino)) db.prepare("VACUUM INTO ?").run(destino);
+    return destino;
+  } finally {
+    db.close();
+  }
 }
 
 export function bancoVazio(db) {

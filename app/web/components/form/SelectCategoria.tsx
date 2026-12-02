@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import type { ChangeEvent, KeyboardEvent, SelectHTMLAttributes } from "react";
 import { NOVA_CATEGORIA, corpoCategoria, maxCategoria } from "../../lib/categorias.ts";
 import type { ContextoCategoria, OpcaoCategoria } from "../../lib/categorias.ts";
+import { modoDaPagina } from "../../lib/envio.ts";
+import { cabecalhosEscrita } from "../../lib/modo.ts";
 
 type Props = {
   /** Atributos do select (id, name, aria-*) com value e onChange controlados pelo formulário. */
@@ -52,7 +54,8 @@ export default function SelectCategoria({ selectProps, opcoes, contexto, especie
     try {
       const resp = await fetch("/api/categorias", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        // Parte 11 (D7): 409 da troca de modo não traz categoria: cai na mensagem da API abaixo.
+        headers: cabecalhosEscrita(modoDaPagina()),
         body: JSON.stringify(r.corpo),
       });
       const json: unknown = await resp.json().catch(() => null);

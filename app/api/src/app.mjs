@@ -23,7 +23,7 @@ import { criarLancamento, detalheLancamento, editarLancamento, listarFinanceiro,
 import { painelFinanceiro } from "./financeiro-painel.mjs";
 import { detalheVenda, listarVendas, opcoesVendas, registrarVenda } from "./vendas.mjs";
 import { criarFornecedor, detalheFornecedor, editarFornecedor, listarCompras, listarFornecedores, opcoesFornecedores } from "./compras.mjs";
-import { semDinheiro, veDinheiro, COOKIE_SESSAO, PERFIS, criarChecarHost, cookieSessao, entrar, lerCookie, podeAcessar, sair, usuarioDaSessao } from "./auth.mjs";
+import { semDinheiro, veDinheiro, COOKIE_MODO, COOKIE_SESSAO, MODOS, PERFIS, cookieModo, criarChecarHost, cookieSessao, entrar, lerCookie, podeAcessar, sair, usuarioDaSessao } from "./auth.mjs";
 import { TIPOS_MANEJO } from "./regras-manejo.mjs";
 import { anularManejo, detalheManejo, listarManejos, listarReproducao, opcoesManejo, opcoesReproducao, registrarManejo, registrarReproducao } from "./manejo.mjs";
 import { criarFuncionario, criarTarefa, detalheFuncionario, detalheTarefa, editarFuncionario, listarEquipe, listarTarefas, mudarStatusTarefa, opcoesTarefas, registrarPonto } from "./equipe.mjs";
@@ -66,8 +66,22 @@ const CONFIRA = "Confira os campos destacados.";
 // auth = login obrigatório (Parte 8). A API de verdade (server.mjs) sobe SEMPRE com auth: true;
 // os testes de rota das Partes 1 a 7 sobem sem login e o usuário fica "demo".
 // hostsExtras = domínios exatos do servidor (Parte 10); cookieSeguro = cookie com Secure (HTTPS).
-export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date().toISOString(), auth = false, hostsExtras = [], cookieSeguro = false } = {}) {
+// Parte 11: dbSessao = banco de login, sessões e usuários (o do cliente nos dois modos; padrão = db);
+// modo = "cliente" | "demo", só para informar a tela (/api/sessao, /api/inicio). Os dados vêm SEMPRE de db.
+export function createApp({ db, dbSessao = db, modo = "cliente", hoje = () => hojeLocal(), agora = () => new Date().toISOString(), auth = false, hostsExtras = [], cookieSeguro = false } = {}) {
   if (!db) throw new Error("createApp: informe o banco ({ db })");
+  if (!MODOS.includes(modo)) throw new Error("createApp: modo inválido");
+  const modoDe = (req) => (MODOS.includes(req.modoFazenda) ? req.modoFazenda : modo);
+  // O login vale nos dois bancos, mas o funcionário ligado ao usuário é o do banco de dados do modo
+  // (na demo, o "admin" é a Marina fictícia; na fazenda do cliente, ninguém até a equipe ser cadastrada).
+  const noBanco = (u) => {
+    if (!u || db === dbSessao) return u;
+    const f = db.prepare("SELECT funcionario_id FROM usuarios WHERE login = ?").get(u.login);
+    return { ...u, funcionarioId: f?.funcionario_id ?? null };
+  };
+  // Login e sair também apagam o cookie de modo, se veio: entrar sempre começa na fazenda do cliente.
+  const comCookieModoApagado = (req, cookie) =>
+    lerCookie(req.headers.cookie, COOKIE_MODO) === null ? cookie : [cookie, cookieModo("", { apagar: true, seguro: cookieSeguro })];
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", false);
@@ -112,7 +126,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
     // está na internet trava o "admin" do cliente errando 10 vezes. O freio só recusa senha errada
     // (no servidor, as senhas têm 12+ caracteres, então o chute continua inviável).
     const travado = bloqueado(ip);
-    const r = entrar(db, b.login, b.senha, agora());
+    const r = entrar(dbSessao, b.login, b.senha, agora());
     if (!r.ok) {
       falhas.get(ip).push(Date.now());
       if (travado) {
@@ -124,26 +138,26 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
     }
     falhas.delete(ip);
     console.log(`[api] login: ${r.usuario.login}`);
-    res.set("set-cookie", cookieSessao(r.token, { seguro: cookieSeguro })).set("cache-control", "no-store").json({ usuario: r.usuario });
+    res.set("set-cookie", comCookieModoApagado(req, cookieSessao(r.token, { seguro: cookieSeguro }))).set("cache-control", "no-store").json({ usuario: noBanco(r.usuario) });
   });
 
   app.post("/api/logout", (req, res) => {
-    sair(db, lerCookie(req.headers.cookie, COOKIE_SESSAO));
-    res.set("set-cookie", cookieSessao("", { apagar: true, seguro: cookieSeguro })).json({ ok: true });
+    sair(dbSessao, lerCookie(req.headers.cookie, COOKIE_SESSAO));
+    res.set("set-cookie", comCookieModoApagado(req, cookieSessao("", { apagar: true, seguro: cookieSeguro }))).json({ ok: true });
   });
 
   const DEMO = { login: "demo", nome: "Demo", perfil: "administrador", funcionarioId: null };
   app.get("/api/sessao", (req, res) => {
     if (!auth) {
-      res.json({ usuario: DEMO, perfis: PERFIS, login: false });
+      res.json({ usuario: DEMO, perfis: PERFIS, login: false, modo: modoDe(req) });
       return;
     }
-    const u = usuarioDaSessao(db, lerCookie(req.headers.cookie, COOKIE_SESSAO), agora());
+    const u = noBanco(usuarioDaSessao(dbSessao, lerCookie(req.headers.cookie, COOKIE_SESSAO), agora()));
     if (!u) {
       res.status(401).json({ erro: "Entre com seu usuário." });
       return;
     }
-    res.set("cache-control", "no-store").json({ usuario: u, perfis: PERFIS, login: true });
+    res.set("cache-control", "no-store").json({ usuario: u, perfis: PERFIS, login: true, modo: modoDe(req) });
   });
 
   // Daqui para baixo: só com sessão; o perfil Campo não abre o que é de dinheiro e cadastro (D4).
@@ -152,7 +166,7 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
       next();
       return;
     }
-    const u = usuarioDaSessao(db, lerCookie(req.headers.cookie, COOKIE_SESSAO), agora());
+    const u = noBanco(usuarioDaSessao(dbSessao, lerCookie(req.headers.cookie, COOKIE_SESSAO), agora()));
     if (!u) {
       res.status(401).json({ erro: "Entre com seu usuário." });
       return;
@@ -168,6 +182,30 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
       res.json = (corpo) => json({ ...semDinheiro(corpo), semDinheiro: true });
     }
     next();
+  });
+
+  // Parte 11 (D12): o que a tela precisa para saber se está vazia. Só contagens, SQL fixo.
+  // Dinheiro (lançamentos e vendas) vira null para quem não é administrador.
+  app.get("/api/inicio", (req, res) => {
+    const n = (sql) => db.prepare(sql).get().n;
+    const f = db.prepare("SELECT nome, ficticio FROM fazenda WHERE id = 1").get();
+    const admin = ehAdmin(req);
+    res.set("cache-control", "no-store").json({
+      modo: modoDe(req),
+      fazenda: f ? { nome: f.nome, ficticio: f.ficticio === 1 } : null,
+      contagens: {
+        animais: n("SELECT COUNT(*) AS n FROM animais"),
+        lotes: n("SELECT COUNT(*) AS n FROM lotes"),
+        pesagens: n("SELECT COUNT(*) AS n FROM pesagens"),
+        produtos: n("SELECT COUNT(*) AS n FROM produtos"),
+        lancamentos: admin ? n("SELECT COUNT(*) AS n FROM lancamentos") : null,
+        locais: n("SELECT COUNT(*) AS n FROM locais"),
+        manejos: n("SELECT (SELECT COUNT(*) FROM eventos_sanitarios) + (SELECT COUNT(*) FROM eventos_reprodutivos) AS n"),
+        tarefas: n("SELECT COUNT(*) AS n FROM tarefas"),
+        funcionarios: n("SELECT COUNT(*) AS n FROM funcionarios"),
+        vendas: admin ? n("SELECT COUNT(*) AS n FROM vendas") : null,
+      },
+    });
   });
 
   app.get("/api/filtros", (_req, res) => {

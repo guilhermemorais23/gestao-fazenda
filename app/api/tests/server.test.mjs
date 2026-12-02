@@ -13,7 +13,8 @@ const SERVER = fileURLToPath(new URL("../src/server.mjs", import.meta.url));
 
 function subir(dbPath) {
   return spawnSync(process.execPath, [SERVER], {
-    env: { ...process.env, DB_PATH: dbPath, PORT_API: "4100" },
+    // Parte 11: o segundo banco (cliente) também é de teste; nunca o fazenda-cliente.db de verdade.
+    env: { ...process.env, DB_PATH: dbPath, DB_PATH_CLIENTE: path.join(PASTA_DADOS, `parte10-cliente-${process.pid}.db`), PORT_API: "4100" },
     encoding: "utf8",
     timeout: 10_000,
   });
@@ -51,7 +52,8 @@ test("server recusa DB_PATH que escapa de app/api/data/ ou não é .db", () => {
 
 test("server em produção sem senha no ambiente sai com código 1 e diz o que falta", () => {
   const db = path.join(PASTA_DADOS, `parte10-sem-senha-${process.pid}.db`);
-  const env = { ...process.env, FAZENDA_PRODUCAO: "sim", PORT_API: "0", DB_PATH: db };
+  const cliente = path.join(PASTA_DADOS, `parte10-sem-senha-cliente-${process.pid}.db`);
+  const env = { ...process.env, FAZENDA_PRODUCAO: "sim", PORT_API: "0", DB_PATH: db, DB_PATH_CLIENTE: cliente };
   delete env.SENHA_ADMIN;
   delete env.SENHA_CAMPO;
   const r = spawnSync(process.execPath, [SERVER], { env, encoding: "utf8", timeout: 10_000 });
@@ -59,13 +61,15 @@ test("server em produção sem senha no ambiente sai com código 1 e diz o que f
   assert.match(r.stderr, /\[api\] SENHA_ADMIN ausente/);
   assert.doesNotMatch(r.stdout, /ouvindo/);
   assert.equal(existsSync(db), false, "nem chega a abrir o banco");
+  assert.equal(existsSync(cliente), false);
 });
 
 test("server em produção: senhas do ambiente, domínio extra e cookie Secure", async () => {
   const senhas = { admin: randomBytes(12).toString("base64url"), campo: randomBytes(12).toString("base64url") };
   const db = path.join(PASTA_DADOS, `parte10-server-${process.pid}.db`);
+  const cliente = path.join(PASTA_DADOS, `parte10-server-cliente-${process.pid}.db`);
   const filho = spawn(process.execPath, [SERVER], {
-    env: { ...process.env, FAZENDA_PRODUCAO: "sim", FAZENDA_HOSTS: "x.up.railway.app", SENHA_ADMIN: senhas.admin, SENHA_CAMPO: senhas.campo, DB_PATH: db, PORT_API: "0" },
+    env: { ...process.env, FAZENDA_PRODUCAO: "sim", FAZENDA_HOSTS: "x.up.railway.app", SENHA_ADMIN: senhas.admin, SENHA_CAMPO: senhas.campo, DB_PATH: db, DB_PATH_CLIENTE: cliente, PORT_API: "0" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let saida = "";
@@ -98,5 +102,6 @@ test("server em produção: senhas do ambiente, domínio extra e cookie Secure",
     filho.kill();
     await new Promise((resolve) => (filho.exitCode !== null ? resolve() : filho.once("exit", resolve)));
     rmSync(db, { force: true });
+    rmSync(cliente, { force: true });
   }
 });

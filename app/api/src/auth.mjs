@@ -119,6 +119,25 @@ export function cookieSessao(token, { apagar = false, seguro = false } = {}) {
   return seguro ? `${cookie}; Secure` : cookie;
 }
 
+// ---------- Modo demonstração (Parte 11) ----------
+
+// "cliente" = a fazenda do cliente (padrão fechado); "demo" = Fazenda Horizonte fictícia.
+export const COOKIE_MODO = "fazenda_modo";
+export const MODOS = ["cliente", "demo"];
+
+/** Só o valor exato "demo" vira demo; qualquer outro (ou nenhum) é a fazenda do cliente. */
+export function lerModo(cabecalhoCookie) {
+  return lerCookie(cabecalhoCookie, COOKIE_MODO) === "demo" ? "demo" : "cliente";
+}
+
+/** Set-Cookie do modo. O valor sai sempre da lista fixa, nunca do que o navegador mandou. */
+export function cookieModo(valor, { apagar = false, seguro = false } = {}) {
+  const v = apagar ? "" : MODOS.includes(valor) ? valor : "cliente";
+  const base = `${COOKIE_MODO}=${v}; Path=/; HttpOnly; SameSite=Lax`;
+  const cookie = apagar ? `${base}; Max-Age=0` : `${base}; Max-Age=${HORAS_SESSAO * 3600}`;
+  return seguro ? `${cookie}; Secure` : cookie;
+}
+
 // ---------- Permissões (D4) ----------
 
 // Campo não abre nada disto (qualquer método).

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Form from "next/form";
 import Link from "next/link";
-import { buscarEstoque, buscarSessao } from "../../lib/api.ts";
+import { buscarEstoque, buscarInicio, buscarSessao } from "../../lib/api.ts";
+import { mostrarBoasVindas, temFiltroNaUrl } from "../../lib/boasVindas.ts";
+import BoasVindas from "../../components/BoasVindas";
 import { hrefConsumo, hrefEntradaEstoque, hrefProduto, qtd } from "../../lib/estoque.ts";
 import { moeda, numero } from "../../lib/formato.ts";
 import { perfilDaSessao } from "../../lib/listaAnimais.ts";
@@ -122,7 +124,9 @@ function textoFiltroSituacao(f: FiltrosEstoque): string | null {
 // Entrada, Novo item e Editar; ele lança a saída (consumo).
 export default async function Estoque({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   const params = await searchParams;
-  const [lista, sessao] = await Promise.all([buscarEstoque(), buscarSessao()]);
+  const [lista, sessao, inicio] = await Promise.all([buscarEstoque(), buscarSessao(), buscarInicio()]);
+  // Parte 11: nenhum produto na fazenda do cliente = boas-vindas.
+  if (inicio && mostrarBoasVindas("estoque", inicio, temFiltroNaUrl(params))) return <BoasVindas tela="estoque" contagens={inicio.contagens} />;
   const perfil = perfilDaSessao(sessao);
   const admin = perfil === "administrador";
   const todos = lista?.itens ?? [];

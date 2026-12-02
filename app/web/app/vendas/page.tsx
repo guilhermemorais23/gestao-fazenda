@@ -5,6 +5,7 @@ import { buscarVendas } from "../../lib/api.ts";
 import { ROTULO_RECEBIMENTO, hrefVenda } from "../../lib/financeiro.ts";
 import { data, kg, moeda, numero } from "../../lib/formato.ts";
 import BotaoVoltar from "../../components/BotaoVoltar";
+import VazioSimples from "../../components/VazioSimples";
 
 export const metadata: Metadata = { title: "Vendas — Fazenda Horizonte" };
 
@@ -33,6 +34,7 @@ export default async function Vendas() {
           (status morto ou baixado, com data e motivo).
         </p>
       </header>
+      <VazioSimples tela="vendas" />
       {lista === null ? (
         <p className="aviso aviso-erro" role="alert">
           Não foi possível carregar os dados da demo. A API está ligada?

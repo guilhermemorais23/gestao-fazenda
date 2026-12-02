@@ -3,7 +3,7 @@
 import { rmSync, mkdirSync, existsSync } from "node:fs";
 import path from "node:path";
 import { abrirBanco, VERSAO_ESQUEMA } from "../src/db/abrir.mjs";
-import { CAMINHO_PADRAO, PASTA_DADOS, caminhoDeResetPermitido } from "../src/db/caminho.mjs";
+import { CAMINHO_CLIENTE_PADRAO, CAMINHO_PADRAO, PASTA_DADOS, caminhoDeResetPermitido, mesmoArquivo } from "../src/db/caminho.mjs";
 import { gerarDadosDemo } from "../src/seed/gerar.mjs";
 import { aplicarSeed } from "../src/seed/aplicar.mjs";
 import { hojeLocal } from "../src/regras.mjs";
@@ -13,6 +13,16 @@ const caminho = path.resolve(process.env.DB_PATH || CAMINHO_PADRAO);
 if (!caminhoDeResetPermitido(caminho)) {
   console.error(`[demo:reset] recusado: ${caminho}`);
   console.error(`[demo:reset] o reset só apaga um arquivo .db dentro de ${PASTA_DADOS}`);
+  process.exit(1);
+}
+
+// Parte 11: nunca apaga a fazenda do cliente, nem por engano no DB_PATH, nem no servidor.
+if (process.env.FAZENDA_PRODUCAO === "sim") {
+  console.error("[demo:reset] recusado no servidor (FAZENDA_PRODUCAO=sim): a API já regrava a demonstração sozinha.");
+  process.exit(1);
+}
+if (mesmoArquivo(caminho, process.env.DB_PATH_CLIENTE || CAMINHO_CLIENTE_PADRAO)) {
+  console.error("[demo:reset] recusado: esse é o banco da fazenda do cliente.");
   process.exit(1);
 }
 

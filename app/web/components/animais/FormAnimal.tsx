@@ -16,6 +16,8 @@ import {
 } from "../../lib/animais.ts";
 import type { Candidato, ErroDeCampo, ValoresForm } from "../../lib/animais.ts";
 import { data } from "../../lib/formato.ts";
+import { modoDaPagina } from "../../lib/envio.ts";
+import { cabecalhosEscrita } from "../../lib/modo.ts";
 import { hrefRegistrarPesagem } from "../../lib/pesagens.ts";
 import { hrefTransferir } from "../../lib/transferencia.ts";
 import type { AnimalDaFicha, CategoriaOpcao, Especie, OpcoesAnimais, Sexo } from "../../lib/tipos.ts";
@@ -126,7 +128,8 @@ export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) 
     try {
       resposta = await fetch(url, {
         method: criar ? "POST" : "PUT",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        // Parte 11 (D7): o modo da página vai junto; trocou em outra aba = 409 com a mensagem.
+        headers: cabecalhosEscrita(modoDaPagina()),
         body: JSON.stringify(corpo),
       });
     } catch {
@@ -147,7 +150,7 @@ export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) 
       mostrarErros([], "Este animal não foi encontrado. Volte para a lista e abra de novo.");
       return;
     }
-    mostrarErros([], resposta.status === 400 && json?.erro ? json.erro : SEM_RESPOSTA);
+    mostrarErros([], (resposta.status === 400 || resposta.status === 409) && json?.erro ? json.erro : SEM_RESPOSTA);
   }
 
   /** Props comuns de um controle: id, erro e dica ligados para o leitor de tela. */

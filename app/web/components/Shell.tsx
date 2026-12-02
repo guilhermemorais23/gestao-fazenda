@@ -6,10 +6,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { grupoAtivo, linkAtivo, menuDoPerfil } from "../lib/menu.ts";
 import type { ItemMenu } from "../lib/menu.ts";
-import type { Usuario } from "../lib/tipos.ts";
+import type { ModoFazenda, Usuario } from "../lib/tipos.ts";
 import Icone from "./Icone";
 import BuscaGlobal from "./shell/BuscaGlobal";
 import MenuUsuario from "./shell/MenuUsuario";
+import ChaveModo from "./shell/ChaveModo";
+import FaixaDemo from "./shell/FaixaDemo";
+import "./shell/modo.css";
 
 const ID_MENU = "menu-lateral";
 /** Igual ao @media do menu fixo no globals.css. */
@@ -24,12 +27,13 @@ function assinarLargura(avisar: () => void) {
 const larguraAgora = () => window.matchMedia(MENU_FIXO).matches;
 const larguraNoServidor = () => true;
 
-type Props = { versao: string; usuario?: Usuario | null; alertasNovos?: number | null; children: ReactNode };
+type Props = { versao: string; usuario?: Usuario | null; alertasNovos?: number | null; modo?: ModoFazenda; children: ReactNode };
 
 // Moldura do app (visual da imagem aprovada): barra lateral verde-escura com grupos que abrem e
 // fecham, cartão de ajuda e versão embaixo; cabeçalho branco com ☰, busca (Ctrl+K), sino e o
 // menu do usuário. No PC o ☰ recolhe a barra (só ícones); abaixo de 1024 px ela vira gaveta.
-export default function Shell({ versao, usuario = null, alertasNovos = null, children }: Props) {
+// Parte 11: chave "Modo demonstração" fixa na barra (com sessão) e faixa amarela na demonstração.
+export default function Shell({ versao, usuario = null, alertasNovos = null, modo = "cliente", children }: Props) {
   const pathname = usePathname();
   const login = pathname === "/login";
   const largo = useSyncExternalStore(assinarLargura, larguraAgora, larguraNoServidor);
@@ -133,6 +137,8 @@ export default function Shell({ versao, usuario = null, alertasNovos = null, chi
           )}
         </ul>
 
+        {usuario ? <ChaveModo modo={modo} recolhido={recolhido} /> : null}
+
         <div className="menu-ajuda">
           <span className="menu-ajuda-icone">
             <Icone nome="suporte" tamanho={24} />
@@ -145,7 +151,9 @@ export default function Shell({ versao, usuario = null, alertasNovos = null, chi
           </Link>
         </div>
         <p className="menu-rodape">
-          <span className="menu-texto">{versao} · Dados fictícios</span>
+          <span className="menu-texto">
+            {versao} · {modo === "demo" ? "Dados fictícios" : "Sua fazenda"}
+          </span>
         </p>
       </nav>
 
@@ -163,6 +171,7 @@ export default function Shell({ versao, usuario = null, alertasNovos = null, chi
             {usuario ? <MenuUsuario usuario={usuario} versao={versao} /> : null}
           </div>
         </header>
+        {usuario && modo === "demo" ? <FaixaDemo /> : null}
         <main className="conteudo">{children}</main>
       </div>
     </div>

@@ -20,6 +20,7 @@ import IconeSanidade from "../../../components/manejo/sanidade/IconeSanidade";
 import MenuEvento from "../../../components/manejo/agenda/MenuEvento";
 import Cartao from "../../../components/visao/Cartao";
 import "./sanidade.css";
+import VazioSimples from "../../../components/VazioSimples";
 
 export const metadata: Metadata = { title: "Sanidade — Fazenda Horizonte" };
 
@@ -120,10 +121,11 @@ export default async function Sanidade({ searchParams }: { searchParams: Promise
         <Link href={hrefNovoManejo()} className="botao botao-principal"><Icone nome="mais" tamanho={18} />Registrar manejo</Link>
       </header>
       <AbasManejo atual="/manejo/sanidade" />
+      <VazioSimples tela="sanidade" />
       {lista === null ? <p className="aviso aviso-erro" role="alert">Não foi possível carregar os dados da demo. A API está ligada?</p> : (
         <Conteudo manejos={lista.manejos} tipos={tipos} filtros={filtros} params={params} hoje={hoje} admin={admin} />
       )}
-      <footer className="rodape-dados">Dados fictícios · o sistema registra; não prescreve protocolos nem doses</footer>
+      <footer className="rodape-dados"><span className="so-demo">Dados fictícios · </span>o sistema registra; não prescreve protocolos nem doses</footer>
     </div>
   );
 }
