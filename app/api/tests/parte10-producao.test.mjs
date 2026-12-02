@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import http from "node:http";
 import { lerConfig } from "../src/producao.mjs";
-import { hostLocal, hostPermitido, origemLocal, origemPermitida, cookieSessao } from "../src/auth.mjs";
+import { hostLocal, hostPermitido, origemLocal, origemPermitida, cookieSessao, entrar, usuarioDaSessao, sincronizarSenhas } from "../src/auth.mjs";
+import { abrirBanco } from "../src/db/abrir.mjs";
+import { prepararDemo } from "../src/seed/aplicar.mjs";
 import { subir, fecharTodos } from "./apoio.mjs";
 
 after(fecharTodos);
@@ -126,4 +128,57 @@ test("T3: cookie Secure só quando pedido, no login e no logout", async () => {
   assert.match(r.cookie, /; HttpOnly; SameSite=Lax; Max-Age=43200; Secure$/);
   const o = await pedir(s, { metodo: "POST", caminho: "/api/logout", corpo: {} });
   assert.match(o.cookie, /Max-Age=0; Secure$/);
+});
+
+const AGORA = "2026-12-02T13:45:00.000Z";
+const contarAud = (db) => db.prepare("SELECT COUNT(*) n FROM auditoria WHERE entidade = 'usuario'").get().n;
+
+test("T4: seed com senhas do ambiente não aceita as de demo", () => {
+  const senhas = { admin: senhaNova(), campo: senhaNova() };
+  const db = abrirBanco(":memory:");
+  assert.equal(prepararDemo(db, "2026-12-02", senhas), true);
+  assert.equal(entrar(db, "admin", "fazenda-admin", AGORA).ok, false);
+  assert.equal(entrar(db, "campo", "fazenda-campo", AGORA).ok, false);
+  assert.equal(entrar(db, "admin", senhas.admin, AGORA).ok, true);
+  assert.equal(entrar(db, "campo", senhas.campo, AGORA).ok, true);
+  assert.equal(entrar(db, "admin", senhas.campo, AGORA).ok, false);
+  db.close();
+});
+
+test("T4: sincronizarSenhas troca a senha de demo, derruba a sessão antiga, audita sem a senha e não repete", () => {
+  const db = abrirBanco(":memory:");
+  prepararDemo(db, "2026-12-02");
+  const antiga = entrar(db, "admin", "fazenda-admin", AGORA);
+  const antigaCampo = entrar(db, "campo", "fazenda-campo", AGORA);
+  assert.equal(antiga.ok, true);
+  assert.equal(contarAud(db), 0);
+
+  const senhas = { admin: senhaNova(), campo: senhaNova() };
+  assert.deepEqual(sincronizarSenhas(db, senhas, AGORA), ["admin", "campo"]);
+  assert.equal(entrar(db, "admin", "fazenda-admin", AGORA).ok, false);
+  assert.equal(entrar(db, "admin", senhas.admin, AGORA).ok, true);
+  assert.equal(entrar(db, "campo", senhas.campo, AGORA).ok, true);
+  assert.equal(usuarioDaSessao(db, antiga.token, AGORA), null, "sessão antiga do admin caiu");
+  assert.equal(usuarioDaSessao(db, antigaCampo.token, AGORA), null, "sessão antiga do campo caiu");
+  const aud = db.prepare("SELECT usuario, acao, mudancas FROM auditoria WHERE entidade = 'usuario'").all();
+  assert.equal(aud.length, 2);
+  for (const a of aud) {
+    assert.equal(a.acao, "editado");
+    assert.match(a.mudancas, /senha trocada pelo ambiente/);
+    assert.ok(!a.mudancas.includes(senhas.admin) && !a.mudancas.includes(senhas.campo), "sem a senha");
+  }
+
+  // Segunda subida com a mesma senha: nada muda, a sessão nova continua.
+  const nova = entrar(db, "admin", senhas.admin, AGORA);
+  const hashAntes = db.prepare("SELECT senha_hash FROM usuarios WHERE login = 'admin'").get().senha_hash;
+  assert.deepEqual(sincronizarSenhas(db, senhas, AGORA), []);
+  assert.equal(db.prepare("SELECT senha_hash FROM usuarios WHERE login = 'admin'").get().senha_hash, hashAntes);
+  assert.equal(contarAud(db), 2);
+  assert.notEqual(usuarioDaSessao(db, nova.token, AGORA), null);
+
+  // Trocar só a senha do campo mexe só no campo.
+  const outra = { ...senhas, campo: senhaNova() };
+  assert.deepEqual(sincronizarSenhas(db, outra, AGORA), ["campo"]);
+  assert.notEqual(usuarioDaSessao(db, nova.token, AGORA), null, "admin segue logado");
+  db.close();
 });

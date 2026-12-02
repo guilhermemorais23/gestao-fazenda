@@ -31,11 +31,43 @@ export function conferirSenha(senha, guardado) {
 // O hash custa ~50 ms: calculado uma vez por processo (o sal é aleatório nesse momento).
 let hashesDemo = null;
 let hashFalso = null;
-export function criarUsuariosDemo(db) {
-  hashesDemo ??= USUARIOS_DEMO.map((u) => hashSenha(u.senha));
+// senhas = { admin, campo } do ambiente (servidor, Parte 10); sem elas, as senhas de demo.
+export function criarUsuariosDemo(db, senhas = null) {
+  const hashes = senhas ? USUARIOS_DEMO.map((u) => hashSenha(senhas[u.login])) : (hashesDemo ??= USUARIOS_DEMO.map((u) => hashSenha(u.senha)));
   const ins = db.prepare("INSERT INTO usuarios (login, nome, perfil, senha_hash, funcionario_id) VALUES (?, ?, ?, ?, ?)");
   const temFunc = db.prepare("SELECT 1 AS x FROM funcionarios WHERE id = ?");
-  USUARIOS_DEMO.forEach((u, i) => ins.run(u.login, u.nome, u.perfil, hashesDemo[i], temFunc.get(u.funcionarioId) ? u.funcionarioId : null));
+  USUARIOS_DEMO.forEach((u, i) => ins.run(u.login, u.nome, u.perfil, hashes[i], temFunc.get(u.funcionarioId) ? u.funcionarioId : null));
+}
+
+// Servidor (Parte 10), a cada subida: quem não confere com a senha do ambiente recebe o hash
+// novo, perde as sessões e ganha uma linha na auditoria (sem a senha). Devolve os logins trocados.
+export function sincronizarSenhas(db, senhas, agoraIso) {
+  const trocados = [];
+  db.exec("BEGIN");
+  try {
+    for (const { login } of USUARIOS_DEMO) {
+      const senha = senhas?.[login];
+      if (typeof senha !== "string" || senha === "") continue;
+      const u = db.prepare("SELECT id, senha_hash FROM usuarios WHERE login = ?").get(login);
+      if (!u || conferirSenha(senha, u.senha_hash)) continue;
+      db.prepare("UPDATE usuarios SET senha_hash = ? WHERE id = ?").run(hashSenha(senha), u.id);
+      db.prepare("DELETE FROM sessoes WHERE usuario_id = ?").run(u.id);
+      db.prepare("INSERT INTO auditoria (data_hora, usuario, acao, entidade, registro_id, mudancas) VALUES (?, ?, ?, ?, ?, ?)").run(
+        agoraIso,
+        "sistema",
+        "editado",
+        "usuario",
+        u.id,
+        JSON.stringify([{ campo: "senha", antes: null, depois: "senha trocada pelo ambiente" }]),
+      );
+      trocados.push(login);
+    }
+    db.exec("COMMIT");
+  } catch (err) {
+    if (db.isTransaction) db.exec("ROLLBACK");
+    throw err;
+  }
+  return trocados;
 }
 
 const sha = (t) => createHash("sha256").update(t).digest("hex");
