@@ -3,7 +3,12 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import http from "node:http";
 import { lerConfig } from "../src/producao.mjs";
+import { hostLocal, hostPermitido, origemLocal, origemPermitida, cookieSessao } from "../src/auth.mjs";
+import { subir, fecharTodos } from "./apoio.mjs";
+
+after(fecharTodos);
 
 const senhaNova = () => randomBytes(12).toString("base64url");
 
@@ -41,4 +46,84 @@ test("T1: em produção as senhas são obrigatórias, fortes, diferentes e nunca
   recusa({ SENHA_ADMIN: admin, SENHA_CAMPO: admin }, /diferentes/);
   // Fora de produção, senhas no ambiente são ignoradas (o local segue com as de demo).
   assert.equal(lerConfig({ SENHA_ADMIN: admin, SENHA_CAMPO: campo }).senhas, null);
+});
+
+// O fetch não deixa trocar o Host: vai pelo http do Node. Devolve { status, cookie }.
+function pedir(s, { metodo = "GET", caminho = "/api/health", host, origin, corpo } = {}) {
+  const porta = new URL(s.base).port;
+  const headers = { host: host ?? `127.0.0.1:${porta}` };
+  if (origin) headers.origin = origin;
+  if (corpo !== undefined) headers["content-type"] = "application/json";
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: "127.0.0.1", port: porta, path: caminho, method: metodo, headers }, (r) => {
+      r.resume();
+      r.on("end", () => resolve({ status: r.statusCode, cookie: r.headers["set-cookie"]?.[0] ?? null }));
+    });
+    req.on("error", reject);
+    req.end(corpo === undefined ? undefined : JSON.stringify(corpo));
+  });
+}
+
+test("T2: hostPermitido/origemPermitida sem extras = regra local de hoje", () => {
+  for (const h of ["127.0.0.1", "localhost:3000", "[::1]:4000", "x.up.railway.app", "evil.com", "", undefined]) {
+    assert.equal(hostPermitido(h, []), hostLocal(h), String(h));
+    assert.equal(hostPermitido(h), hostLocal(h), String(h));
+  }
+  for (const o of ["http://127.0.0.1:3000", "https://localhost", "https://x.up.railway.app", "null", "lixo"]) {
+    assert.equal(origemPermitida(o, []), origemLocal(o), o);
+  }
+});
+
+test("T2: host extra só exato; Origin de host extra só em https", () => {
+  const extras = ["x.up.railway.app"];
+  assert.equal(hostPermitido("x.up.railway.app", extras), true);
+  assert.equal(hostPermitido("X.UP.RAILWAY.APP", extras), true);
+  assert.equal(hostPermitido("y.up.railway.app", extras), false);
+  assert.equal(hostPermitido("a.x.up.railway.app", extras), false);
+  assert.equal(hostPermitido("up.railway.app", extras), false);
+  assert.equal(hostPermitido("localhost", extras), true, "os locais continuam");
+  assert.equal(origemPermitida("https://x.up.railway.app", extras), true);
+  assert.equal(origemPermitida("http://x.up.railway.app", extras), false);
+  assert.equal(origemPermitida("https://evil.com", extras), false);
+  assert.equal(origemPermitida("http://127.0.0.1:3000", extras), true);
+});
+
+test("T2: na API, o domínio extra passa e outro dá 421; Origin https do domínio grava, http ou alheio dá 403", async () => {
+  const s = await subir({ hostsExtras: ["x.up.railway.app"] });
+  assert.equal((await pedir(s, { host: "x.up.railway.app" })).status, 200);
+  assert.equal((await pedir(s, { host: "y.up.railway.app" })).status, 421);
+  assert.equal((await pedir(s, { host: "evil.com" })).status, 421);
+  // O rewrite do Next (http-proxy com changeOrigin) troca o Host para o da API (127.0.0.1:porta)
+  // e repassa o Origin do navegador: a regra vale com os dois Hosts.
+  const corpo = { nome: "Teste (fictício)" };
+  for (const host of ["x.up.railway.app", undefined]) {
+    assert.notEqual((await pedir(s, { metodo: "POST", caminho: "/api/equipe", host, origin: "https://x.up.railway.app", corpo })).status, 403, String(host));
+    assert.equal((await pedir(s, { metodo: "POST", caminho: "/api/equipe", host, origin: "http://x.up.railway.app", corpo })).status, 403, String(host));
+    assert.equal((await pedir(s, { metodo: "POST", caminho: "/api/equipe", host, origin: "https://evil.com", corpo })).status, 403, String(host));
+  }
+});
+
+test("T2: sem extras, a API recusa o domínio do Railway como hoje", async () => {
+  const s = await subir();
+  assert.equal((await pedir(s, { host: "x.up.railway.app" })).status, 421);
+  assert.equal((await pedir(s, { metodo: "POST", caminho: "/api/equipe", origin: "https://x.up.railway.app", corpo: {} })).status, 403);
+});
+
+test("T3: cookie Secure só quando pedido, no login e no logout", async () => {
+  assert.equal(cookieSessao("abc"), "fazenda_sessao=abc; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200");
+  assert.equal(cookieSessao("", { apagar: true }), "fazenda_sessao=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
+  assert.equal(cookieSessao("abc", { seguro: true }), "fazenda_sessao=abc; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200; Secure");
+  assert.equal(cookieSessao("", { apagar: true, seguro: true }), "fazenda_sessao=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure");
+
+  const local = await subir({ auth: true });
+  const l = await pedir(local, { metodo: "POST", caminho: "/api/login", corpo: { login: "admin", senha: "fazenda-admin" } });
+  assert.equal(l.status, 200);
+  assert.doesNotMatch(l.cookie, /Secure/);
+
+  const s = await subir({ auth: true, cookieSeguro: true });
+  const r = await pedir(s, { metodo: "POST", caminho: "/api/login", corpo: { login: "admin", senha: "fazenda-admin" } });
+  assert.equal(r.status, 200);
+  assert.match(r.cookie, /; HttpOnly; SameSite=Lax; Max-Age=43200; Secure$/);
+  const o = await pedir(s, { metodo: "POST", caminho: "/api/logout", corpo: {} });
+  assert.match(o.cookie, /Max-Age=0; Secure$/);
 });

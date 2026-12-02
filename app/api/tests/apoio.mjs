@@ -13,10 +13,11 @@ export const dados = gerarDadosDemo(HOJE);
 const servidores = [];
 
 // auth: false (padrão) = rotas sem login, usuário "demo" (testes das Partes 1 a 7). auth: true = Parte 8.
-export async function subir({ auth = false } = {}) {
+// opcoes: o resto vai para o createApp (Parte 10: hostsExtras, cookieSeguro).
+export async function subir({ auth = false, ...opcoes } = {}) {
   const db = abrirBanco(":memory:");
   aplicarSeed(db, dados);
-  const server = createApp({ db, hoje: () => HOJE, agora: () => AGORA, auth }).listen(0, "127.0.0.1");
+  const server = createApp({ db, hoje: () => HOJE, agora: () => AGORA, auth, ...opcoes }).listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
   const s = { db, server, base: `http://127.0.0.1:${server.address().port}` };
   servidores.push(s);

@@ -23,7 +23,7 @@ import { criarLancamento, detalheLancamento, editarLancamento, listarFinanceiro,
 import { painelFinanceiro } from "./financeiro-painel.mjs";
 import { detalheVenda, listarVendas, opcoesVendas, registrarVenda } from "./vendas.mjs";
 import { criarFornecedor, detalheFornecedor, editarFornecedor, listarCompras, listarFornecedores, opcoesFornecedores } from "./compras.mjs";
-import { semDinheiro, veDinheiro, COOKIE_SESSAO, PERFIS, checarHost, cookieSessao, entrar, lerCookie, podeAcessar, sair, usuarioDaSessao } from "./auth.mjs";
+import { semDinheiro, veDinheiro, COOKIE_SESSAO, PERFIS, criarChecarHost, cookieSessao, entrar, lerCookie, podeAcessar, sair, usuarioDaSessao } from "./auth.mjs";
 import { TIPOS_MANEJO } from "./regras-manejo.mjs";
 import { anularManejo, detalheManejo, listarManejos, listarReproducao, opcoesManejo, opcoesReproducao, registrarManejo, registrarReproducao } from "./manejo.mjs";
 import { criarFuncionario, criarTarefa, detalheFuncionario, detalheTarefa, editarFuncionario, listarEquipe, listarTarefas, mudarStatusTarefa, opcoesTarefas, registrarPonto } from "./equipe.mjs";
@@ -65,14 +65,16 @@ const CONFIRA = "Confira os campos destacados.";
 // ISO da auditoria (fixa nos testes).
 // auth = login obrigatório (Parte 8). A API de verdade (server.mjs) sobe SEMPRE com auth: true;
 // os testes de rota das Partes 1 a 7 sobem sem login e o usuário fica "demo".
-export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date().toISOString(), auth = false } = {}) {
+// hostsExtras = domínios exatos do servidor (Parte 10); cookieSeguro = cookie com Secure (HTTPS).
+export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date().toISOString(), auth = false, hostsExtras = [], cookieSeguro = false } = {}) {
   if (!db) throw new Error("createApp: informe o banco ({ db })");
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", false);
 
-  // DNS rebinding: só Host local; escrita com Origin só de origem local.
-  app.use("/api", checarHost);
+  // DNS rebinding: só Host local (ou o domínio exato do servidor, Parte 10); escrita com Origin
+  // só dessas origens (domínio do servidor só em https).
+  app.use("/api", criarChecarHost(hostsExtras));
 
   app.get("/api/health", (_req, res) => {
     try {
@@ -118,12 +120,12 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
     }
     falhas.delete(ip);
     console.log(`[api] login: ${r.usuario.login}`);
-    res.set("set-cookie", cookieSessao(r.token)).set("cache-control", "no-store").json({ usuario: r.usuario });
+    res.set("set-cookie", cookieSessao(r.token, { seguro: cookieSeguro })).set("cache-control", "no-store").json({ usuario: r.usuario });
   });
 
   app.post("/api/logout", (req, res) => {
     sair(db, lerCookie(req.headers.cookie, COOKIE_SESSAO));
-    res.set("set-cookie", cookieSessao("", { apagar: true })).json({ ok: true });
+    res.set("set-cookie", cookieSessao("", { apagar: true, seguro: cookieSeguro })).json({ ok: true });
   });
 
   const DEMO = { login: "demo", nome: "Demo", perfil: "administrador", funcionarioId: null };
