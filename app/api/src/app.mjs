@@ -23,7 +23,7 @@ import { criarLancamento, detalheLancamento, editarLancamento, listarFinanceiro,
 import { painelFinanceiro } from "./financeiro-painel.mjs";
 import { detalheVenda, listarVendas, opcoesVendas, registrarVenda } from "./vendas.mjs";
 import { criarFornecedor, detalheFornecedor, editarFornecedor, listarCompras, listarFornecedores, opcoesFornecedores } from "./compras.mjs";
-import { semDinheiro, veDinheiro, COOKIE_SESSAO, PERFIS, checarHost, cookieSessao, entrar, lerCookie, podeAcessar, sair, usuarioDaSessao } from "./auth.mjs";
+import { semDinheiro, veDinheiro, COOKIE_SESSAO, PERFIS, criarChecarHost, cookieSessao, entrar, lerCookie, podeAcessar, sair, usuarioDaSessao } from "./auth.mjs";
 import { TIPOS_MANEJO } from "./regras-manejo.mjs";
 import { anularManejo, detalheManejo, listarManejos, listarReproducao, opcoesManejo, opcoesReproducao, registrarManejo, registrarReproducao } from "./manejo.mjs";
 import { criarFuncionario, criarTarefa, detalheFuncionario, detalheTarefa, editarFuncionario, listarEquipe, listarTarefas, mudarStatusTarefa, opcoesTarefas, registrarPonto } from "./equipe.mjs";
@@ -65,14 +65,16 @@ const CONFIRA = "Confira os campos destacados.";
 // ISO da auditoria (fixa nos testes).
 // auth = login obrigatório (Parte 8). A API de verdade (server.mjs) sobe SEMPRE com auth: true;
 // os testes de rota das Partes 1 a 7 sobem sem login e o usuário fica "demo".
-export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date().toISOString(), auth = false } = {}) {
+// hostsExtras = domínios exatos do servidor (Parte 10); cookieSeguro = cookie com Secure (HTTPS).
+export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date().toISOString(), auth = false, hostsExtras = [], cookieSeguro = false } = {}) {
   if (!db) throw new Error("createApp: informe o banco ({ db })");
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", false);
 
-  // DNS rebinding: só Host local; escrita com Origin só de origem local.
-  app.use("/api", checarHost);
+  // DNS rebinding: só Host local (ou o domínio exato do servidor, Parte 10); escrita com Origin
+  // só dessas origens (domínio do servidor só em https).
+  app.use("/api", criarChecarHost(hostsExtras));
 
   app.get("/api/health", (_req, res) => {
     try {
@@ -106,24 +108,28 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
   }, express.json({ limit: "2kb", type: "application/json" }), (req, res) => {
     const b = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
     const ip = `${req.socket.remoteAddress ?? "?"}|${typeof b.login === "string" ? b.login.trim().toLowerCase().slice(0, 60) : ""}`;
-    if (bloqueado(ip)) {
-      res.status(429).json({ erro: "Muitas tentativas. Espere alguns minutos e tente de novo." });
-      return;
-    }
+    // Parte 10 (segurança): a senha certa SEMPRE entra, mesmo com o freio ligado. Senão, quem
+    // está na internet trava o "admin" do cliente errando 10 vezes. O freio só recusa senha errada
+    // (no servidor, as senhas têm 12+ caracteres, então o chute continua inviável).
+    const travado = bloqueado(ip);
     const r = entrar(db, b.login, b.senha, agora());
     if (!r.ok) {
       falhas.get(ip).push(Date.now());
+      if (travado) {
+        res.status(429).json({ erro: "Muitas tentativas. Espere alguns minutos e tente de novo." });
+        return;
+      }
       res.status(401).json({ erro: "Login ou senha incorretos." });
       return;
     }
     falhas.delete(ip);
     console.log(`[api] login: ${r.usuario.login}`);
-    res.set("set-cookie", cookieSessao(r.token)).set("cache-control", "no-store").json({ usuario: r.usuario });
+    res.set("set-cookie", cookieSessao(r.token, { seguro: cookieSeguro })).set("cache-control", "no-store").json({ usuario: r.usuario });
   });
 
   app.post("/api/logout", (req, res) => {
     sair(db, lerCookie(req.headers.cookie, COOKIE_SESSAO));
-    res.set("set-cookie", cookieSessao("", { apagar: true })).json({ ok: true });
+    res.set("set-cookie", cookieSessao("", { apagar: true, seguro: cookieSeguro })).json({ ok: true });
   });
 
   const DEMO = { login: "demo", nome: "Demo", perfil: "administrador", funcionarioId: null };

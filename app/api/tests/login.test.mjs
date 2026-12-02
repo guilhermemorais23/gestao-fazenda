@@ -128,7 +128,8 @@ test("freio do login conta por login: erro de um não trava o outro, e o login c
   for (let i = 0; i < 10; i++) {
     assert.equal((await enviar(s, "POST", "/api/login", { login: "admin", senha: "errada" })).status, 401);
   }
-  assert.equal((await enviar(s, "POST", "/api/login", { login: "admin", senha: "fazenda-admin" })).status, 429);
+  assert.equal((await enviar(s, "POST", "/api/login", { login: "admin", senha: "errada" })).status, 429, "senha errada com o freio ligado");
+  assert.equal((await enviar(s, "POST", "/api/login", { login: "admin", senha: "fazenda-admin" })).status, 200, "a senha certa entra mesmo com o freio (ninguém trava o admin de fora)");
   assert.equal((await enviar(s, "POST", "/api/login", { login: "campo", senha: "fazenda-campo" })).status, 200);
   for (let i = 0; i < 9; i++) await enviar(s, "POST", "/api/login", { login: "campo", senha: "errada" });
   assert.equal((await enviar(s, "POST", "/api/login", { login: "campo", senha: "fazenda-campo" })).status, 200);

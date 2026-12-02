@@ -31,11 +31,43 @@ export function conferirSenha(senha, guardado) {
 // O hash custa ~50 ms: calculado uma vez por processo (o sal é aleatório nesse momento).
 let hashesDemo = null;
 let hashFalso = null;
-export function criarUsuariosDemo(db) {
-  hashesDemo ??= USUARIOS_DEMO.map((u) => hashSenha(u.senha));
+// senhas = { admin, campo } do ambiente (servidor, Parte 10); sem elas, as senhas de demo.
+export function criarUsuariosDemo(db, senhas = null) {
+  const hashes = senhas ? USUARIOS_DEMO.map((u) => hashSenha(senhas[u.login])) : (hashesDemo ??= USUARIOS_DEMO.map((u) => hashSenha(u.senha)));
   const ins = db.prepare("INSERT INTO usuarios (login, nome, perfil, senha_hash, funcionario_id) VALUES (?, ?, ?, ?, ?)");
   const temFunc = db.prepare("SELECT 1 AS x FROM funcionarios WHERE id = ?");
-  USUARIOS_DEMO.forEach((u, i) => ins.run(u.login, u.nome, u.perfil, hashesDemo[i], temFunc.get(u.funcionarioId) ? u.funcionarioId : null));
+  USUARIOS_DEMO.forEach((u, i) => ins.run(u.login, u.nome, u.perfil, hashes[i], temFunc.get(u.funcionarioId) ? u.funcionarioId : null));
+}
+
+// Servidor (Parte 10), a cada subida: quem não confere com a senha do ambiente recebe o hash
+// novo, perde as sessões e ganha uma linha na auditoria (sem a senha). Devolve os logins trocados.
+export function sincronizarSenhas(db, senhas, agoraIso) {
+  const trocados = [];
+  db.exec("BEGIN");
+  try {
+    for (const { login } of USUARIOS_DEMO) {
+      const senha = senhas?.[login];
+      if (typeof senha !== "string" || senha === "") continue;
+      const u = db.prepare("SELECT id, senha_hash FROM usuarios WHERE login = ?").get(login);
+      if (!u || conferirSenha(senha, u.senha_hash)) continue;
+      db.prepare("UPDATE usuarios SET senha_hash = ? WHERE id = ?").run(hashSenha(senha), u.id);
+      db.prepare("DELETE FROM sessoes WHERE usuario_id = ?").run(u.id);
+      db.prepare("INSERT INTO auditoria (data_hora, usuario, acao, entidade, registro_id, mudancas) VALUES (?, ?, ?, ?, ?, ?)").run(
+        agoraIso,
+        "sistema",
+        "editado",
+        "usuario",
+        u.id,
+        JSON.stringify([{ campo: "senha", antes: null, depois: "senha trocada pelo ambiente" }]),
+      );
+      trocados.push(login);
+    }
+    db.exec("COMMIT");
+  } catch (err) {
+    if (db.isTransaction) db.exec("ROLLBACK");
+    throw err;
+  }
+  return trocados;
 }
 
 const sha = (t) => createHash("sha256").update(t).digest("hex");
@@ -80,9 +112,11 @@ export function sair(db, token) {
   if (token) db.prepare("DELETE FROM sessoes WHERE token_hash = ?").run(sha(token));
 }
 
-export function cookieSessao(token, { apagar = false } = {}) {
+// seguro = servidor atrás de HTTPS (Parte 10): acrescenta Secure. No local em http, não pode.
+export function cookieSessao(token, { apagar = false, seguro = false } = {}) {
   const base = `${COOKIE_SESSAO}=${apagar ? "" : token}; Path=/; HttpOnly; SameSite=Lax`;
-  return apagar ? `${base}; Max-Age=0` : `${base}; Max-Age=${HORAS_SESSAO * 3600}`;
+  const cookie = apagar ? `${base}; Max-Age=0` : `${base}; Max-Age=${HORAS_SESSAO * 3600}`;
+  return seguro ? `${cookie}; Secure` : cookie;
 }
 
 // ---------- Permissões (D4) ----------
@@ -143,30 +177,44 @@ export const veDinheiro = (usuario) => !usuario || usuario.perfil === "administr
 // ---------- Host/Origin (DNS rebinding) ----------
 
 const HOSTS_LOCAIS = new Set(["127.0.0.1", "localhost", "[::1]"]);
-export function hostLocal(host) {
+// extras = hosts exatos do servidor (FAZENDA_HOSTS, já validados por lerConfig). Sem curinga.
+export function hostPermitido(host, extras = []) {
   if (typeof host !== "string" || host.length > 100) return false;
   const m = /^(\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::(\d{1,5}))?$/i.exec(host.trim());
-  return Boolean(m) && HOSTS_LOCAIS.has(m[1].toLowerCase());
+  if (!m) return false;
+  const nome = m[1].toLowerCase();
+  return HOSTS_LOCAIS.has(nome) || extras.includes(nome);
 }
 
-export function origemLocal(origin) {
+export const hostLocal = (host) => hostPermitido(host, []);
+
+// Locais: http ou https. Host extra (servidor com HTTPS): só https.
+export function origemPermitida(origin, extras = []) {
   try {
     const u = new URL(origin);
-    return (u.protocol === "http:" || u.protocol === "https:") && hostLocal(u.host);
+    if ((u.protocol === "http:" || u.protocol === "https:") && hostLocal(u.host)) return true;
+    return u.protocol === "https:" && hostPermitido(u.host, extras);
   } catch {
     return false;
   }
 }
 
-export function checarHost(req, res, next) {
-  if (!hostLocal(req.headers.host)) {
-    res.status(421).json({ erro: "Host não permitido: a demo só responde em 127.0.0.1/localhost." });
-    return;
-  }
-  const origin = req.headers.origin;
-  if (req.method !== "GET" && req.method !== "HEAD" && origin !== undefined && !origemLocal(origin)) {
-    res.status(403).json({ erro: "Origem não permitida." });
-    return;
-  }
-  next();
+export const origemLocal = (origin) => origemPermitida(origin, []);
+
+export function criarChecarHost(extras = []) {
+  return function checarHost(req, res, next) {
+    if (!hostPermitido(req.headers.host, extras)) {
+      res.status(421).json({ erro: "Host não permitido." });
+      return;
+    }
+    const origin = req.headers.origin;
+    if (req.method !== "GET" && req.method !== "HEAD" && origin !== undefined && !origemPermitida(origin, extras)) {
+      res.status(403).json({ erro: "Origem não permitida." });
+      return;
+    }
+    next();
+  };
 }
+
+// Só os hosts locais (padrão de hoje).
+export const checarHost = criarChecarHost([]);

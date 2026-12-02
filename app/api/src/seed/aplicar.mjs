@@ -27,7 +27,8 @@ const TABELAS = [
   ["alertas", "alertas", ["id", "tipo", "titulo", "status", "data_prevista", "criado_em", "produto_id", "animal_id", "lote_id", "evento_sanitario_id", "evento_reprodutivo_id", "tarefa_id", "chave", "atualizado_em", "atualizado_por"]],
 ];
 
-export function aplicarSeed(db, dados) {
+// senhas = { admin, campo } do ambiente (servidor, Parte 10); sem elas, as senhas de demo.
+export function aplicarSeed(db, dados, { senhas = null } = {}) {
   db.exec("BEGIN");
   try {
     // Lançamento de venda aponta para o animal e o animal comprado aponta para o
@@ -51,7 +52,7 @@ export function aplicarSeed(db, dados) {
         }));
       }
     }
-    criarUsuariosDemo(db);
+    criarUsuariosDemo(db, senhas);
     db.exec("COMMIT");
   } catch (err) {
     if (db.isTransaction) db.exec("ROLLBACK");
@@ -61,8 +62,8 @@ export function aplicarSeed(db, dados) {
 
 // Usado ao subir a API: banco vazio (novo ou recriado por mudança de esquema) recebe os
 // dados fictícios da data informada. Devolve true se gerou os dados.
-export function prepararDemo(db, data) {
+export function prepararDemo(db, data, senhas = null) {
   if (!bancoVazio(db)) return false;
-  aplicarSeed(db, gerarDadosDemo(data));
+  aplicarSeed(db, gerarDadosDemo(data), { senhas });
   return true;
 }
