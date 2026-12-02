@@ -10,7 +10,8 @@ export function proxy(request: NextRequest) {
     return new NextResponse("Host não permitido.", { status: 421 });
   }
   const { pathname, search } = request.nextUrl;
-  if (pathname.startsWith("/api/") || pathname === "/login") return NextResponse.next();
+  // robots.txt (Parte 10) sai sem login, para o buscador ler o "não indexar".
+  if (pathname.startsWith("/api/") || pathname === "/login" || pathname === "/robots.txt") return NextResponse.next();
   if (!request.cookies.get("fazenda_sessao")?.value) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
