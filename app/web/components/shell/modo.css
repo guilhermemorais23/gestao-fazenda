@@ -1,0 +1,292 @@
+/* ---------- Parte 11: modo demonstração (chave, faixa, boas-vindas e vazio simples) ---------- */
+
+/* Textos que só valem para a demonstração ("Dados fictícios") somem na fazenda do cliente. */
+body[data-modo="cliente"] .so-demo {
+  display: none;
+}
+
+/* Chave "Modo demonstração" na barra lateral: sempre visível, também recolhida e na gaveta. */
+.chave-modo {
+  margin: 0 14px 4px;
+}
+
+.chave-modo-botao {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.06);
+  color: var(--menu-texto);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chave-modo-botao:hover {
+  background: var(--menu-hover);
+}
+
+.chave-modo-botao[aria-checked="true"] {
+  border-color: #f2c66d;
+}
+
+.chave-modo-botao:disabled {
+  cursor: progress;
+  opacity: 0.8;
+}
+
+.chave-modo-trilho {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.25);
+  transition: background 0.15s;
+}
+
+.chave-modo-bolinha {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.15s;
+}
+
+.chave-modo-botao[aria-checked="true"] .chave-modo-trilho {
+  background: #f2c66d;
+}
+
+.chave-modo-botao[aria-checked="true"] .chave-modo-bolinha {
+  transform: translateX(16px);
+}
+
+.chave-modo-erro {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: #ffe2a8;
+}
+
+@media (min-width: 1024px) {
+  .shell[data-recolhido] .chave-modo {
+    margin-inline: 10px;
+  }
+
+  .shell[data-recolhido] .chave-modo-botao {
+    justify-content: center;
+    padding-inline: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chave-modo-trilho,
+  .chave-modo-bolinha {
+    transition: none;
+  }
+}
+
+/* Faixa amarela da demonstração: fica presa logo abaixo do cabeçalho. */
+.faixa-demo {
+  position: sticky;
+  top: var(--altura-topo);
+  z-index: 29;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 16px;
+  border-bottom: 2px solid var(--alerta);
+  background: #fdf3dc;
+  color: var(--alerta-texto);
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.faixa-demo-icone {
+  flex: none;
+  color: var(--alerta);
+}
+
+.faixa-demo-texto {
+  flex: 1 1 240px;
+  margin: 0;
+}
+
+.faixa-demo-botao {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--alerta);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--alerta-texto);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.faixa-demo-botao:hover {
+  background: color-mix(in srgb, var(--alerta) 10%, var(--superficie));
+}
+
+.troca-modo-erro {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--negativo);
+}
+
+@media (min-width: 1024px) {
+  .faixa-demo {
+    padding-inline: clamp(20px, 2vw, 28px);
+  }
+}
+
+/* Boas-vindas das telas vazias da fazenda do cliente. */
+.boas-vindas {
+  display: grid;
+  gap: 20px;
+  max-width: 880px;
+  margin: 8px auto 0;
+  padding: clamp(20px, 4vw, 36px);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-card);
+  background: var(--superficie);
+}
+
+.bv-topo {
+  display: grid;
+  gap: 8px;
+}
+
+.bv-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.bv-tela {
+  margin: 0;
+  font-family: var(--fonte-dado);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--destaque);
+}
+
+.bv-topo h1 {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+}
+
+.bv-o-que-faz {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--texto-suave);
+}
+
+.bv-subtitulo {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-size: 1.05rem;
+}
+
+.bv-passos {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bv-passo {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--fundo);
+}
+
+.bv-numero {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--destaque);
+  color: #ffffff;
+  font-family: var(--fonte-dado);
+  font-weight: 700;
+}
+
+.bv-passo p {
+  margin: 0 0 4px;
+}
+
+.bv-passo a {
+  font-weight: 600;
+}
+
+.bv-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.bv-sem-permissao {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--raio);
+  background: var(--destaque-fundo);
+  color: var(--texto);
+  font-weight: 600;
+}
+
+.bv-nota {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+@media (min-width: 720px) {
+  .bv-passos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .bv-passo {
+    flex-direction: column;
+  }
+}
+
+/* Vazio simples (demais telas): acima do que a tela já mostra. */
+.vazio-simples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 16px;
+  border: 1px dashed var(--folha);
+  border-radius: var(--raio);
+  background: var(--destaque-fundo);
+}
+
+.vazio-simples p {
+  margin: 0;
+  font-weight: 600;
+}

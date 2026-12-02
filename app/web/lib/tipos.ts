@@ -69,7 +69,8 @@ export type Dashboard = {
   /** true para quem não é administrador: os valores em R$ vêm null e a tela esconde o dinheiro. */
   semDinheiro?: boolean;
   ficticio: boolean;
-  fazenda: { nome: string; municipio: string; uf: string; areaHa: number } | null;
+  // Parte 11 (D8): na fazenda do cliente município, UF e área podem vir null.
+  fazenda: { nome: string; municipio: string | null; uf: string | null; areaHa: number | null } | null;
   dataReferencia: string | null;
   hoje: string;
   periodo: { dias: number; inicio: string; fim: string };
@@ -856,7 +857,25 @@ export type DetalheFornecedor = {
 
 export type Perfil = "administrador" | "campo";
 export type Usuario = { login: string; nome: string; perfil: Perfil; funcionarioId: number | null };
-export type Sessao = { usuario: Usuario; perfis: Opcao[]; login: boolean };
+/** Parte 11: "cliente" = a fazenda de quem usa; "demo" = a Fazenda Horizonte de exemplo. */
+export type ModoFazenda = "cliente" | "demo";
+/** modo: Parte 11 (API antiga não manda: vale "cliente"). */
+export type Sessao = { usuario: Usuario; perfis: Opcao[]; login: boolean; modo?: ModoFazenda };
+
+/** Parte 11 (D12): só contagens. Para o perfil Campo as de dinheiro vêm null. */
+export type ContagensInicio = {
+  animais: number;
+  lotes: number;
+  pesagens: number;
+  produtos: number;
+  lancamentos: number | null;
+  locais: number;
+  manejos: number;
+  tarefas: number;
+  funcionarios: number | null;
+  vendas: number | null;
+};
+export type Inicio = { modo: ModoFazenda; fazenda: { nome: string; ficticio: boolean } | null; contagens: ContagensInicio };
 
 export type Manejo = {
   id: number;
@@ -1060,7 +1079,7 @@ export type Integracao = {
 };
 export type ItemHistorico = { id: number; dataHora: string; usuario: string; acao: string; acaoRotulo: string; entidade: string; entidadeRotulo: string; registroId: number };
 export type Configuracoes = {
-  fazenda: { nome: string; municipio: string; uf: string; areaHa: number; dataReferencia: string; ficticio: true } | null;
+  fazenda: { nome: string; municipio: string | null; uf: string | null; areaHa: number | null; dataReferencia: string; ficticio: boolean } | null;
   numeros: { animaisAtivos: number; locais: number; funcionariosAtivos: number; usuarios: number };
   integracoes: Integracao[];
   perfis: Opcao[];

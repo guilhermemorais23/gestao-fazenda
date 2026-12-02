@@ -28,12 +28,14 @@ export function SecaoFazenda({ c, admin }: { c: Configuracoes; admin: boolean })
       <PainelCfg titulo="Dados da fazenda" id="t-fazenda" icone={<Icone nome="colinas" tamanho={20} />} extra={<Selo tom="futuro">Editar: Futuro</Selo>}>
         {f ? (
           <dl className="cfg-dados">
-            <Dado rotulo="Nome">{f.nome} (fictícia)</Dado>
-            <Dado rotulo="Município">
-              {f.municipio} / {f.uf}
+            {/* Parte 11 (D8): a fazenda do cliente não é fictícia e pode não ter município nem área. */}
+            <Dado rotulo="Nome">
+              {f.nome}
+              {f.ficticio ? " (fictícia)" : ""}
             </Dado>
-            <Dado rotulo="Área">{numero(f.areaHa)} ha</Dado>
-            <Dado rotulo="Dados da demo gerados em">{data(f.dataReferencia)}</Dado>
+            <Dado rotulo="Município">{f.municipio ? `${f.municipio}${f.uf ? ` / ${f.uf}` : ""}` : "—"}</Dado>
+            <Dado rotulo="Área">{f.areaHa === null ? "—" : `${numero(f.areaHa)} ha`}</Dado>
+            <Dado rotulo={f.ficticio ? "Dados da demo gerados em" : "Data de referência"}>{data(f.dataReferencia)}</Dado>
           </dl>
         ) : (
           <p className="cfg-vazio">Fazenda não cadastrada.</p>
