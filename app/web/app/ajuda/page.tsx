@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
+import { AVISO_LOGIN_SERVIDOR, contasDaTela, emProducao } from "../../lib/ambiente.ts";
 
 export const metadata: Metadata = { title: "Ajuda — Fazenda Horizonte" };
 
 // Ajuda (botão "Suporte" da barra lateral): como usar a demo, as contas fictícias, o roteiro e o
 // contato de suporte, que é fictício e aparece como Simulação. Nada aqui envia mensagem.
-export default function Ajuda() {
+export default async function Ajuda() {
+  // Lê FAZENDA_PRODUCAO no pedido, não no build (Parte 10): no servidor, as senhas de demo não aparecem.
+  await connection();
+  const producao = emProducao();
+  const [admin, campo] = contasDaTela(producao);
   return (
     <div className="pagina-ajuda">
       <header className="cabecalho">
@@ -34,13 +40,25 @@ export default function Ajuda() {
         <h2 id="t-contas">Contas da demonstração</h2>
         <ul className="lista-ajuda">
           <li>
-            <strong>Administrador</strong>: usuário <code>admin</code>, senha <code>fazenda-admin</code>. Vê tudo, inclusive o financeiro.
+            <strong>{admin.perfil}</strong>: usuário <code>{admin.login}</code>
+            {admin.senha ? (
+              <>
+                , senha <code>{admin.senha}</code>
+              </>
+            ) : null}
+            . Vê tudo, inclusive o financeiro.
           </li>
           <li>
-            <strong>Campo/Operador</strong>: usuário <code>campo</code>, senha <code>fazenda-campo</code>. Registra pesagem, alimentação, manejo e atividades; não vê financeiro,
-            compras, vendas nem equipe.
+            <strong>{campo.perfil}</strong>: usuário <code>{campo.login}</code>
+            {campo.senha ? (
+              <>
+                , senha <code>{campo.senha}</code>
+              </>
+            ) : null}
+            . Registra pesagem, alimentação, manejo e atividades; não vê financeiro, compras, vendas nem equipe.
           </li>
         </ul>
+        {producao ? <p className="texto-suave">{AVISO_LOGIN_SERVIDOR}</p> : null}
       </section>
 
       <section className="vg-painel" aria-labelledby="t-roteiro" id="roteiro">

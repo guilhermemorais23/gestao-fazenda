@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { connection } from "next/server";
 import pacote from "../../package.json";
+import { emProducao } from "../../lib/ambiente.ts";
 import { buscarConfiguracoes, buscarOpcoesAnimais, buscarOpcoesEstoque, buscarOpcoesFinanceiro, buscarSessao } from "../../lib/api.ts";
 import { abasConfigDoPerfil, contagemIntegracoes, hrefAbaConfig, lerAbaConfig } from "../../lib/configuracoes.ts";
 import type { ChaveAbaConfig } from "../../lib/configuracoes.ts";
@@ -22,7 +24,10 @@ export const metadata: Metadata = { title: "Configurações — Fazenda Horizont
 // Só leitura: nada aqui finge uma configuração ou integração que não existe; o que não existe
 // aparece como etiqueta "Futuro". searchParams é Promise no Next 16 e já deixa a página dinâmica.
 // O Campo não recebe o Histórico nem a regra de despesas em R$ (a API também não manda).
+// FAZENDA_PRODUCAO é lido no pedido (connection), não no build: no servidor, a aba Sobre a demo esconde senhas e comando.
 export default async function Configuracoes({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
+  await connection();
+  const producao = emProducao();
   const params = await searchParams;
   const [c, sessao] = await Promise.all([buscarConfiguracoes(), buscarSessao()]);
   const perfil = perfilDaSessao(sessao);
@@ -50,7 +55,7 @@ export default async function Configuracoes({ searchParams }: { searchParams: Pr
           <Cards c={c} />
           <AbasConfig abas={abasConfigDoPerfil(perfil)} atual={aba} />
           <section className="cfg-conteudo" aria-label={abasConfigDoPerfil(perfil).find((a) => a.chave === aba)?.rotulo ?? "Fazenda"}>
-            <Conteudo aba={aba} c={c} perfil={perfil} eu={eu} />
+            <Conteudo aba={aba} c={c} perfil={perfil} eu={eu} producao={producao} />
           </section>
         </>
       )}
@@ -84,7 +89,7 @@ function Card({ href, icone, tom, titulo, valor, unidade }: { href: string; icon
   );
 }
 
-async function Conteudo({ aba, c, perfil, eu }: { aba: ChaveAbaConfig; c: DadosConfig; perfil: Perfil; eu: Usuario | null }) {
+async function Conteudo({ aba, c, perfil, eu, producao }: { aba: ChaveAbaConfig; c: DadosConfig; perfil: Perfil; eu: Usuario | null; producao: boolean }) {
   const admin = perfil === "administrador";
   switch (aba) {
     case "fazenda":
@@ -104,6 +109,6 @@ async function Conteudo({ aba, c, perfil, eu }: { aba: ChaveAbaConfig; c: DadosC
       // lerAbaConfig já devolve Fazenda ao Campo; a checagem aqui é a segunda trava.
       return admin && c.historico ? <SecaoHistorico c={c} /> : <SecaoFazenda c={c} admin={admin} />;
     case "demo":
-      return <SecaoDemo c={c} versao={rotuloVersao(pacote.version)} />;
+      return <SecaoDemo c={c} versao={rotuloVersao(pacote.version)} producao={producao} />;
   }
 }

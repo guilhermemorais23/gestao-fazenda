@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { contasDaTela, notaContas, textoReset } from "../../lib/ambiente.ts";
 import { ROTULO_ESPECIE, ROTULO_SEXO, dataHora } from "../../lib/animais.ts";
 import { etiquetasDoPerfil, hrefAbaConfig, regrasDosAlertas, textoRegistros } from "../../lib/configuracoes.ts";
 import { data, numero } from "../../lib/formato.ts";
@@ -265,7 +266,10 @@ export function SecaoHistorico({ c }: { c: Configuracoes }) {
 }
 
 /* ---------- Sobre a demo ---------- */
-export function SecaoDemo({ c, versao }: { c: Configuracoes; versao: string }) {
+// No servidor (producao, Parte 10): sem o comando de reset e sem as senhas de demo.
+export function SecaoDemo({ c, versao, producao }: { c: Configuracoes; versao: string; producao: boolean }) {
+  const reset = textoReset(producao);
+  const contas = contasDaTela(producao);
   return (
     <div className="cfg-grade">
       <PainelCfg titulo="Versão" id="t-versao" icone={<Icone nome="configuracoes" tamanho={20} />}>
@@ -278,27 +282,34 @@ export function SecaoDemo({ c, versao }: { c: Configuracoes; versao: string }) {
       </PainelCfg>
 
       <PainelCfg titulo="Recriar a demo" id="t-reset" icone={<Icone nome="atualizar" tamanho={20} />} tom="amarelo" extra={<Selo>Instrução</Selo>}>
-        <p className="cfg-texto">Feito no computador da apresentação, fora da tela. Apaga o que foi lançado e refaz os dados com as datas contadas a partir do dia do reset.</p>
-        <dl className="cfg-dados">
-          <Dado rotulo="Pasta">
-            <code>app</code>
-          </Dado>
-          <Dado rotulo="Comando">
-            <code>npm.cmd run demo:reset</code>
-          </Dado>
-        </dl>
+        <p className="cfg-texto">{reset.texto}</p>
+        {reset.pasta && reset.comando ? (
+          <dl className="cfg-dados">
+            <Dado rotulo="Pasta">
+              <code>{reset.pasta}</code>
+            </Dado>
+            <Dado rotulo="Comando">
+              <code>{reset.comando}</code>
+            </Dado>
+          </dl>
+        ) : null}
       </PainelCfg>
 
-      <PainelCfg titulo="Contas da demonstração" id="t-contas" icone={<Icone nome="olho" tamanho={20} />} tom="azul" extra={<Selo>Fictícias</Selo>}>
+      <PainelCfg titulo="Contas da demonstração" id="t-contas" icone={<Icone nome="olho" tamanho={20} />} tom="azul" extra={<Selo>{producao ? "Logins" : "Fictícias"}</Selo>}>
         <dl className="cfg-dados">
-          <Dado rotulo="Administrador">
-            <code>admin</code> / <code>fazenda-admin</code>
-          </Dado>
-          <Dado rotulo="Campo/Operador">
-            <code>campo</code> / <code>fazenda-campo</code>
-          </Dado>
+          {contas.map((conta) => (
+            <Dado key={conta.login} rotulo={conta.perfil}>
+              <code>{conta.login}</code>
+              {conta.senha ? (
+                <>
+                  {" "}
+                  / <code>{conta.senha}</code>
+                </>
+              ) : null}
+            </Dado>
+          ))}
         </dl>
-        <p className="cfg-nota">Usuário / senha. O que cada perfil vê está em Usuários e perfis.</p>
+        <p className="cfg-nota">{notaContas(producao)}</p>
       </PainelCfg>
 
       <PainelCfg titulo="Ajuda" id="t-ajuda" icone={<Icone nome="ajuda" tamanho={20} />}>
