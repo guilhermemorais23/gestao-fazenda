@@ -214,10 +214,12 @@ Ordem: backend-dev (T1 a T6), depois frontend-dev (T7 a T9), depois seguranca (T
    - `FAZENDA_PRODUCAO` = `sim`
    - `SENHA_ADMIN` = uma senha forte, gerada num gerenciador de senhas, com 12 caracteres ou mais
    - `SENHA_CAMPO` = outra senha forte, diferente da primeira
-   - `TZ` = `America/Sao_Paulo`
+   - `TZ` = `America/Sao_Paulo` (opcional: o Dockerfile já define)
+   - **Não crie** `DB_PATH`, `PORT`, `PORT_API` nem `API_URL`: os padrões já apontam para o volume (`/srv/app/api/data/fazenda-demo.db`) e para a API interna. O Railway define `PORT` sozinho.
+   - `FAZENDA_RECRIAR_BANCO` **não** é criada agora. Só serve numa emergência (ver passo 10).
    - Não coloque essas senhas no GitHub, em e-mail aberto ou no README. Mande ao cliente por um canal privado.
 5. **Volume.** No serviço, use "Settings" e depois "Volumes", ou clique com o botão direito no serviço e escolha "Attach Volume". O **Mount path** é `/srv/app/api/data`, e 1 GB sobra.
-6. **Domínio.** Em "Settings", depois "Networking", clique em "Generate Domain". Se ele pedir a porta, use a que aparece no log como `ouvindo` (o valor de `PORT`). Copie o endereço, algo como `fazenda-horizonte-production.up.railway.app`.
+6. **Domínio.** Em "Settings", depois "Networking", clique em "Generate Domain". Se ele pedir a porta, use a da linha `[start] site em 0.0.0.0:<porta>` do log (o valor de `PORT`). **Não** use a 4000 da linha `[api] ouvindo`, que é a API interna. Copie o endereço, algo como `fazenda-horizonte-production.up.railway.app`.
 7. **Avisar o domínio ao sistema.** Volte em "Variables" e crie `FAZENDA_HOSTS` = o endereço copiado, **sem** `https://` e sem barra no fim. Salve, e o Railway refaz o deploy.
 8. **Backups (D10).** Em "Volumes", depois "Backups", ative o backup diário, se disponível.
 9. **Testar.**
@@ -226,6 +228,7 @@ Ordem: backend-dev (T1 a T6), depois frontend-dev (T7 a T9), depois seguranca (T
    - Em "Deployments", clique em "Redeploy" e confirme que o lançamento continua lá.
    - Saia e entre com `campo` e a `SENHA_CAMPO`; o Financeiro deve aparecer como "Sem acesso".
 10. **Se der erro.** Em "Deployments", abra o último deploy e veja "View logs". Mensagens começando com `[api]` explicam o motivo (ex.: "SENHA_ADMIN ausente"). Para trocar uma senha, mude a variável: o Railway reinicia sozinho e a senha antiga para de valer.
+    - Se o log disser "Banco com esquema versão X ... Nada foi apagado; cópia salva em ...", um deploy mudou o esquema: os dados do cliente estão intactos e há uma cópia no volume. Só para **apagar e recriar a demo**: crie `FAZENDA_RECRIAR_BANCO` = `sim`, espere o deploy subir e **apague a variável** logo depois.
 11. **Fim dos 20 dias.** Em "Settings", use "Delete Service" ou "Delete Project", o que apaga o volume e os dados. Se quiser guardar os dados antes, peça ao Antonio um plano de exportação.
 
 Custo esperado: Next + API em cerca de 300 a 400 MB de memória mais o volume dá perto dos US$ 5 de uso incluídos no Hobby, talvez com US$ 1 a 3 a mais no mês.
