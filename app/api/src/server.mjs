@@ -70,8 +70,9 @@ try {
 
   // Demonstração: fictícia e regravada todo dia, então é recriada sem pedir (como no local).
   dbDemo = abrirBanco(DB_PATH, { producao: false });
-  resetarDemo(dbDemo, data, senhas);
-  agendarResetDemo({ dbDemo, senhas });
+  // A demo não guarda as senhas reais: o login só usa o banco do cliente.
+  resetarDemo(dbDemo, data, null);
+  agendarResetDemo({ dbDemo, senhas: null });
   console.log(`[api] demonstração regravada para ${data}`);
   console.log(`[api] bancos: cliente ${DB_PATH_CLIENTE}; demonstração ${DB_PATH}`);
 } catch (err) {
