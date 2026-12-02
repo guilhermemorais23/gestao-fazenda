@@ -29,8 +29,11 @@ function encerrarTodos(codigo) {
   }, 10_000).unref();
 }
 
-function subir(nome, args, cwd) {
-  const filho = spawn(process.execPath, args, { cwd, stdio: "inherit", env: process.env });
+// O site não precisa das senhas: só a API recebe SENHA_ADMIN e SENHA_CAMPO.
+const { SENHA_ADMIN: _a, SENHA_CAMPO: _c, ...ENV_SEM_SENHAS } = process.env;
+
+function subir(nome, args, cwd, env = process.env) {
+  const filho = spawn(process.execPath, args, { cwd, stdio: "inherit", env });
   filho.on("error", (err) => {
     console.error(`[${nome}] não consegui iniciar: ${err.message}`);
     encerrarTodos(1);
@@ -45,7 +48,7 @@ function subir(nome, args, cwd) {
 }
 
 subir("api", ["src/server.mjs"], path.join(RAIZ, "api"));
-subir("web", [NEXT, "start", "-H", "0.0.0.0", "-p", PORTA], path.join(RAIZ, "web"));
+subir("web", [NEXT, "start", "-H", "0.0.0.0", "-p", PORTA], path.join(RAIZ, "web"), ENV_SEM_SENHAS);
 console.log(`[start] site em 0.0.0.0:${PORTA}; API interna em 127.0.0.1:${process.env.PORT_API || 4000}`);
 
 for (const sinal of ["SIGTERM", "SIGINT"]) {

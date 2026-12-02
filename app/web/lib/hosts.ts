@@ -5,7 +5,8 @@
 
 export const HOSTS_LOCAIS: readonly string[] = ["127.0.0.1", "localhost", "[::1]"];
 
-const RE_HOST_EXTRA = /^[a-z0-9.-]{1,100}$/;
+// Mesma regra da API (app/api/src/producao.mjs): rótulos separados por um ponto, sem "." solto.
+const RE_HOST_EXTRA = /^(?=.{1,100}$)[a-z0-9-]+(\.[a-z0-9-]+)*$/;
 const RE_HOST_PEDIDO = /^(\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::\d{1,5})?$/i;
 
 // Lê FAZENDA_HOSTS: minúsculas, sem espaços e sem porta; o que não passar na regra sai.

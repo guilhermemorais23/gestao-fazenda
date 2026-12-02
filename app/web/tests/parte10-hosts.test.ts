@@ -41,3 +41,8 @@ test("Host muito longo ou malformado é recusado", () => {
   assert.equal(hostPermitido("localhost:abc"), false);
   assert.equal(hostPermitido("user@localhost"), false);
 });
+
+test("FAZENDA_HOSTS no site usa a mesma regra da API: sem ponto solto nem rótulo vazio", () => {
+  assert.deepEqual(lerHostsExtras({ FAZENDA_HOSTS: ".,a..b,.up.railway.app,x.up.railway.app." }), []);
+  assert.deepEqual(lerHostsExtras({ FAZENDA_HOSTS: "fazenda-horizonte.up.railway.app" }), ["fazenda-horizonte.up.railway.app"]);
+});

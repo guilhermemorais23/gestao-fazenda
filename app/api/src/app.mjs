@@ -108,13 +108,17 @@ export function createApp({ db, hoje = () => hojeLocal(), agora = () => new Date
   }, express.json({ limit: "2kb", type: "application/json" }), (req, res) => {
     const b = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
     const ip = `${req.socket.remoteAddress ?? "?"}|${typeof b.login === "string" ? b.login.trim().toLowerCase().slice(0, 60) : ""}`;
-    if (bloqueado(ip)) {
-      res.status(429).json({ erro: "Muitas tentativas. Espere alguns minutos e tente de novo." });
-      return;
-    }
+    // Parte 10 (segurança): a senha certa SEMPRE entra, mesmo com o freio ligado. Senão, quem
+    // está na internet trava o "admin" do cliente errando 10 vezes. O freio só recusa senha errada
+    // (no servidor, as senhas têm 12+ caracteres, então o chute continua inviável).
+    const travado = bloqueado(ip);
     const r = entrar(db, b.login, b.senha, agora());
     if (!r.ok) {
       falhas.get(ip).push(Date.now());
+      if (travado) {
+        res.status(429).json({ erro: "Muitas tentativas. Espere alguns minutos e tente de novo." });
+        return;
+      }
       res.status(401).json({ erro: "Login ou senha incorretos." });
       return;
     }
