@@ -6,7 +6,11 @@ import { randomBytes } from "node:crypto";
 import http from "node:http";
 import { lerConfig } from "../src/producao.mjs";
 import { hostLocal, hostPermitido, origemLocal, origemPermitida, cookieSessao, entrar, usuarioDaSessao, sincronizarSenhas } from "../src/auth.mjs";
-import { abrirBanco } from "../src/db/abrir.mjs";
+import { abrirBanco, VERSAO_ESQUEMA } from "../src/db/abrir.mjs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import os from "node:os";
+import path from "node:path";
 import { prepararDemo } from "../src/seed/aplicar.mjs";
 import { subir, fecharTodos } from "./apoio.mjs";
 
@@ -181,4 +185,76 @@ test("T4: sincronizarSenhas troca a senha de demo, derruba a sessão antiga, aud
   assert.deepEqual(sincronizarSenhas(db, outra, AGORA), ["campo"]);
   assert.notEqual(usuarioDaSessao(db, nova.token, AGORA), null, "admin segue logado");
   db.close();
+});
+
+// Banco "antigo": esquema de versão anterior com um dado do cliente.
+function bancoAntigo() {
+  const pasta = mkdtempSync(path.join(os.tmpdir(), "fazenda-p10-"));
+  const arquivo = path.join(pasta, "fazenda-demo.db");
+  const db = new DatabaseSync(arquivo);
+  db.exec(`CREATE TABLE fazenda (id INTEGER PRIMARY KEY, nome TEXT); INSERT INTO fazenda VALUES (1, 'Dado do cliente');
+           PRAGMA user_version = ${VERSAO_ESQUEMA - 1};`);
+  db.close();
+  return { pasta, arquivo };
+}
+const nomeDaFazenda = (arquivo) => {
+  const db = new DatabaseSync(arquivo);
+  try {
+    return db.prepare("SELECT nome FROM fazenda").get()?.nome ?? null;
+  } finally {
+    db.close();
+  }
+};
+const AGORA_LOCAL = new Date(2026, 11, 2, 21, 7);
+
+test("T5: em produção, esquema antigo não é apagado: faz backup e recusa subir", () => {
+  const { pasta, arquivo } = bancoAntigo();
+  try {
+    assert.throws(() => abrirBanco(arquivo, { producao: true, agora: AGORA_LOCAL }), (e) => {
+      assert.match(e.message, /FAZENDA_RECRIAR_BANCO=sim/);
+      assert.match(e.message, /fazenda-demo-backup-20261202-2107\.db/);
+      return true;
+    });
+    assert.equal(nomeDaFazenda(arquivo), "Dado do cliente", "tabelas intactas");
+    assert.equal(nomeDaFazenda(path.join(pasta, "fazenda-demo-backup-20261202-2107.db")), "Dado do cliente", "backup com os dados");
+    // Reinício no mesmo minuto (política On failure): não quebra e não duplica.
+    assert.throws(() => abrirBanco(arquivo, { producao: true, agora: AGORA_LOCAL }), /FAZENDA_RECRIAR_BANCO=sim/);
+    assert.deepEqual(readdirSync(pasta).sort(), ["fazenda-demo-backup-20261202-2107.db", "fazenda-demo.db"]);
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
+test("T5: em produção com FAZENDA_RECRIAR_BANCO, faz backup e recria", () => {
+  const { pasta, arquivo } = bancoAntigo();
+  try {
+    const db = abrirBanco(arquivo, { producao: true, recriar: true, agora: AGORA_LOCAL });
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, VERSAO_ESQUEMA);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM fazenda").get().n, 0, "recriado vazio (o seed roda depois)");
+    db.close();
+    assert.equal(nomeDaFazenda(path.join(pasta, "fazenda-demo-backup-20261202-2107.db")), "Dado do cliente");
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
+test("T5: banco novo em produção sobe normal; em modo local o esquema antigo é recriado como hoje, sem backup", () => {
+  const pasta = mkdtempSync(path.join(os.tmpdir(), "fazenda-p10-"));
+  try {
+    const novo = abrirBanco(path.join(pasta, "novo.db"), { producao: true, agora: AGORA_LOCAL });
+    assert.equal(prepararDemo(novo, "2026-12-02", { admin: senhaNova(), campo: senhaNova() }), true);
+    novo.close();
+    assert.deepEqual(readdirSync(pasta), ["novo.db"]);
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+  const { pasta: p2, arquivo } = bancoAntigo();
+  try {
+    const db = abrirBanco(arquivo);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM fazenda").get().n, 0);
+    db.close();
+    assert.deepEqual(readdirSync(p2), ["fazenda-demo.db"]);
+  } finally {
+    rmSync(p2, { recursive: true, force: true });
+  }
 });
