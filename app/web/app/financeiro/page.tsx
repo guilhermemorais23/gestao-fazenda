@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import "./financeiro.css";
-import { buscarFinanceiro, buscarOpcoesFinanceiro, buscarPainelFinanceiro } from "../../lib/api.ts";
+import { buscarFinanceiro, buscarInicio, buscarOpcoesFinanceiro, buscarPainelFinanceiro } from "../../lib/api.ts";
+import { mostrarBoasVindas, temFiltroNaUrl } from "../../lib/boasVindas.ts";
+import BoasVindas from "../../components/BoasVindas";
 import { PERIODOS_FINANCEIRO, hrefLancamento, lerFiltrosFinanceiro, valorComSinal } from "../../lib/financeiro.ts";
 import { ANCORA_LISTA, cardsFinanceiro, hrefLista, hrefNovo, textoPeriodo } from "../../lib/financeiroPainel.ts";
 import type { ParametrosUrl } from "../../lib/filtros.ts";
@@ -46,7 +48,10 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
   await connection();
   const params = await searchParams;
   const f = lerFiltrosFinanceiro(params);
-  const [lista, opcoes, painel] = await Promise.all([buscarFinanceiro(f), buscarOpcoesFinanceiro(), buscarPainelFinanceiro(f.periodo)]);
+  // O Campo cai em "Sem acesso" pelo 403 do Financeiro (a contagem de dinheiro dele vem null).
+  const [lista, opcoes, painel, inicio] = await Promise.all([buscarFinanceiro(f), buscarOpcoesFinanceiro(), buscarPainelFinanceiro(f.periodo), buscarInicio()]);
+  // Parte 11: nenhum lançamento na fazenda do cliente = boas-vindas.
+  if (inicio && mostrarBoasVindas("financeiro", inicio, temFiltroNaUrl(params))) return <BoasVindas tela="financeiro" contagens={inicio.contagens} />;
   const categorias = opcoes ? [...opcoes.categorias.despesa, ...opcoes.categorias.receita] : [];
 
   return (

@@ -35,6 +35,7 @@ import IconeAgenda from "../../../components/manejo/agenda/IconeAgenda";
 import MenuEvento from "../../../components/manejo/agenda/MenuEvento";
 import Cartao from "../../../components/visao/Cartao";
 import "./atividades.css";
+import VazioSimples from "../../../components/VazioSimples";
 
 export const metadata: Metadata = { title: "Atividades — Fazenda Horizonte" };
 
@@ -167,6 +168,7 @@ export default async function Atividades({ searchParams }: { searchParams: Promi
         <Link href="/manejo/atividades/nova" className="botao botao-principal"><Icone nome="mais" tamanho={18} />Nova atividade</Link>
       </header>
       <AbasManejo atual="/manejo/atividades" />
+      <VazioSimples tela="atividades" />
       {lista === null ? <p className="aviso aviso-erro" role="alert">Não foi possível carregar os dados da demo. A API está ligada?</p> : (
         <>
           {sessao?.usuario.funcionarioId ? (
@@ -178,7 +180,7 @@ export default async function Atividades({ searchParams }: { searchParams: Promi
           <Conteudo atividades={lista.atividades} hoje={lista.hoje} perfil={perfil} filtros={filtros} params={params} />
         </>
       )}
-      <footer className="rodape-dados">Dados fictícios · tarefas da equipe; concluir uma atividade atrasada também resolve o alerta</footer>
+      <footer className="rodape-dados"><span className="so-demo">Dados fictícios · </span>tarefas da equipe; concluir uma atividade atrasada também resolve o alerta</footer>
     </div>
   );
 }

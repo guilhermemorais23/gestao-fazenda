@@ -8,6 +8,7 @@ import { data, moeda, numero } from "../../lib/formato.ts";
 import FiltrosUrl from "../../components/FiltrosUrl";
 import EtiquetaLancamento from "../../components/financeiro/EtiquetaLancamento";
 import BotaoVoltar from "../../components/BotaoVoltar";
+import VazioSimples from "../../components/VazioSimples";
 
 export const metadata: Metadata = { title: "Compras — Fazenda Horizonte" };
 
@@ -44,6 +45,7 @@ export default async function Compras({ searchParams }: { searchParams: Promise<
           campos={[{ nome: "periodo", rotulo: "Período", valor: String(f.periodo), padrao: "90", opcoes: PERIODOS_FINANCEIRO.map((p) => ({ valor: String(p.valor), rotulo: p.rotulo })) }]}
         />
       </header>
+      <VazioSimples tela="compras" />
       {lista === null ? (
         <p className="aviso aviso-erro" role="alert">
           Não foi possível carregar os dados da demo. A API está ligada?

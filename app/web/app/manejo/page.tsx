@@ -21,6 +21,7 @@ import IconeAgenda from "../../components/manejo/agenda/IconeAgenda";
 import MenuEvento from "../../components/manejo/agenda/MenuEvento";
 import AbasManejo from "../../components/manejo/AbasManejo";
 import "./manejo.css";
+import VazioSimples from "../../components/VazioSimples";
 
 export const metadata: Metadata = { title: "Manejo — Fazenda Horizonte" };
 
@@ -61,6 +62,7 @@ export default async function Manejo({ searchParams }: { searchParams: Promise<P
       </header>
 
       <AbasManejo atual="/manejo" />
+      <VazioSimples tela="manejo" />
 
       {faltando.length === 3 ? (
         <p className="aviso aviso-erro" role="alert">
@@ -136,7 +138,7 @@ export default async function Manejo({ searchParams }: { searchParams: Promise<P
         )}
       </Cartao>
 
-      <footer className="rodape-dados">Dados fictícios · atividades da equipe, manejos sanitários e reprodução</footer>
+      <footer className="rodape-dados"><span className="so-demo">Dados fictícios · </span>atividades da equipe, manejos sanitários e reprodução</footer>
     </div>
   );
 }

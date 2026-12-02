@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { buscarDashboard, buscarOpcoesPesagens, buscarPesagens } from "../../lib/api.ts";
+import { buscarDashboard, buscarInicio, buscarOpcoesPesagens, buscarPesagens } from "../../lib/api.ts";
+import { mostrarBoasVindas, temFiltroNaUrl } from "../../lib/boasVindas.ts";
+import BoasVindas from "../../components/BoasVindas";
 import { contagemAnimais, hrefAba, textoGmd } from "../../lib/animais.ts";
 import { lerFiltros } from "../../lib/filtros.ts";
 import type { ParametrosUrl } from "../../lib/filtros.ts";
@@ -128,7 +130,9 @@ function Status({ p }: { p: PesagemDaLista }) {
 // Anulada (D3) nunca some: fica marcada, com o motivo, e fora das contas. Não há R$ nesta tela.
 export default async function Pesagens({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   const params = await searchParams;
-  const opcoes = await buscarOpcoesPesagens();
+  const [opcoes, inicio] = await Promise.all([buscarOpcoesPesagens(), buscarInicio()]);
+  // Parte 11: nenhuma pesagem na fazenda do cliente = boas-vindas (sem animais, o botão é cadastrar animal).
+  if (inicio && mostrarBoasVindas("pesagens", inicio, temFiltroNaUrl(params))) return <BoasVindas tela="pesagens" contagens={inicio.contagens} />;
   const filtros = lerFiltros(params, opcoes ? opcoes.lotes.map((l) => l.id) : null);
   const q = lerBuscaPesagens(params);
   // A evolução do peso por lote (antes no Dashboard) mora aqui desde a Visão geral nova.

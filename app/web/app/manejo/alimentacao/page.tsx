@@ -34,6 +34,7 @@ import AbasManejo from "../../../components/manejo/AbasManejo";
 import FiltrosAlimentacao from "../../../components/manejo/alimentacao/FiltrosAlimentacao";
 import Cartao from "../../../components/visao/Cartao";
 import "./alimentacao.css";
+import VazioSimples from "../../../components/VazioSimples";
 
 export const metadata: Metadata = { title: "Alimentação — Fazenda Horizonte" };
 
@@ -176,6 +177,7 @@ export default async function Alimentacao({ searchParams }: { searchParams: Prom
       </header>
 
       <AbasManejo atual="/manejo/alimentacao" />
+      <VazioSimples tela="alimentacao" />
 
       {lista === null ? (
         <p className="aviso aviso-erro" role="alert">
@@ -396,7 +398,7 @@ export default async function Alimentacao({ searchParams }: { searchParams: Prom
         </>
       )}
 
-      <footer className="rodape-dados">Dados fictícios · fornecimentos de ração e suplemento aos lotes</footer>
+      <footer className="rodape-dados"><span className="so-demo">Dados fictícios · </span>fornecimentos de ração e suplemento aos lotes</footer>
     </div>
   );
 }

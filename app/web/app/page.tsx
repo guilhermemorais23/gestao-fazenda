@@ -1,4 +1,6 @@
-import { buscarDashboard, buscarFiltros, buscarSessao } from "../lib/api.ts";
+import { buscarDashboard, buscarFiltros, buscarInicio, buscarSessao } from "../lib/api.ts";
+import { mostrarBoasVindas, temFiltroNaUrl } from "../lib/boasVindas.ts";
+import BoasVindas from "../components/BoasVindas";
 import { lerFiltros } from "../lib/filtros.ts";
 import type { ParametrosUrl } from "../lib/filtros.ts";
 import { data, kg, mesAno, mesCurto } from "../lib/formato.ts";
@@ -25,7 +27,9 @@ const SEM_API = "Sem dados — a API não respondeu.";
 // Estoque e em Alertas, atividades em Atividades.
 export default async function VisaoGeral({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   const params = await searchParams;
-  const [opcoes, sessao] = await Promise.all([buscarFiltros(), buscarSessao()]);
+  const [opcoes, sessao, inicio] = await Promise.all([buscarFiltros(), buscarSessao(), buscarInicio()]);
+  // Parte 11: fazenda do cliente vazia = boas-vindas no lugar do painel.
+  if (inicio && mostrarBoasVindas("visao", inicio, temFiltroNaUrl(params))) return <BoasVindas tela="visao" contagens={inicio.contagens} />;
   // Sem a API não dá para conferir o lote: ele fica só para o select desligado mostrar
   // (a busca do dashboard nem acontece nesse caso).
   const filtros = lerFiltros(params, opcoes ? opcoes.lotes.map((l) => l.id) : null);
@@ -111,7 +115,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
       <AcoesRapidas acoes={acoesRapidas(semDinheiro)} />
 
       <footer className="rodape-dados">
-        {d?.dataReferencia ? `Dados fictícios gerados em ${data(d.dataReferencia)} · período de ${data(d.periodo.inicio)} a ${data(d.periodo.fim)}` : "Dados fictícios"}
+        {d?.dataReferencia ? `${d.ficticio === false ? "Dados de referência de" : "Dados fictícios gerados em"} ${data(d.dataReferencia)} · período de ${data(d.periodo.inicio)} a ${data(d.periodo.fim)}` : d?.ficticio === false ? "" : "Dados fictícios"}
       </footer>
     </div>
   );

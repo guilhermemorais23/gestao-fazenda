@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { buscarAnimais, buscarOpcoesAnimais, buscarSessao } from "../../lib/api.ts";
+import { buscarAnimais, buscarInicio, buscarOpcoesAnimais, buscarSessao } from "../../lib/api.ts";
+import { mostrarBoasVindas, temFiltroNaUrl } from "../../lib/boasVindas.ts";
+import BoasVindas from "../../components/BoasVindas";
 import { contagemAnimais, contagemPorEspecie, lerFiltrosAnimais } from "../../lib/animais.ts";
 import { perfilDaSessao } from "../../lib/listaAnimais.ts";
 import type { ParametrosUrl } from "../../lib/filtros.ts";
@@ -26,7 +28,9 @@ function sufixoStatus(status: string, n: number): string {
 // cartão branco com seleção, "⋯" e paginação no rodapé.
 export default async function Animais({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   const params = await searchParams;
-  const [opcoes, sessao] = await Promise.all([buscarOpcoesAnimais(), buscarSessao()]);
+  const [opcoes, sessao, inicio] = await Promise.all([buscarOpcoesAnimais(), buscarSessao(), buscarInicio()]);
+  // Parte 11: rebanho vazio na fazenda do cliente = boas-vindas.
+  if (inicio && mostrarBoasVindas("animais", inicio, temFiltroNaUrl(params))) return <BoasVindas tela="animais" contagens={inicio.contagens} />;
   const perfil = perfilDaSessao(sessao);
   const admin = perfil === "administrador";
   const ctx = opcoes
