@@ -5,7 +5,7 @@ import path from "node:path";
 
 // Suba este número sempre que schema.sql mudar: o banco antigo é apagado e recriado (no servidor,
 // só com backup e FAZENDA_RECRIAR_BANCO=sim; ver prepararEsquema).
-export const VERSAO_ESQUEMA = 10;
+export const VERSAO_ESQUEMA = 11;
 
 const ESQUEMA = readFileSync(new URL("./schema.sql", import.meta.url), "utf8");
 

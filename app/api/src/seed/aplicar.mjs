@@ -67,3 +67,23 @@ export function prepararDemo(db, data, senhas = null) {
   aplicarSeed(db, gerarDadosDemo(data), { senhas });
   return true;
 }
+
+// Parte 11: a fazenda do cliente nasce vazia, só com a linha da fazenda (ficticio = 0, sem
+// inventar município/UF/área) e os 2 usuários (sem funcionário ligado). Nunca usa o gerador
+// do seed. Banco já preparado não é tocado. Devolve true se criou.
+export function prepararCliente(db, data, senhas = null) {
+  if (!bancoVazio(db)) return false;
+  db.exec("BEGIN");
+  try {
+    db.prepare("INSERT INTO fazenda (id, nome, municipio, uf, area_ha, ficticio, data_referencia) VALUES (1, ?, NULL, NULL, NULL, 0, ?)").run(
+      "Minha fazenda",
+      data,
+    );
+    criarUsuariosDemo(db, senhas);
+    db.exec("COMMIT");
+  } catch (err) {
+    if (db.isTransaction) db.exec("ROLLBACK");
+    throw err;
+  }
+  return true;
+}
