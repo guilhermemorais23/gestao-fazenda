@@ -89,3 +89,55 @@ export function valorAuditoriaLocal(campo: string, valor: unknown): string {
   if (campo === "status") return rotuloStatusLocal(t);
   return t;
 }
+
+// ---------- Lista no visual novo (Parte 12): abas por tipo e cards ----------
+
+/** ?tipo= da URL; só um tipo da lista da API (lista fechada), senão sem filtro. */
+export function lerTipoLocal(v: unknown, tipos: readonly string[]): string | null {
+  const t = typeof v === "string" ? v : Array.isArray(v) && typeof v[0] === "string" ? v[0] : null;
+  return t !== null && tipos.includes(t) ? t : null;
+}
+
+/** "/locais?tipo=pasto" (sem tipo: "/locais"). */
+export const hrefLocais = (tipo: string | null) => (tipo ? `/locais?tipo=${encodeURIComponent(tipo)}` : "/locais");
+
+export type AbaLocais = { valor: string; rotulo: string; n: number };
+
+/** "Todos" + um tipo por aba, na ordem da API; tipo sem local some (a não ser o escolhido). */
+export function abasLocais(itens: readonly Pick<LocalDaLista, "tipo">[], tipos: readonly { valor: string; rotulo: string }[], atual: string | null): AbaLocais[] {
+  const abas: AbaLocais[] = [{ valor: "", rotulo: "Todos", n: itens.length }];
+  for (const t of tipos) {
+    const n = itens.filter((l) => l.tipo === t.valor).length;
+    if (n > 0 || atual === t.valor) abas.push({ valor: t.valor, rotulo: t.rotulo, n });
+  }
+  return abas;
+}
+
+export type ResumoLocais = {
+  ativos: number;
+  areaHa: number;
+  /** Locais ativos sem área informada (o total não conta com eles). */
+  semArea: number;
+  animais: number;
+  /** Soma da capacidade dos locais ativos que recebem animal e têm capacidade; null se nenhum tem. */
+  capacidade: number | null;
+  acima: number;
+};
+
+/** Cards do topo, sobre os locais ativos. */
+export function resumoLocais(itens: readonly Pick<LocalDaLista, "status" | "areaHa" | "animais" | "capacidade" | "recebeAnimal" | "acimaDaCapacidade">[]): ResumoLocais {
+  const ativos = itens.filter((l) => l.status === "ativo");
+  const comCapacidade = ativos.filter((l) => l.recebeAnimal && l.capacidade !== null);
+  const area = ativos.reduce((t, l) => t + (l.areaHa ?? 0), 0);
+  return {
+    ativos: ativos.length,
+    areaHa: Math.round(area * 100) / 100,
+    semArea: ativos.filter((l) => l.areaHa === null).length,
+    animais: ativos.reduce((t, l) => t + l.animais, 0),
+    capacidade: comCapacidade.length ? comCapacidade.reduce((t, l) => t + (l.capacidade ?? 0), 0) : null,
+    acima: ativos.filter((l) => l.acimaDaCapacidade).length,
+  };
+}
+
+/** "12,5 ha" (vírgula decimal); null = "—". */
+export const areaTexto = (ha: number | null) => (ha === null ? "—" : `${String(ha).replace(".", ",")} ha`);

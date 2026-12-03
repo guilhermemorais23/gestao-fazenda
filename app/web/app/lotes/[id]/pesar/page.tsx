@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buscarLote, buscarOpcoesPesagens } from "../../../../lib/api.ts";
 import { ROTULO_ESPECIE, contagemAnimais } from "../../../../lib/animais.ts";
 import { hrefLote, idValido } from "../../../../lib/lotes.ts";
 import FormPesagem from "../../../../components/pesagens/FormPesagem";
+import CabecalhoForm from "../../../../components/visual/CabecalhoForm";
 
 export const metadata: Metadata = { title: "Pesar lote — Fazenda Horizonte" };
 
@@ -21,13 +21,8 @@ export default async function PesarLote({ params }: Props) {
 
   if (r === null || opcoes === null) {
     return (
-      <div className="pagina pagina-form">
-        <p>
-          <Link href={voltar.href} className="link-acao">
-            ← {voltar.rotulo}
-          </Link>
-        </p>
-        <h1>Pesar lote</h1>
+      <div className="pagina pagina-form vn-form">
+        <CabecalhoForm trilha={[{ rotulo: "Lotes", href: "/lotes" }, { rotulo: "Lote", href: voltar.href }, { rotulo: "Pesar lote" }]} voltar={voltar} titulo="Pesar lote" />
         <p className="aviso aviso-erro" role="alert">
           Não foi possível carregar os dados da demo. A API está ligada?
         </p>
@@ -38,19 +33,13 @@ export default async function PesarLote({ params }: Props) {
   const { lote, animais } = r.dados;
   const limite = opcoes.limites.itens;
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href={voltar.href} className="link-acao">
-          ← {voltar.rotulo}
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>Pesar lote {lote.nome}</h1>
-        <p className="texto-suave">
-          {ROTULO_ESPECIE[lote.especie]} · {contagemAnimais(animais.length)} ativos. Uma data para todos e um peso por animal; deixe vazio quem não foi pesado. Se um
-          peso for recusado, nada é gravado.
-        </p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Lotes", href: "/lotes" }, { rotulo: lote.nome, href: voltar.href }, { rotulo: "Pesar lote" }]}
+        voltar={voltar}
+        titulo={`Pesar lote ${lote.nome}`}
+        subtitulo={`${ROTULO_ESPECIE[lote.especie]} · ${contagemAnimais(animais.length)} ativos. Uma data para todos e um peso por animal; deixe vazio quem não foi pesado. Se um peso for recusado, nada é gravado.`}
+      />
 
       {lote.status !== "ativo" ? (
         <p className="aviso aviso-suave" role="status">

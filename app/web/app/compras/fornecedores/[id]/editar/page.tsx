@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buscarFornecedor } from "../../../../../lib/api.ts";
 import { hrefFornecedor } from "../../../../../lib/financeiro.ts";
 import { idValido } from "../../../../../lib/lotes.ts";
 import FormFornecedor from "../../../../../components/financeiro/FormFornecedor";
+import CabecalhoForm from "../../../../../components/visual/CabecalhoForm";
 
 export const metadata: Metadata = { title: "Editar fornecedor — Fazenda Horizonte" };
 
@@ -15,16 +15,13 @@ export default async function EditarFornecedor({ params }: { params: Promise<{ i
   if (r && "naoEncontrado" in r) notFound();
   const d = r?.dados;
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href={hrefFornecedor(id)} className="link-acao">
-          ← Voltar para o fornecedor
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>Editar fornecedor</h1>
-        <p className="texto-suave">O fornecedor nunca é apagado: sem uso, fica inativo.</p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Compras", href: "/compras" }, { rotulo: "Fornecedor", href: hrefFornecedor(id) }, { rotulo: "Editar" }]}
+        voltar={{ href: hrefFornecedor(id), rotulo: "Voltar para o fornecedor" }}
+        titulo="Editar fornecedor"
+        subtitulo="O fornecedor nunca é apagado: sem uso, fica inativo."
+      />
       {d ? (
         <FormFornecedor categorias={d.categorias} limites={d.limites} fornecedor={d.fornecedor} />
       ) : (

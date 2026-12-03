@@ -4,6 +4,7 @@ import { buscarOpcoesEstoque } from "../../../lib/api.ts";
 import { lerIdDaUrl } from "../../../lib/estoque.ts";
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import FormConsumo from "../../../components/estoque/FormConsumo";
+import CabecalhoForm from "../../../components/visual/CabecalhoForm";
 
 export const metadata: Metadata = { title: "Consumo do estoque — Fazenda Horizonte" };
 
@@ -13,19 +14,13 @@ export default async function ConsumoEstoque({ searchParams }: { searchParams: P
   const params = await searchParams;
   const opcoes = await buscarOpcoesEstoque();
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href="/manejo/alimentacao" className="link-acao">
-          ← Voltar para alimentação
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>Registrar consumo</h1>
-        <p className="texto-suave">
-          Fornecimento de ração ou suplemento a um lote. Baixa o saldo do produto e o custo vai para o lote (dividido pelos animais do dia). Não lança despesa: ela já entrou na
-          compra.
-        </p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Manejo", href: "/manejo" }, { rotulo: "Alimentação", href: "/manejo/alimentacao" }, { rotulo: "Registrar consumo" }]}
+        voltar={{ href: "/manejo/alimentacao", rotulo: "Voltar para alimentação" }}
+        titulo="Registrar consumo"
+        subtitulo="Fornecimento de ração ou suplemento a um lote. Baixa o saldo do produto e o custo vai para o lote (dividido pelos animais do dia). Não lança despesa: ela já entrou na compra."
+      />
       {opcoes === null ? (
         <p className="aviso aviso-erro" role="alert">
           Não foi possível carregar os dados da demo. A API está ligada?

@@ -1,0 +1,168 @@
+/* Visual novo compartilhado (Parte 12). Classes vn-*; usa os tokens do globals.css.
+   O formulário só muda dentro de .pagina-form.vn-form: forms sem essa classe ficam iguais. */
+
+/* ---------- Trilha (igual à .fa-trilha da ficha do animal) ---------- */
+.vn-trilha ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+  color: var(--texto-suave);
+}
+
+.vn-trilha li + li::before {
+  content: "›";
+  margin-right: 4px;
+  color: var(--texto-suave);
+}
+
+.vn-trilha a {
+  color: var(--texto-suave);
+  text-decoration: none;
+}
+
+.vn-trilha a:hover {
+  color: var(--destaque);
+  text-decoration: underline;
+}
+
+.vn-trilha [aria-current] {
+  color: var(--texto);
+  font-weight: 600;
+}
+
+/* ---------- Cabeçalho (título à esquerda, ações à direita; quebra no celular) ---------- */
+.vn-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.vn-cabecalho-textos {
+  min-width: 0;
+  flex: 1 1 18rem;
+}
+
+.vn-cabecalho h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.vn-cabecalho-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.vn-voltar {
+  margin: 0;
+}
+
+/* ---------- Card de indicador (base .vg-card, como os cards de Estoque) ---------- */
+.vn-card {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.vn-card .vg-card-textos {
+  gap: 0;
+}
+
+.vn-card .vg-card-titulo {
+  font-weight: 500;
+  color: var(--texto-suave);
+}
+
+.vn-card-sub {
+  margin-top: 2px;
+  font-size: 0.78rem;
+  color: var(--texto-suave);
+}
+
+.vn-card-vermelho {
+  background: #fdf0ef;
+  border-color: #f3d2cf;
+}
+
+.vn-card-laranja {
+  background: #fff6ea;
+  border-color: #f4dfc2;
+}
+
+.vn-card[aria-current="true"] {
+  border-color: var(--destaque);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--destaque) 30%, transparent);
+}
+
+.vn-card-vermelho[aria-current="true"] {
+  border-color: #b42318;
+}
+
+.vn-card-laranja[aria-current="true"] {
+  border-color: #b4630f;
+}
+
+.vn-icone-verde {
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.vn-icone-azul {
+  background: #e4ecf8;
+  color: #3b5f9e;
+}
+
+.vn-icone-amarelo {
+  background: #fbefc9;
+  color: #8a6300;
+}
+
+.vn-icone-laranja {
+  background: #fde6c8;
+  color: #b4630f;
+}
+
+.vn-icone-vermelho {
+  background: #fbdedb;
+  color: #b42318;
+}
+
+/* ---------- Formulário no visual novo (só com .vn-form) ---------- */
+.pagina-form.vn-form .grupo-form {
+  padding: 16px 18px 18px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-card);
+  box-shadow: var(--sombra-card);
+}
+
+/* Legend flutuante: sai da borda e vira o título do cartão, como o h2 do .vg-painel. */
+.pagina-form.vn-form .grupo-form > legend {
+  float: left;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--fonte-titulo);
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.pagina-form.vn-form .grade-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container conteudo (min-width: 640px) {
+  .pagina-form.vn-form .grade-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.pagina-form.vn-form .acoes-form {
+  justify-content: flex-end;
+}

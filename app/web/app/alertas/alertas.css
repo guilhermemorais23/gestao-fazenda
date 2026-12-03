@@ -1,0 +1,182 @@
+/* ---------- Alertas no visual novo (Parte 12) ----------
+   Só /alertas. Classes alr-*. Reaproveita do globals.css os cards (.vg-card), as abas
+   (.aba-especie), o painel (.vg-painel) e as etiquetas de status; os tons dos ícones (vn-icone-*)
+   vêm de components/visual/visual.css. */
+
+.alr-lista .cabecalho {
+  gap: 4px;
+}
+
+.alr-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@container conteudo (min-width: 640px) {
+  .alr-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Abas de status à esquerda e o tipo à direita (embaixo no celular). */
+.alr-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.alr-abas .aba-especie {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.alr-abas .aba-especie[aria-current="page"] {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: var(--superficie);
+}
+
+.alr-abas .aba-especie-num {
+  opacity: 0.8;
+}
+
+.alr-tipo {
+  display: grid;
+  gap: 4px;
+  flex: 0 1 240px;
+  min-width: 0;
+}
+
+.alr-tipo[data-pendente] {
+  opacity: 0.7;
+}
+
+.alr-tipo label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+.alr-tipo select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+}
+
+/* Lista */
+.alr-painel h2 {
+  margin: 0;
+}
+
+.alr-itens {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alr-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "icone textos"
+    "acoes acoes";
+  align-items: start;
+  gap: 8px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--borda) 60%, var(--superficie));
+}
+
+.alr-item:last-child {
+  border-bottom: 0;
+}
+
+.alr-item[data-status="resolvido"] .alr-titulo strong {
+  color: var(--texto-suave);
+}
+
+@container painel (min-width: 640px) {
+  .alr-item {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "icone textos acoes";
+    align-items: center;
+  }
+}
+
+.alr-icone {
+  grid-area: icone;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.alr-textos {
+  grid-area: textos;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.alr-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.alr-meta {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+  overflow-wrap: anywhere;
+}
+
+.alr-assunto {
+  font-weight: 600;
+}
+
+.alr-prazo[data-atrasado] {
+  font-weight: 700;
+  color: var(--alerta-texto);
+}
+
+.alr-acoes {
+  grid-area: acoes;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@container painel (min-width: 640px) {
+  .alr-acoes {
+    justify-content: flex-end;
+  }
+}
+
+.alr-vazio {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--borda);
+  border-radius: 10px;
+  text-align: center;
+  color: var(--texto-suave);
+}
+
+.alr-nota {
+  margin: 0;
+  font-size: 0.85rem;
+}

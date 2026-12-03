@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { buscarOpcoesAnimais, buscarTodosAnimais, exigirAdministrador } from "../../../lib/api.ts";
 import { candidatos } from "../../../lib/animais.ts";
 import FormAnimal from "../../../components/animais/FormAnimal";
+import CabecalhoForm from "../../../components/visual/CabecalhoForm";
 
 export const metadata: Metadata = { title: "Novo animal — Fazenda Horizonte" };
 
@@ -16,22 +17,21 @@ export default async function NovoAnimal() {
   await connection();
   const [opcoes, todos] = await Promise.all([buscarOpcoesAnimais(), buscarTodosAnimais()]);
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href="/animais" className="link-acao">
-          ← Voltar para a lista
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>Novo animal</h1>
-        <p className="texto-suave">
-          Cadastro direto de um animal que já está na fazenda (nascimento, transferência ou outro). Compra entra pela{" "}
-          <Link href="/animais/entrada" className="link-acao so-admin">
-            Nova entrada
-          </Link>
-          , que lança a despesa no financeiro.
-        </p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Animais", href: "/animais" }, { rotulo: "Novo animal" }]}
+        voltar={{ href: "/animais", rotulo: "Voltar para a lista" }}
+        titulo="Novo animal"
+        subtitulo={
+          <>
+            Cadastro direto de um animal que já está na fazenda (nascimento, transferência ou outro). Compra entra pela{" "}
+            <Link href="/animais/entrada" className="link-acao so-admin">
+              Nova entrada
+            </Link>
+            , que lança a despesa no financeiro.
+          </>
+        }
+      />
       {opcoes && todos ? (
         <FormAnimal modo="criar" opcoes={opcoes} candidatos={candidatos(todos.itens)} animal={null} />
       ) : (

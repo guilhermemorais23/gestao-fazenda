@@ -1,0 +1,86 @@
+/* ---------- Locais no visual novo (Parte 12) ----------
+   Só /locais. Prefixo loc-. Reaproveita do globals.css os cards (.vg-card), as abas
+   (.aba-especie) e a tabela em cartão (.tabela-animais-v3). */
+
+/* Três cards: no desktop ficam em 3 colunas (a grade padrão tem 4). */
+@container conteudo (min-width: 1000px) {
+  .loc-resumo {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Abas por tipo (links): a ativa em verde. */
+.loc-abas .aba-especie {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.loc-abas .aba-especie[aria-current="page"] {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: var(--superficie);
+}
+
+.loc-abas .aba-especie-num {
+  opacity: 0.8;
+}
+
+.loc-nome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.loc-nome-icone {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.loc-nome-textos {
+  display: grid;
+  min-width: 0;
+}
+
+.loc-nome-texto {
+  font-weight: 700;
+  color: var(--texto);
+  overflow-wrap: anywhere;
+}
+
+.loc-nome-sub {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--texto-suave);
+}
+
+.loc-tabela .col-numero {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.loc-tabela .col-centro {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.loc-tabela .acoes-linha {
+  justify-content: center;
+}
+
+.loc-cartoes .cartao-topo {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.loc-cartoes .loc-nome {
+  flex: 1 1 auto;
+}

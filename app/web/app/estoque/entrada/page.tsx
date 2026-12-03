@@ -4,6 +4,7 @@ import { buscarOpcoesEstoque, exigirAdministrador } from "../../../lib/api.ts";
 import { lerIdDaUrl } from "../../../lib/estoque.ts";
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import FormEntradaEstoque from "../../../components/estoque/FormEntradaEstoque";
+import CabecalhoForm from "../../../components/visual/CabecalhoForm";
 
 export const metadata: Metadata = { title: "Entrada no estoque — Fazenda Horizonte" };
 
@@ -13,16 +14,13 @@ export default async function EntradaEstoque({ searchParams }: { searchParams: P
   const params = await searchParams;
   const opcoes = await buscarOpcoesEstoque();
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href="/estoque" className="link-acao">
-          ← Voltar para o estoque
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>Entrada no estoque</h1>
-        <p className="texto-suave">Compra de ração, suplemento ou insumo. Soma no saldo do produto e lança uma única despesa no financeiro com o total da compra.</p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Estoque", href: "/estoque" }, { rotulo: "Entrada no estoque" }]}
+        voltar={{ href: "/estoque", rotulo: "Voltar para o estoque" }}
+        titulo="Entrada no estoque"
+        subtitulo="Compra de ração, suplemento ou insumo. Soma no saldo do produto e lança uma única despesa no financeiro com o total da compra."
+      />
       {opcoes === null ? (
         <p className="aviso aviso-erro" role="alert">
           Não foi possível carregar os dados da demo. A API está ligada?

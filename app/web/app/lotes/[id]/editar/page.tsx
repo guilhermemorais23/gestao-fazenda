@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { buscarLote, buscarOpcoesLotes, exigirAdministrador } from "../../../../lib/api.ts";
 import { hojeLocal } from "../../../../lib/formato.ts";
 import { hrefLote, idValido } from "../../../../lib/lotes.ts";
 import FormLote from "../../../../components/lotes/FormLote";
+import CabecalhoForm from "../../../../components/visual/CabecalhoForm";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -30,16 +30,13 @@ export default async function EditarLote({ params }: Props) {
   const d = r?.dados;
 
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href={hrefLote(id)} className="link-acao">
-          ← Voltar para o lote
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>Editar lote{d ? <span className="ficha-nome"> · {d.lote.nome}</span> : null}</h1>
-        <p className="texto-suave">A espécie não muda. O lote só é encerrado quando estiver vazio.</p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Lotes", href: "/lotes" }, { rotulo: d ? d.lote.nome : "Lote", href: hrefLote(id) }, { rotulo: "Editar" }]}
+        voltar={{ href: hrefLote(id), rotulo: "Voltar para o lote" }}
+        titulo={d ? `Editar lote · ${d.lote.nome}` : "Editar lote"}
+        subtitulo="A espécie não muda. O lote só é encerrado quando estiver vazio."
+      />
       {d && opcoes ? (
         <FormLote modo="editar" opcoes={opcoes} lote={d.lote} animaisAtivos={d.resumo.animais} hoje={hojeLocal()} />
       ) : (

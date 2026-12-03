@@ -32,7 +32,8 @@ Demo navegável de um sistema de gestão de fazenda (bovinos, ovinos, equinos) p
 | — | Visual novo (igual às imagens de referência) em Visão geral, Animais, Ficha do animal (7 abas, menu Ações), Estoque, Financeiro (painel + lista completa), Manejo (agenda do mês, nova tela /manejo), Lotes (lista e ficha com 7 abas), Pesagens (busca e anulação na lista), Relatórios (lista e relatório aberto) e Configurações (abas-pílula): 10 telas no visual novo, com a barra lateral verde-escura e a busca global | branch `feat/visual-dashboard-animais`, conferida pelo Antonio em 30/11 e 01/12, aguardando teste do usuário |
 | — | Manejo no visual novo: listas de Atividades, Sanidade, Reprodução e Alimentação com filtros e resumos (abas no componente AbasManejo) | na main (PR #10), aguardando teste do usuário |
 | 10 | Deploy no Railway: modo servidor (FAZENDA_PRODUCAO), domínio exato, cookie Secure, senhas do ambiente, banco protegido com backup, Dockerfile | na main (PR #12), no ar no Railway |
-| 11 | Fazenda do cliente vazia (boas-vindas nas telas) + modo demonstração com a Fazenda Horizonte em banco separado, regravada todo dia | branch `feat/parte-11-fazenda-vazia-demo`, aguardando teste do usuário |
+| 11 | Fazenda do cliente vazia (boas-vindas nas telas) + modo demonstração com a Fazenda Horizonte em banco separado, regravada todo dia | na main (PR #13), no ar no Railway |
+| 12 | Visual novo nas telas que faltavam: Vendas, Equipe, Ajuda, Compras, Alertas, Locais e formulários de cadastro | branch `feat/parte-12-visual-telas-restantes`, aguardando teste do usuário |
 
 Atualize esta tabela quando uma parte mudar de situação.
 

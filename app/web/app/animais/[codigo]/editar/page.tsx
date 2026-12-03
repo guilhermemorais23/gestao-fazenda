@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { buscarFicha, buscarOpcoesAnimais, buscarTodosAnimais, exigirAdministrador } from "../../../../lib/api.ts";
 import { candidatos, codigoValido } from "../../../../lib/animais.ts";
 import FormAnimal from "../../../../components/animais/FormAnimal";
+import CabecalhoForm from "../../../../components/visual/CabecalhoForm";
 
 type Props = { params: Promise<{ codigo: string }> };
 
@@ -30,19 +30,13 @@ export default async function EditarAnimal({ params }: Props) {
   const animal = resultado?.dados.animal;
 
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href={voltar} className="link-acao">
-          ← Voltar para a ficha
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>
-          Editar {codigo}
-          {animal?.nome ? <span className="ficha-nome"> · {animal.nome}</span> : null}
-        </h1>
-        <p className="texto-suave">Espécie, origem, data de entrada, lote e local aparecem só para leitura, com o motivo.</p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Animais", href: "/animais" }, { rotulo: codigo, href: voltar }, { rotulo: "Editar" }]}
+        voltar={{ href: voltar, rotulo: "Voltar para a ficha" }}
+        titulo={`Editar ${codigo}${animal?.nome ? ` · ${animal.nome}` : ""}`}
+        subtitulo="Espécie, origem, data de entrada, lote e local aparecem só para leitura, com o motivo."
+      />
       {animal && opcoes && todos ? (
         <FormAnimal modo="editar" opcoes={opcoes} candidatos={candidatos(todos.itens)} animal={animal} />
       ) : (
