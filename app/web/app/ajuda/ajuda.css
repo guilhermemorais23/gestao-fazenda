@@ -1,0 +1,76 @@
+/* ---------- Ajuda no visual novo (Parte 12) ----------
+   Só /ajuda. Prefixo ajd-. Usa .vg-card e .vg-painel do globals.css. */
+
+.ajd-pagina {
+  max-width: 1100px;
+}
+
+/* Atalhos para as 4 seções: 1 coluna no celular, 2 no tablet, 4 no desktop. */
+.ajd-atalhos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@container conteudo (min-width: 520px) {
+  .ajd-atalhos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container conteudo (min-width: 960px) {
+  .ajd-atalhos {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.ajd-atalho {
+  grid-template-columns: auto minmax(0, 1fr);
+  color: var(--texto);
+  text-decoration: none;
+}
+
+.ajd-atalho:hover,
+.ajd-atalho:focus-visible {
+  border-color: var(--destaque);
+}
+
+.ajd-atalho-icone {
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.ajd-atalho-titulo {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.ajd-atalho-sub {
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+}
+
+/* Título do painel com ícone */
+.ajd-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.ajd-titulo-icone {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+/* A âncora do atalho não esconde o título atrás do topo fixo. */
+.ajd-painel {
+  scroll-margin-top: 80px;
+}

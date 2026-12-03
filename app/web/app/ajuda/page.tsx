@@ -1,9 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { connection } from "next/server";
 import { AVISO_LOGIN_SERVIDOR, contasDaTela, emProducao } from "../../lib/ambiente.ts";
+import type { NomeIcone } from "../../lib/painel.ts";
+import Icone from "../../components/Icone";
+import CabecalhoTela from "../../components/visual/CabecalhoTela";
+import "./ajuda.css";
 
 export const metadata: Metadata = { title: "Ajuda — Fazenda Horizonte" };
+
+// Atalhos do topo: cada card leva à seção (âncora) da própria página.
+const ATALHOS: { href: string; icone: NomeIcone; titulo: string; sub: string }[] = [
+  { href: "#usar", icone: "ajuda", titulo: "Como usar a demo", sub: "Menu, busca e alertas" },
+  { href: "#contas", icone: "configuracoes", titulo: "Contas da demonstração", sub: "Administrador e Campo" },
+  { href: "#roteiro", icone: "tarefa", titulo: "Roteiro da demo", sub: "8 a 12 minutos" },
+  { href: "#suporte", icone: "suporte", titulo: "Fale com o suporte", sub: "Simulação" },
+];
+
+function TituloPainel({ id, icone, children }: { id: string; icone: NomeIcone; children: ReactNode }) {
+  return (
+    <h2 id={id} className="ajd-titulo">
+      <span className="ajd-titulo-icone" aria-hidden="true">
+        <Icone nome={icone} tamanho={20} />
+      </span>
+      <span>{children}</span>
+    </h2>
+  );
+}
 
 // Ajuda (botão "Suporte" da barra lateral): como usar a demo, as contas fictícias, o roteiro e o
 // contato de suporte, que é fictício e aparece como Simulação. Nada aqui envia mensagem.
@@ -13,14 +37,27 @@ export default async function Ajuda() {
   const producao = emProducao();
   const [admin, campo] = contasDaTela(producao);
   return (
-    <div className="pagina-ajuda">
-      <header className="cabecalho">
-        <h1>Ajuda e suporte</h1>
-        <p className="texto-suave">Tudo o que você precisa para apresentar a demonstração da Fazenda Horizonte. Os dados são fictícios.</p>
-      </header>
+    <div className="pagina pagina-ajuda ajd-pagina">
+      <CabecalhoTela titulo="Ajuda e suporte" subtitulo="Tudo o que você precisa para apresentar a demonstração da Fazenda Horizonte. Os dados são fictícios." />
 
-      <section className="vg-painel" aria-labelledby="t-usar">
-        <h2 id="t-usar">Como usar a demo</h2>
+      <nav className="ajd-atalhos" aria-label="Seções da ajuda">
+        {ATALHOS.map((a) => (
+          <a key={a.href} href={a.href} className="vg-card ajd-atalho">
+            <span className="vg-card-icone ajd-atalho-icone" aria-hidden="true">
+              <Icone nome={a.icone} tamanho={22} />
+            </span>
+            <span className="vg-card-textos">
+              <span className="ajd-atalho-titulo">{a.titulo}</span>
+              <span className="ajd-atalho-sub">{a.sub}</span>
+            </span>
+          </a>
+        ))}
+      </nav>
+
+      <section className="vg-painel ajd-painel" id="usar" aria-labelledby="t-usar">
+        <TituloPainel id="t-usar" icone="ajuda">
+          Como usar a demo
+        </TituloPainel>
         <ul className="lista-ajuda">
           <li>
             O menu à esquerda leva a cada assunto. <strong>Manejo</strong> e <strong>Financeiro</strong> abrem e fecham com os itens de dentro. No celular, o menu abre pelo botão ☰.
@@ -36,8 +73,10 @@ export default async function Ajuda() {
         </ul>
       </section>
 
-      <section className="vg-painel" aria-labelledby="t-contas">
-        <h2 id="t-contas">Contas da demonstração</h2>
+      <section className="vg-painel ajd-painel" id="contas" aria-labelledby="t-contas">
+        <TituloPainel id="t-contas" icone="configuracoes">
+          Contas da demonstração
+        </TituloPainel>
         <ul className="lista-ajuda">
           <li>
             <strong>{admin.perfil}</strong>: usuário <code>{admin.login}</code>
@@ -61,8 +100,10 @@ export default async function Ajuda() {
         {producao ? <p className="texto-suave">{AVISO_LOGIN_SERVIDOR}</p> : null}
       </section>
 
-      <section className="vg-painel" aria-labelledby="t-roteiro" id="roteiro">
-        <h2 id="t-roteiro">Roteiro da demo (8 a 12 minutos)</h2>
+      <section className="vg-painel ajd-painel" aria-labelledby="t-roteiro" id="roteiro">
+        <TituloPainel id="t-roteiro" icone="tarefa">
+          Roteiro da demo (8 a 12 minutos)
+        </TituloPainel>
         <p className="texto-suave">
           A versão completa, com as falas, está em <code>docs/roteiro-demo.md</code>.
         </p>
@@ -94,10 +135,10 @@ export default async function Ajuda() {
         </ol>
       </section>
 
-      <section className="vg-painel" aria-labelledby="t-suporte">
-        <h2 id="t-suporte">
+      <section className="vg-painel ajd-painel" id="suporte" aria-labelledby="t-suporte">
+        <TituloPainel id="t-suporte" icone="suporte">
           Fale com o suporte <span className="etiqueta etiqueta-neutra">Simulação</span>
-        </h2>
+        </TituloPainel>
         <p>Contato fictício, só para a demonstração: nenhuma mensagem é enviada.</p>
         <ul className="lista-ajuda">
           <li>E-mail: suporte@fazendahorizonte.exemplo</li>
