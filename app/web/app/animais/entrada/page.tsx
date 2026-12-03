@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { buscarOpcoesEntradas, exigirAdministrador } from "../../../lib/api.ts";
 import { hojeLocal } from "../../../lib/formato.ts";
 import FormEntrada from "../../../components/entradas/FormEntrada";
+import CabecalhoForm from "../../../components/visual/CabecalhoForm";
 
 export const metadata: Metadata = { title: "Nova entrada — Fazenda Horizonte" };
 
@@ -16,19 +16,13 @@ export default async function NovaEntrada() {
   await connection();
   const opcoes = await buscarOpcoesEntradas();
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href="/animais" className="link-acao">
-          ← Voltar para a lista
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>Nova entrada</h1>
-        <p className="texto-suave">
-          Compra, nascimento ou transferência de outra fazenda, de um animal ou de vários de uma vez. A compra lança uma única despesa no financeiro, repartida
-          por igual entre os animais. Se uma linha tiver problema, nada é gravado.
-        </p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Animais", href: "/animais" }, { rotulo: "Nova entrada" }]}
+        voltar={{ href: "/animais", rotulo: "Voltar para a lista" }}
+        titulo="Nova entrada"
+        subtitulo="Compra, nascimento ou transferência de outra fazenda, de um animal ou de vários de uma vez. A compra lança uma única despesa no financeiro, repartida por igual entre os animais. Se uma linha tiver problema, nada é gravado."
+      />
       {opcoes ? (
         <FormEntrada opcoes={opcoes} hoje={hojeLocal()} />
       ) : (

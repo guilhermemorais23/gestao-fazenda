@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { buscarOpcoesEstoque, buscarProduto, exigirAdministrador } from "../../../../../lib/api.ts";
 import { hrefProduto } from "../../../../../lib/estoque.ts";
 import { idValido } from "../../../../../lib/lotes.ts";
 import FormProduto from "../../../../../components/estoque/FormProduto";
+import CabecalhoForm from "../../../../../components/visual/CabecalhoForm";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -30,16 +30,13 @@ export default async function EditarProduto({ params }: Props) {
   const d = r?.dados;
 
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href={hrefProduto(id)} className="link-acao">
-          ← Voltar para o produto
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>Editar produto{d ? <span className="ficha-nome"> · {d.produto.nome}</span> : null}</h1>
-        <p className="texto-suave">O produto nunca é apagado: com saldo zero, pode ser inativado. A unidade não muda depois da primeira movimentação.</p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Estoque", href: "/estoque" }, { rotulo: d ? d.produto.nome : "Produto", href: hrefProduto(id) }, { rotulo: "Editar" }]}
+        voltar={{ href: hrefProduto(id), rotulo: "Voltar para o produto" }}
+        titulo={d ? `Editar produto · ${d.produto.nome}` : "Editar produto"}
+        subtitulo="O produto nunca é apagado: com saldo zero, pode ser inativado. A unidade não muda depois da primeira movimentação."
+      />
       {d && opcoes ? (
         <FormProduto modo="editar" opcoes={opcoes} produto={d.produto} />
       ) : (

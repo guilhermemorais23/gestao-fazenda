@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { buscarOpcoesFinanceiro } from "../../../lib/api.ts";
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import FormLancamento from "../../../components/financeiro/FormLancamento";
+import CabecalhoForm from "../../../components/visual/CabecalhoForm";
 
 export const metadata: Metadata = { title: "Novo lançamento — Financeiro — Fazenda Horizonte" };
 
@@ -11,17 +11,15 @@ export default async function NovoLancamento({ searchParams }: { searchParams: P
   const { tipo } = await searchParams;
   const opcoes = await buscarOpcoesFinanceiro();
   const receita = tipo === "receita";
+  const titulo = receita ? "Nova receita" : "Nova despesa";
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href="/financeiro" className="link-acao">
-          ← Voltar para o financeiro
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>{receita ? "Nova receita" : "Nova despesa"}</h1>
-        <p className="texto-suave">Para gastos e entradas que não vêm de compra, venda ou estoque: diesel, mão de obra, veterinário, manutenção, venda de produtos.</p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Financeiro", href: "/financeiro" }, { rotulo: titulo }]}
+        voltar={{ href: "/financeiro", rotulo: "Voltar para o financeiro" }}
+        titulo={titulo}
+        subtitulo="Para gastos e entradas que não vêm de compra, venda ou estoque: diesel, mão de obra, veterinário, manutenção, venda de produtos."
+      />
       {opcoes === null ? (
         <p className="aviso aviso-erro" role="alert">
           Não foi possível carregar os dados da demo. A API está ligada?
