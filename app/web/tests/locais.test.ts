@@ -1,16 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  abasLocais,
+  areaTexto,
   avisoLocalSalvo,
   corpoDoLocal,
+  hrefLocais,
   inteiroBR,
+  lerTipoLocal,
   ocupacao,
   ocupacaoLonga,
+  resumoLocais,
   rotuloTipoLocal,
   valorAuditoriaLocal,
   valoresIniciaisLocal,
 } from "../lib/locais.ts";
 import type { LocalParaForm } from "../lib/locais.ts";
+import type { LocalDaLista } from "../lib/tipos.ts";
 
 const CURRAL: LocalParaForm = { id: 3, nome: "Curral de manejo", tipo: "curral", capacidade: 30, areaHa: 0.5, status: "ativo", observacoes: null };
 
@@ -68,4 +74,54 @@ test("valor da auditoria do local em texto legível", () => {
   assert.equal(valorAuditoriaLocal("capacidade", 1500), "1.500 animais");
   assert.equal(valorAuditoriaLocal("capacidade", null), "—");
   assert.equal(valorAuditoriaLocal("nome", "Pasto 2"), "Pasto 2");
+});
+
+const TIPOS = [
+  { valor: "pasto", rotulo: "Pasto" },
+  { valor: "curral", rotulo: "Curral" },
+  { valor: "deposito", rotulo: "Galpão/depósito" },
+];
+
+function local(p: Partial<LocalDaLista>): LocalDaLista {
+  return {
+    id: 1, nome: "Pasto 1", tipo: "pasto", tipoRotulo: "Pasto", recebeAnimal: true, capacidade: 30, areaHa: 12.5, status: "ativo",
+    observacoes: null, animais: 20, lotes: [], acimaDaCapacidade: false, ...p,
+  };
+}
+
+const LOCAIS = [
+  local({ id: 1 }),
+  local({ id: 2, nome: "Pasto 2", areaHa: 8, capacidade: 10, animais: 12, acimaDaCapacidade: true }),
+  local({ id: 3, nome: "Curral", tipo: "curral", areaHa: null, capacidade: null, animais: 0 }),
+  local({ id: 4, nome: "Galpão", tipo: "deposito", recebeAnimal: false, capacidade: null, areaHa: 0.3, animais: 0 }),
+  local({ id: 5, nome: "Pasto velho", status: "inativo", areaHa: 50, capacidade: 100, animais: 0 }),
+];
+
+test("lerTipoLocal e hrefLocais: lista fechada de tipos", () => {
+  const tipos = TIPOS.map((t) => t.valor);
+  assert.equal(lerTipoLocal("curral", tipos), "curral");
+  assert.equal(lerTipoLocal(["pasto", "x"], tipos), "pasto");
+  assert.equal(lerTipoLocal("<b>", tipos), null);
+  assert.equal(lerTipoLocal(undefined, tipos), null);
+  assert.equal(hrefLocais(null), "/locais");
+  assert.equal(hrefLocais("pasto"), "/locais?tipo=pasto");
+});
+
+test("abasLocais: Todos + tipos com local, na ordem da API", () => {
+  assert.deepEqual(
+    abasLocais(LOCAIS, TIPOS, null).map((a) => [a.valor, a.n]),
+    [["", 5], ["pasto", 3], ["curral", 1], ["deposito", 1]],
+  );
+  assert.deepEqual(
+    abasLocais([local({})], TIPOS, "curral").map((a) => [a.valor, a.n]),
+    [["", 1], ["pasto", 1], ["curral", 0]],
+    "o tipo escolhido fica mesmo sem local",
+  );
+});
+
+test("resumoLocais: só os ativos; capacidade só de quem recebe animal e tem capacidade", () => {
+  assert.deepEqual(resumoLocais(LOCAIS), { ativos: 4, areaHa: 20.8, semArea: 1, animais: 32, capacidade: 40, acima: 1 });
+  assert.equal(resumoLocais([local({ capacidade: null })]).capacidade, null);
+  assert.equal(areaTexto(20.8), "20,8 ha");
+  assert.equal(areaTexto(null), "—");
 });

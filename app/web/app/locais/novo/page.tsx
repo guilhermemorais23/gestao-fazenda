@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { buscarLocais, exigirAdministrador } from "../../../lib/api.ts";
 import FormLocal from "../../../components/locais/FormLocal";
+import CabecalhoForm from "../../../components/visual/CabecalhoForm";
 
 export const metadata: Metadata = { title: "Novo local — Fazenda Horizonte" };
 
@@ -12,16 +12,13 @@ export default async function NovoLocal() {
   await connection();
   const lista = await buscarLocais();
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href="/locais" className="link-acao">
-          ← Voltar para a lista
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>Novo local</h1>
-        <p className="texto-suave">O local nasce ativo. Capacidade e área são opcionais.</p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Locais", href: "/locais" }, { rotulo: "Novo local" }]}
+        voltar={{ href: "/locais", rotulo: "Voltar para a lista" }}
+        titulo="Novo local"
+        subtitulo="O local nasce ativo. Capacidade e área são opcionais."
+      />
       {lista ? (
         <FormLocal modo="criar" tipos={lista.tipos} status={lista.status} local={null} />
       ) : (
