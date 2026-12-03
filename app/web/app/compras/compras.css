@@ -1,0 +1,247 @@
+/* ---------- Compras e fornecedores no visual novo (Parte 12) ----------
+   Só /compras e /compras/fornecedores/*. Classes cmp-*. Reaproveita do globals.css os cards
+   (.vg-card), as abas (.aba-especie), a busca (.busca-v3), a tabela em cartão e a paginação;
+   na ficha do fornecedor, o cabeçalho, os cards e os painéis da ficha do animal (fa-). */
+
+.cmp-lista .cabecalho {
+  gap: 4px;
+}
+
+.cmp-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@container conteudo (min-width: 760px) {
+  .cmp-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cmp-abas .aba-especie {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cmp-abas .aba-especie[aria-current="page"] {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: var(--superficie);
+}
+
+.cmp-abas .aba-especie-num {
+  opacity: 0.8;
+}
+
+.cmp-barra {
+  display: grid;
+  gap: 12px;
+}
+
+/* Tabela */
+.cmp-tabela .col-numero {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cmp-tabela .col-centro {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cmp-tabela .acoes-linha {
+  justify-content: center;
+}
+
+.cmp-data {
+  font-family: var(--fonte-dado);
+  white-space: nowrap;
+}
+
+.cmp-descricao {
+  font-weight: 700;
+  color: var(--texto);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.cmp-descricao:hover {
+  color: var(--destaque);
+  text-decoration: underline;
+}
+
+.cmp-sub {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--texto-suave);
+  overflow-wrap: anywhere;
+}
+
+.cmp-tipo {
+  white-space: nowrap;
+}
+
+.cmp-tipo-animais {
+  background: #e4ecf8;
+  color: #3b5f9e;
+}
+
+.cmp-tipo-estoque {
+  background: #fbefc9;
+  color: #6f5000;
+}
+
+.cmp-cartoes .cartao-topo {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+
+/* 7 colunas: entre 900 e 1019 px de conteúdo continuam os cartões (sem rolar para o lado). */
+@container conteudo (min-width: 900px) and (max-width: 1019px) {
+  .cmp-lista .cmp-tabela {
+    display: none;
+  }
+
+  .cmp-lista .cmp-cartoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Painel de fornecedores */
+.cmp-painel-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.cmp-painel-topo h2,
+.cmp-painel-resumo {
+  margin: 0;
+}
+
+.cmp-painel-resumo {
+  font-size: 0.85rem;
+}
+
+.cmp-fornecedores {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container painel (min-width: 760px) {
+  .cmp-fornecedores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cmp-fornecedor {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--borda) 60%, var(--superficie));
+}
+
+.cmp-fornecedor-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+.cmp-fornecedor-textos {
+  display: grid;
+  min-width: 0;
+}
+
+.cmp-fornecedor-fim {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.cmp-vazio {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--borda);
+  border-radius: 10px;
+  text-align: center;
+  color: var(--texto-suave);
+}
+
+.cmp-nota {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+}
+
+/* ---------- Ficha do fornecedor ---------- */
+.fa-foto.cmp-ficha-icone {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+@container conteudo (min-width: 760px) {
+  .fa-foto.cmp-ficha-icone {
+    width: 104px;
+    height: 104px;
+  }
+}
+
+.cmp-cards-ficha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@container conteudo (min-width: 760px) {
+  .cmp-cards-ficha {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cmp-itens {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cmp-itens li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--borda) 60%, var(--superficie));
+  font-size: 0.9rem;
+}
+
+.cmp-itens li:last-child {
+  border-bottom: 0;
+}
+
+.cmp-itens .cmp-data {
+  color: var(--texto-suave);
+  margin-right: 6px;
+}
