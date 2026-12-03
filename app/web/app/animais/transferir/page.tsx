@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { buscarLocais, buscarLotes, buscarTodosAnimais } from "../../../lib/api.ts";
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import { hojeLocal } from "../../../lib/formato.ts";
@@ -8,6 +7,8 @@ import { hrefLoteAba } from "../../../lib/listaLotes.ts";
 import { lerCodigos, textoIgnorados } from "../../../lib/transferencia.ts";
 import FormTransferencia from "../../../components/animais/FormTransferencia";
 import type { AnimalParaTransferir, LocalDestino, LoteDestino } from "../../../components/animais/FormTransferencia";
+import CabecalhoForm from "../../../components/visual/CabecalhoForm";
+import type { ItemTrilha } from "../../../components/visual/Trilha";
 
 export const metadata: Metadata = { title: "Transferir animais — Fazenda Horizonte" };
 
@@ -27,6 +28,12 @@ export default async function Transferir({ searchParams }: { searchParams: Promi
       : codigos.length === 1
         ? { href: `/animais/${encodeURIComponent(codigos[0])}`, rotulo: "Voltar para a ficha" }
         : { href: "/animais", rotulo: "Voltar para a lista" };
+  const trilha: ItemTrilha[] =
+    loteOrigem !== null
+      ? [{ rotulo: "Lotes", href: "/lotes" }, { rotulo: "Lote", href: voltar.href }, { rotulo: "Transferir animais" }]
+      : codigos.length === 1
+        ? [{ rotulo: "Animais", href: "/animais" }, { rotulo: codigos[0], href: voltar.href }, { rotulo: "Transferir" }]
+        : [{ rotulo: "Animais", href: "/animais" }, { rotulo: "Transferir animais" }];
 
   const animais: AnimalParaTransferir[] = codigos.map((codigo) => {
     const a = todos?.itens.find((x) => x.codigo === codigo);
@@ -40,16 +47,13 @@ export default async function Transferir({ searchParams }: { searchParams: Promi
     .map((l) => ({ id: l.id, nome: l.nome, animais: l.animais, capacidade: l.capacidade }));
 
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href={voltar.href} className="link-acao">
-          ← {voltar.rotulo}
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>Transferir {codigos.length === 1 ? codigos[0] : codigos.length > 1 ? `${codigos.length} animais` : "animais"}</h1>
-        <p className="texto-suave">Muda o lote e/ou o local e guarda no histórico de cada animal. Se um animal não puder ir, nada é gravado.</p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={trilha}
+        voltar={voltar}
+        titulo={`Transferir ${codigos.length === 1 ? codigos[0] : codigos.length > 1 ? `${codigos.length} animais` : "animais"}`}
+        subtitulo="Muda o lote e/ou o local e guarda no histórico de cada animal. Se um animal não puder ir, nada é gravado."
+      />
 
       {avisoIgnorados ? (
         <p className="aviso aviso-suave" role="status">

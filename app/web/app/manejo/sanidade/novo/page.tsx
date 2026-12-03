@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { buscarOpcoesManejo } from "../../../../lib/api.ts";
 import type { ParametrosUrl } from "../../../../lib/filtros.ts";
 import { alvoDaUrl } from "../../../../lib/manejo.ts";
 import FormManejo from "../../../../components/manejo/FormManejo";
+import CabecalhoForm from "../../../../components/visual/CabecalhoForm";
 
 export const metadata: Metadata = { title: "Registrar manejo — Fazenda Horizonte" };
 
@@ -12,17 +12,15 @@ export default async function NovoManejo({ searchParams }: { searchParams: Promi
   const alvo = alvoDaUrl(await searchParams);
   const opcoes = await buscarOpcoesManejo();
   const voltar = alvo.animalCodigo ? `/animais/${encodeURIComponent(alvo.animalCodigo)}?aba=manejo` : alvo.loteId ? `/lotes/${alvo.loteId}` : "/manejo/sanidade";
+  const rotuloVoltar = alvo.animalCodigo ? "Voltar para a ficha" : alvo.loteId ? "Voltar para o lote" : "Voltar para a sanidade";
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href={voltar} className="link-acao">
-          ← Voltar
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>Registrar manejo</h1>
-        <p className="texto-suave">Vacina, vermífugo, tratamento, exame ou consulta de um animal ou de um lote inteiro.</p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Manejo", href: "/manejo" }, { rotulo: "Sanidade", href: "/manejo/sanidade" }, { rotulo: "Registrar manejo" }]}
+        voltar={{ href: voltar, rotulo: rotuloVoltar }}
+        titulo="Registrar manejo"
+        subtitulo="Vacina, vermífugo, tratamento, exame ou consulta de um animal ou de um lote inteiro."
+      />
       {opcoes === null ? (
         <p className="aviso aviso-erro" role="alert">
           Não foi possível carregar os dados da demo. A API está ligada?

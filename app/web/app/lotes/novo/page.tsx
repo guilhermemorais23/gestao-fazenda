@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { buscarOpcoesLotes, exigirAdministrador } from "../../../lib/api.ts";
 import { hojeLocal } from "../../../lib/formato.ts";
 import FormLote from "../../../components/lotes/FormLote";
+import CabecalhoForm from "../../../components/visual/CabecalhoForm";
 
 export const metadata: Metadata = { title: "Novo lote — Fazenda Horizonte" };
 
@@ -15,16 +15,13 @@ export default async function NovoLote() {
   await connection();
   const opcoes = await buscarOpcoesLotes();
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href="/lotes" className="link-acao">
-          ← Voltar para a lista
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>Novo lote</h1>
-        <p className="texto-suave">O lote nasce ativo e vazio. Os animais entram pela transferência (na ficha do animal ou no detalhe de outro lote).</p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Lotes", href: "/lotes" }, { rotulo: "Novo lote" }]}
+        voltar={{ href: "/lotes", rotulo: "Voltar para a lista" }}
+        titulo="Novo lote"
+        subtitulo="O lote nasce ativo e vazio. Os animais entram pela transferência (na ficha do animal ou no detalhe de outro lote)."
+      />
       {opcoes ? (
         <FormLote modo="criar" opcoes={opcoes} lote={null} animaisAtivos={0} hoje={hojeLocal()} />
       ) : (

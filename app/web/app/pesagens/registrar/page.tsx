@@ -7,6 +7,7 @@ import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import { lerAnimalDaUrl, pesagensValidas } from "../../../lib/pesagens.ts";
 import type { AnimalDaLista, Especie } from "../../../lib/tipos.ts";
 import FormPesagem from "../../../components/pesagens/FormPesagem";
+import CabecalhoForm from "../../../components/visual/CabecalhoForm";
 
 export const metadata: Metadata = { title: "Registrar pesagem — Fazenda Horizonte" };
 
@@ -97,15 +98,8 @@ export default async function RegistrarPesagem({ searchParams }: { searchParams:
 
 function Pagina({ voltar, titulo, children }: { voltar: { href: string; rotulo: string }; titulo: string; children: ReactNode }) {
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href={voltar.href} className="link-acao">
-          ← {voltar.rotulo}
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>{titulo}</h1>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm trilha={[{ rotulo: "Pesagens", href: "/pesagens" }, { rotulo: "Registrar pesagem" }]} voltar={voltar} titulo={titulo} />
       {children}
     </div>
   );

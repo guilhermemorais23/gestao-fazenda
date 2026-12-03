@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { buscarOpcoesAnimais, exigirAdministrador } from "../../../lib/api.ts";
 import { hojeLocal } from "../../../lib/formato.ts";
 import ImportarAnimais from "../../../components/animais/ImportarAnimais";
+import CabecalhoForm from "../../../components/visual/CabecalhoForm";
 
 export const metadata: Metadata = { title: "Importar animais — Fazenda Horizonte" };
 
@@ -15,22 +16,21 @@ export default async function Importar() {
   await connection();
   const opcoes = await buscarOpcoesAnimais();
   return (
-    <div className="pagina pagina-form pagina-importar">
-      <p>
-        <Link href="/animais" className="link-acao">
-          ← Voltar para a lista
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>Importar animais</h1>
-        <p className="texto-suave">
-          Cadastre vários animais de uma vez com um arquivo CSV. Vale para nascimento, transferência ou outro; compra entra pela{" "}
-          <Link href="/animais/entrada" className="link-acao">
-            Nova entrada
-          </Link>
-          , que lança a despesa no financeiro.
-        </p>
-      </header>
+    <div className="pagina pagina-form pagina-importar vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Animais", href: "/animais" }, { rotulo: "Importar animais" }]}
+        voltar={{ href: "/animais", rotulo: "Voltar para a lista" }}
+        titulo="Importar animais"
+        subtitulo={
+          <>
+            Cadastre vários animais de uma vez com um arquivo CSV. Vale para nascimento, transferência ou outro; compra entra pela{" "}
+            <Link href="/animais/entrada" className="link-acao">
+              Nova entrada
+            </Link>
+            , que lança a despesa no financeiro.
+          </>
+        }
+      />
       {opcoes ? (
         <ImportarAnimais opcoes={opcoes} hoje={hojeLocal()} />
       ) : (
