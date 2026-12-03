@@ -1,0 +1,166 @@
+/* ---------- Equipe no visual novo (Parte 12) ----------
+   Só /equipe e /equipe/[id]. Tudo com prefixo eqp- (sem estilizar classe genérica).
+   Reaproveita do globals.css os cards (.vg-card), as abas (.aba-especie), a busca (.busca-v3),
+   a tabela em cartão (.tabela-animais-v3), a paginação e os painéis (.vg-painel); da ficha do
+   animal (ficha.css), o cabeçalho (fa-topo). */
+
+/* Três cards: no desktop ficam em 3 colunas (a grade padrão tem 4). */
+@container conteudo (min-width: 1000px) {
+  .eqp-resumo {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Abas Ativos/Inativos/Todos (links): a ativa em verde. */
+.eqp-abas .aba-especie {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.eqp-abas .aba-especie[aria-current="page"] {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: var(--superficie);
+}
+
+.eqp-abas .aba-especie-num {
+  opacity: 0.8;
+}
+
+.eqp-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  min-width: 0;
+}
+
+.eqp-busca {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.eqp-busca input {
+  min-height: 44px;
+}
+
+/* Nome com avatar de iniciais */
+.eqp-nome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.eqp-avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+  font-family: var(--fonte-titulo);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.eqp-avatar-grande {
+  width: 72px;
+  height: 72px;
+  font-size: 1.6rem;
+  box-shadow: var(--sombra-card);
+}
+
+@container conteudo (min-width: 760px) {
+  .eqp-avatar-grande {
+    width: 96px;
+    height: 96px;
+    font-size: 2rem;
+  }
+}
+
+.eqp-nome-textos {
+  display: grid;
+  min-width: 0;
+}
+
+.eqp-nome-link {
+  font-weight: 700;
+  color: var(--texto);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.eqp-nome-link:hover {
+  color: var(--destaque);
+  text-decoration: underline;
+}
+
+.eqp-nome-sub {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--texto-suave);
+  overflow-wrap: anywhere;
+}
+
+/* Tabela */
+.eqp-tabela .col-numero {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.eqp-tabela .col-centro {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.eqp-tabela .acoes-linha {
+  justify-content: center;
+}
+
+.eqp-tabela tr[data-cancelado] .eqp-nome-link,
+.eqp-cartoes [data-cancelado] .eqp-nome-link {
+  color: var(--texto-suave);
+}
+
+/* Cartões (celular e tablet) */
+.eqp-cartoes .cartao-topo {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.eqp-cartoes .eqp-nome {
+  flex: 1 1 auto;
+}
+
+.eqp-nota {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+/* ---------- Ficha ---------- */
+.eqp-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+@container conteudo (min-width: 1000px) {
+  .eqp-grade {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.eqp-sem-margem {
+  margin: 0;
+}
+
+.eqp-tabela-ponto {
+  min-width: 0;
+}
