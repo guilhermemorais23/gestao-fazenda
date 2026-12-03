@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { buscarOpcoesVendas } from "../../../lib/api.ts";
 import { lerCodigosVenda } from "../../../lib/financeiro.ts";
 import type { ParametrosUrl } from "../../../lib/filtros.ts";
 import FormVenda from "../../../components/financeiro/FormVenda";
+import CabecalhoForm from "../../../components/visual/CabecalhoForm";
 
 export const metadata: Metadata = { title: "Registrar venda — Fazenda Horizonte" };
 
@@ -12,16 +12,13 @@ export default async function NovaVenda({ searchParams }: { searchParams: Promis
   const { animais } = await searchParams;
   const opcoes = await buscarOpcoesVendas();
   return (
-    <div className="pagina pagina-form">
-      <p>
-        <Link href="/vendas" className="link-acao">
-          ← Voltar para as vendas
-        </Link>
-      </p>
-      <header className="cabecalho">
-        <h1>Registrar venda</h1>
-        <p className="texto-suave">Um ou vários animais. Tudo ou nada: se um animal não puder ser vendido, nada é gravado.</p>
-      </header>
+    <div className="pagina pagina-form vn-form">
+      <CabecalhoForm
+        trilha={[{ rotulo: "Vendas", href: "/vendas" }, { rotulo: "Registrar venda" }]}
+        voltar={{ href: "/vendas", rotulo: "Voltar para as vendas" }}
+        titulo="Registrar venda"
+        subtitulo="Um ou vários animais. Tudo ou nada: se um animal não puder ser vendido, nada é gravado."
+      />
       {opcoes === null ? (
         <p className="aviso aviso-erro" role="alert">
           Não foi possível carregar os dados da demo. A API está ligada?

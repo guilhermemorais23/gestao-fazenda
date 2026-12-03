@@ -1,0 +1,155 @@
+/* ---------- Vendas no visual novo (Parte 12) ----------
+   Só /vendas, /vendas/[id] e /vendas/nova. Classes ven-*. Reaproveita do globals.css os cards
+   (.vg-card), as abas (.aba-especie), a busca (.busca-v3), a tabela em cartão (.tabela-animais-v3)
+   e a paginação; e da ficha do animal (ficha.css) o cabeçalho, os cards e os dados (fa-). */
+
+.ven-lista .cabecalho {
+  gap: 4px;
+}
+
+/* Três cards: 1 coluna no celular, 3 a partir de 760 px. */
+.ven-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@container conteudo (min-width: 760px) {
+  .ven-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Abas de recebimento (links): a ativa em verde. */
+.ven-abas .aba-especie {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ven-abas .aba-especie[aria-current="page"] {
+  background: var(--destaque);
+  border-color: var(--destaque);
+  color: var(--superficie);
+}
+
+.ven-abas .aba-especie-num {
+  opacity: 0.8;
+}
+
+.ven-barra {
+  display: grid;
+  gap: 12px;
+}
+
+/* Tabela */
+.ven-tabela .col-numero {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ven-tabela .col-centro {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ven-tabela .acoes-linha {
+  justify-content: center;
+}
+
+.ven-data {
+  font-family: var(--fonte-dado);
+  white-space: nowrap;
+}
+
+.ven-animais {
+  font-weight: 700;
+  color: var(--texto);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.ven-animais:hover {
+  color: var(--destaque);
+  text-decoration: underline;
+}
+
+.ven-cartoes .cartao-topo {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+
+/* A tabela de 8 colunas precisa de ~1000 px: entre 900 e 1019 px continuam os cartões. */
+@container conteudo (min-width: 900px) and (max-width: 1019px) {
+  .ven-lista .ven-tabela {
+    display: none;
+  }
+
+  .ven-lista .ven-cartoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ven-nota {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+/* ---------- Ficha ---------- */
+.fa-foto.ven-ficha-icone {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  background: var(--destaque-fundo);
+  color: var(--destaque);
+}
+
+@container conteudo (min-width: 760px) {
+  .fa-foto.ven-ficha-icone {
+    width: 104px;
+    height: 104px;
+  }
+}
+
+.ven-ficha .fa-cards .vg-card {
+  min-height: 84px;
+}
+
+.ven-paineis {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@container conteudo (min-width: 900px) {
+  .ven-paineis {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+
+.ven-paineis > * {
+  min-width: 0;
+}
+
+.ven-lancamentos {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ven-lancamentos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.ven-tabela-animais .col-numero {
+  text-align: right;
+  white-space: nowrap;
+}
