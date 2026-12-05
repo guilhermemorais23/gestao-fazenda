@@ -60,3 +60,32 @@ export function lerCriado(status: number, json: unknown): { id: number } | { err
   if (typeof c.erro === "string") return { erro: c.erro };
   return { erro: "Não foi possível criar agora. Tente de novo." };
 }
+
+// ---------- Botão "+" ao lado do campo (v1.1.1) ----------
+
+/** Telas de cadastro para onde o "+" leva. */
+export const CADASTRO_NOVO = {
+  local: { href: "/locais/novo", rotulo: "Cadastrar novo local" },
+  lote: { href: "/lotes/novo", rotulo: "Cadastrar novo lote" },
+  produto: { href: "/estoque/produtos/novo", rotulo: "Cadastrar novo produto" },
+} as const;
+export type TipoNovo = keyof typeof CADASTRO_NOVO;
+
+/** Link do "+" com a volta para a tela em que a pessoa estava. */
+export function hrefNovo(tipo: TipoNovo, voltar: string): string {
+  const v = destinoSeguro(voltar);
+  return v ? `${CADASTRO_NOVO[tipo].href}?voltar=${encodeURIComponent(v)}` : CADASTRO_NOVO[tipo].href;
+}
+
+/** ?voltar= só aceita caminho deste site ("/..."), nunca outro endereço ("//x", "/\x", "https:"). */
+export function destinoSeguro(v: string | null | undefined): string | null {
+  if (typeof v !== "string" || v.length > 300) return null;
+  if (!v.startsWith("/") || v.startsWith("//") || v.startsWith("/\\")) return null;
+  if (/[\u0000-\u001f\u007f]/.test(v)) return null;
+  return v;
+}
+
+/** Depois de cadastrar pelo "+": o endereço seguro de volta (?voltar=), ou null. */
+export function voltarDoCadastro(busca: string): string | null {
+  return destinoSeguro(new URLSearchParams(busca).get("voltar"));
+}

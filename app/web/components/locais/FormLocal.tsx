@@ -10,6 +10,8 @@ import { CAMPOS_FORM_LOCAL, LIMITES_LOCAL, corpoDoLocal, valoresIniciaisLocal } 
 import type { CampoLocal, LocalParaForm, ValoresLocal } from "../../lib/locais.ts";
 import type { ListaLocais } from "../../lib/tipos.ts";
 import { AcoesForm, Campo, ResumoErros, useEnvio } from "../form/Campos";
+import { voltarDoCadastro } from "../../lib/novoItem.ts";
+import { comCriado } from "../../lib/rascunho.ts";
 
 type Props = {
   modo: "criar" | "editar";
@@ -55,6 +57,12 @@ export default function FormLocal({ modo, tipos, status, local }: Props) {
       ? await enviarJson("/api/locais", "POST", corpoDoLocal(valores, "criar"))
       : await enviarJson(`/api/locais/${encodeURIComponent(String(local?.id ?? ""))}`, "PUT", corpoDoLocal(valores, "editar"));
     if (r.tipo === "ok") {
+      // v1.1.1: veio pelo "+" de outro formulário: volta para ele.
+      const volta = criar ? voltarDoCadastro(window.location.search) : null;
+      if (volta) {
+        router.push(comCriado(volta, typeof r.json.id === "number" ? r.json.id : null));
+        return;
+      }
       router.push(`/locais?salvo=${criar ? "criado" : "editado"}`);
       return;
     }

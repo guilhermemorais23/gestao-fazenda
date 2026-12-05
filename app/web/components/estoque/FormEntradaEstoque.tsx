@@ -22,6 +22,7 @@ import {
 import type { ModoCusto, ValoresEntradaEstoque } from "../../lib/estoque.ts";
 import type { OpcoesEstoque } from "../../lib/tipos.ts";
 import { AcoesForm, Campo, ResumoErros, useEnvio } from "../form/Campos";
+import { useRascunho } from "../form/useRascunho";
 
 type Props = { opcoes: OpcoesEstoque; produtoInicial: number | null };
 
@@ -51,6 +52,7 @@ export default function FormEntradaEstoque({ opcoes, produtoInicial }: Props) {
     responsavel: "",
     observacao: "",
   });
+  useRascunho(valores, setValores);
   const envio = useEnvio();
   const { erroDe, ligar, enviando } = envio;
 
@@ -113,6 +115,7 @@ export default function FormEntradaEstoque({ opcoes, produtoInicial }: Props) {
         <legend>Compra</legend>
         <div className="grade-form">
           <Campo
+            novo="produto"
             campo="produtoId"
             rotulo="Produto"
             obrigatorio

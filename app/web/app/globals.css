@@ -5181,3 +5181,43 @@ a.paginacao-item:hover {
   color: var(--negativo);
   font-size: 0.88rem;
 }
+
+/* v1.1.1: "+" ao lado do campo (local, lote, produto) que leva à tela de cadastro. */
+.campo-com-novo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+.campo-com-novo > select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.campo-com-novo > .nova-categoria {
+  flex-basis: 100%;
+  order: 2;
+}
+.botao-novo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--destaque);
+  border-radius: var(--raio);
+  color: var(--destaque);
+  background: var(--superficie, #fff);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+}
+.botao-novo:hover {
+  background: var(--destaque);
+  color: #fff;
+}
+.botao-novo:focus-visible {
+  outline: 3px solid var(--folha, #8cc084);
+  outline-offset: 2px;
+}

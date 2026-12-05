@@ -13,6 +13,8 @@ import SelectCategoria from "../form/SelectCategoria";
 import { juntarCategorias } from "../../lib/categorias.ts";
 
 import { AcoesForm, Campo, Leitura, ResumoErros, useEnvio } from "../form/Campos";
+import { voltarDoCadastro } from "../../lib/novoItem.ts";
+import { comCriado } from "../../lib/rascunho.ts";
 
 type Props = {
   modo: "criar" | "editar";
@@ -68,6 +70,12 @@ export default function FormProduto({ modo, opcoes, produto }: Props) {
       ? await enviarJson("/api/estoque/produtos", "POST", corpo)
       : await enviarJson(`/api/estoque/produtos/${encodeURIComponent(String(produto?.id ?? ""))}`, "PUT", corpo);
     if (r.tipo === "ok") {
+      // v1.1.1: veio pelo "+" de outro formulário: volta para ele.
+      const volta = criar ? voltarDoCadastro(window.location.search) : null;
+      if (volta) {
+        router.push(comCriado(volta, typeof r.json.id === "number" ? r.json.id : null));
+        return;
+      }
       const id = typeof r.json.id === "number" ? r.json.id : produto?.id;
       router.push(id ? `${hrefProduto(id)}?salvo=${criar ? "criado" : "editado"}` : "/estoque");
       return;

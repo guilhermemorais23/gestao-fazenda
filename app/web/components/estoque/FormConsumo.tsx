@@ -22,6 +22,7 @@ import {
 import type { ValoresConsumo } from "../../lib/estoque.ts";
 import type { OpcoesEstoque } from "../../lib/tipos.ts";
 import { AcoesForm, Campo, ResumoErros, useEnvio } from "../form/Campos";
+import { useRascunho } from "../form/useRascunho";
 
 type Props = { opcoes: OpcoesEstoque; produtoInicial: number | null; loteInicial: number | null };
 
@@ -46,6 +47,7 @@ export default function FormConsumo({ opcoes, produtoInicial, loteInicial }: Pro
     responsavel: "",
     observacao: "",
   });
+  useRascunho(valores, setValores);
   const envio = useEnvio();
   const { erroDe, ligar, enviando } = envio;
 
@@ -96,6 +98,7 @@ export default function FormConsumo({ opcoes, produtoInicial, loteInicial }: Pro
         <legend>Fornecimento</legend>
         <div className="grade-form">
           <Campo
+            novo="produto"
             campo="produtoId"
             rotulo="Produto"
             obrigatorio
@@ -112,6 +115,7 @@ export default function FormConsumo({ opcoes, produtoInicial, loteInicial }: Pro
             </select>
           </Campo>
           <Campo
+            novo="lote"
             campo="loteId"
             rotulo="Lote que recebeu"
             obrigatorio

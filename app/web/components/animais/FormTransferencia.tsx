@@ -18,6 +18,7 @@ import {
 import type { ValoresTransferencia } from "../../lib/transferencia.ts";
 import type { Especie, StatusAnimal } from "../../lib/tipos.ts";
 import { AcoesForm, Campo, ResumoErros, idCampo, useEnvio } from "../form/Campos";
+import { useRascunho } from "../form/useRascunho";
 
 export type AnimalParaTransferir = {
   codigo: string;
@@ -52,6 +53,7 @@ type Resultado = { n: number; aviso: string | null; destino: string; loteId: num
 export default function FormTransferencia({ animais, lotes, locais, hoje, voltar }: Props) {
   const [lista, setLista] = useState<AnimalParaTransferir[]>(animais);
   const [valores, setValores] = useState<ValoresTransferencia>({ lote: "", local: "", data: hoje, motivo: "" });
+  useRascunho(valores, setValores, "valores", { loteDestinoId: "lote", localDestinoId: "local" });
   const [porAnimal, setPorAnimal] = useState<Record<string, string>>({});
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const envio = useEnvio();
@@ -187,7 +189,7 @@ export default function FormTransferencia({ animais, lotes, locais, hoje, voltar
       <fieldset className="grupo-form">
         <legend>Destino</legend>
         <div className="grade-form">
-          <Campo campo="loteDestinoId" rotulo="Lote de destino" erro={erroDe("loteDestinoId")} dica="O animal vai para o local do lote, a não ser que você escolha outro.">
+          <Campo novo="lote" campo="loteDestinoId" rotulo="Lote de destino" erro={erroDe("loteDestinoId")} dica="O animal vai para o local do lote, a não ser que você escolha outro.">
             <select {...ligar("loteDestinoId", true)} value={valores.lote} onChange={(e) => mudar("lote", e.target.value)}>
               <option value="">Continuar no lote atual</option>
               <option value="sem">Sem lote (sair do lote)</option>
@@ -200,7 +202,7 @@ export default function FormTransferencia({ animais, lotes, locais, hoje, voltar
               ))}
             </select>
           </Campo>
-          <Campo campo="localDestinoId" rotulo="Local de destino" erro={erroDe("localDestinoId")} dica="Ocupação atual ao lado do nome. Passar da capacidade só avisa.">
+          <Campo novo="local" campo="localDestinoId" rotulo="Local de destino" erro={erroDe("localDestinoId")} dica="Ocupação atual ao lado do nome. Passar da capacidade só avisa.">
             <select {...ligar("localDestinoId", true)} value={valores.local} onChange={(e) => mudar("local", e.target.value)}>
               <option value="">{textoLocalPadrao}</option>
               {locais.map((l) => (
