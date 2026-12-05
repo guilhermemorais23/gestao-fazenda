@@ -187,7 +187,7 @@ export default function FormTransferencia({ animais, lotes, locais, hoje, voltar
       <fieldset className="grupo-form">
         <legend>Destino</legend>
         <div className="grade-form">
-          <Campo campo="loteDestinoId" rotulo="Lote de destino" erro={erroDe("loteDestinoId")} dica="O animal vai para o local do lote, a não ser que você escolha outro.">
+          <Campo novo="lote" campo="loteDestinoId" rotulo="Lote de destino" erro={erroDe("loteDestinoId")} dica="O animal vai para o local do lote, a não ser que você escolha outro.">
             <select {...ligar("loteDestinoId", true)} value={valores.lote} onChange={(e) => mudar("lote", e.target.value)}>
               <option value="">Continuar no lote atual</option>
               <option value="sem">Sem lote (sair do lote)</option>
@@ -200,7 +200,7 @@ export default function FormTransferencia({ animais, lotes, locais, hoje, voltar
               ))}
             </select>
           </Campo>
-          <Campo campo="localDestinoId" rotulo="Local de destino" erro={erroDe("localDestinoId")} dica="Ocupação atual ao lado do nome. Passar da capacidade só avisa.">
+          <Campo novo="local" campo="localDestinoId" rotulo="Local de destino" erro={erroDe("localDestinoId")} dica="Ocupação atual ao lado do nome. Passar da capacidade só avisa.">
             <select {...ligar("localDestinoId", true)} value={valores.local} onChange={(e) => mudar("local", e.target.value)}>
               <option value="">{textoLocalPadrao}</option>
               {locais.map((l) => (

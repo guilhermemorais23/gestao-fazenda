@@ -19,6 +19,7 @@ import {
 import type { CampoLote, LoteParaForm, ValoresLote } from "../../lib/lotes.ts";
 import type { OpcoesLotes } from "../../lib/tipos.ts";
 import { AcoesForm, Campo, Leitura, ResumoErros, useEnvio } from "../form/Campos";
+import { voltarDoCadastro } from "../../lib/novoItem.ts";
 
 type Props = {
   modo: "criar" | "editar";
@@ -76,6 +77,12 @@ export default function FormLote({ modo, opcoes, lote, animaisAtivos, hoje }: Pr
       ? await enviarJson("/api/lotes", "POST", corpoDoLoteNovo(valores))
       : await enviarJson(`/api/lotes/${encodeURIComponent(String(lote?.id ?? ""))}`, "PUT", corpoDaEdicaoLote(valores, lote!));
     if (r.tipo === "ok") {
+      // v1.1.1: veio pelo "+" de outro formulário: volta para ele.
+      const volta = criar ? voltarDoCadastro(window.location.search) : null;
+      if (volta) {
+        router.push(volta);
+        return;
+      }
       const id = typeof r.json.id === "number" ? r.json.id : lote?.id;
       const movidos = typeof r.json.movimentacoes === "number" && r.json.movimentacoes > 0 ? `&movidos=${r.json.movimentacoes}` : "";
       // O botão continua desligado até o detalhe abrir; lá aparece o resultado e a capacidade (D3).
@@ -140,6 +147,7 @@ export default function FormLote({ modo, opcoes, lote, animaisAtivos, hoje }: Pr
         <legend>Local</legend>
         <div className="grade-form">
           <Campo
+            novo="local"
             campo="localId"
             rotulo="Local"
             obrigatorio

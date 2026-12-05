@@ -7,6 +7,8 @@ import { useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { ErroDeCampo } from "../../lib/animais.ts";
+import BotaoNovo from "./BotaoNovo";
+import type { TipoNovo } from "../../lib/novoItem.ts";
 
 export const idCampo = (campo: string) => `campo-${campo}`;
 export const idErro = (campo: string) => `erro-${campo}`;
@@ -20,16 +22,25 @@ type PropsCampo = {
   dica?: string;
   rotuloOculto?: boolean;
   children: ReactNode;
+  /** v1.1.1: "+" ao lado do campo, que leva à tela de cadastro (local, lote ou produto). */
+  novo?: TipoNovo;
 };
 
-export function Campo({ campo, rotulo, obrigatorio, erro, dica, rotuloOculto, children }: PropsCampo) {
+export function Campo({ campo, rotulo, obrigatorio, erro, dica, rotuloOculto, children, novo }: PropsCampo) {
   return (
     <div className="campo" data-erro={erro ? true : undefined}>
       <label htmlFor={idCampo(campo)} className={rotuloOculto ? "sr-only" : undefined}>
         {rotulo}
         {obrigatorio ? <span className="obrigatorio"> *</span> : null}
       </label>
-      {children}
+      {novo ? (
+        <div className="campo-com-novo">
+          {children}
+          <BotaoNovo tipo={novo} />
+        </div>
+      ) : (
+        children
+      )}
       {dica ? (
         <p id={idDica(campo)} className="campo-dica">
           {dica}

@@ -113,6 +113,7 @@ export default function FormEntradaEstoque({ opcoes, produtoInicial }: Props) {
         <legend>Compra</legend>
         <div className="grade-form">
           <Campo
+            novo="produto"
             campo="produtoId"
             rotulo="Produto"
             obrigatorio

@@ -206,7 +206,7 @@ export default function FormLancamento({ opcoes, lancamento, tipoInicial = null 
             ))}
           </div>
           {v.vinculo === "lote" ? (
-            <Campo campo="loteId" rotulo="Lote" erro={erroDe("loteId")} dica="A despesa entra no custo do lote e é dividida pelos animais que estavam nele no dia.">
+            <Campo novo="lote" campo="loteId" rotulo="Lote" erro={erroDe("loteId")} dica="A despesa entra no custo do lote e é dividida pelos animais que estavam nele no dia.">
               <select {...ligar("loteId", true)} value={v.loteId} onChange={(e) => mudar("loteId", e.target.value)}>
                 <option value="">Escolha</option>
                 {opcoes.lotes.map((l) => (

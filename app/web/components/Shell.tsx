@@ -13,6 +13,7 @@ import MenuUsuario from "./shell/MenuUsuario";
 import ChaveModo from "./shell/ChaveModo";
 import FaixaDemo from "./shell/FaixaDemo";
 import PerguntaNome from "./shell/PerguntaNome";
+import { PerfilTela } from "../lib/perfilTela.tsx";
 import "./shell/modo.css";
 
 const ID_MENU = "menu-lateral";
@@ -174,7 +175,9 @@ export default function Shell({ versao, usuario = null, alertasNovos = null, mod
         </header>
         {usuario && modo === "demo" ? <FaixaDemo /> : null}
         {usuario ? <PerguntaNome key={usuario.login} usuario={usuario} modo={modo} /> : null}
-        <main className="conteudo">{children}</main>
+        <PerfilTela.Provider value={usuario?.perfil ?? null}>
+          <main className="conteudo">{children}</main>
+        </PerfilTela.Provider>
       </div>
     </div>
   );

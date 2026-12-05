@@ -337,7 +337,7 @@ export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) 
           )}
           {criar ? (
             <>
-              <Campo campo="localId" rotulo="Local" obrigatorio erro={erroDe("localId")} dica={locais.length ? undefined : "Ainda não há locais: use “+ Novo local”."}>
+              <Campo novo="local" campo="localId" rotulo="Local" obrigatorio erro={erroDe("localId")} dica={locais.length ? undefined : "Ainda não há locais: use “+ Novo local”."}>
                 <SelectComNovo
                   selectProps={{ ...texto("localId"), ...ligar("localId", !locais.length), "aria-required": true }}
                   opcoes={locais.map((l) => ({ valor: String(l.id), rotulo: l.nome }))}
@@ -353,7 +353,7 @@ export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) 
                   }}
                 />
               </Campo>
-              <Campo campo="loteId" rotulo="Lote" erro={erroDe("loteId")} dica={especie ? "Só lotes da espécie escolhida." : "Escolha a espécie primeiro."}>
+              <Campo novo="lote" campo="loteId" rotulo="Lote" erro={erroDe("loteId")} dica={especie ? "Só lotes da espécie escolhida." : "Escolha a espécie primeiro."}>
                 <SelectComNovo
                   selectProps={{ ...texto("loteId"), ...ligar("loteId", true), disabled: !especie }}
                   opcoes={lotes.map((l) => ({ valor: String(l.id), rotulo: l.nome }))}

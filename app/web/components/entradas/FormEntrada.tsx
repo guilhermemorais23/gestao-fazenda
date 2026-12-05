@@ -209,6 +209,7 @@ export default function FormEntrada({ opcoes, hoje }: Props) {
             <input {...texto("raca")} placeholder="Ex.: Nelore" />
           </Campo>
           <Campo
+            novo="local"
             campo="localId"
             rotulo="Local"
             obrigatorio={!lote}
@@ -230,7 +231,7 @@ export default function FormEntrada({ opcoes, hoje }: Props) {
               }}
             />
           </Campo>
-          <Campo campo="loteId" rotulo="Lote" erro={erroDe("loteId")} dica={especie ? "Só lotes da espécie escolhida." : "Escolha a espécie primeiro."}>
+          <Campo novo="lote" campo="loteId" rotulo="Lote" erro={erroDe("loteId")} dica={especie ? "Só lotes da espécie escolhida." : "Escolha a espécie primeiro."}>
             <SelectComNovo
               selectProps={{ ...ligar("loteId", true), value: valores.loteId, disabled: !especie, onChange: (e) => mudar("loteId", e.target.value) }}
               opcoes={lotes.map((l) => ({ valor: String(l.id), rotulo: l.nome }))}

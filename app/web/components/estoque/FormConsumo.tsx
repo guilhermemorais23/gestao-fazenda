@@ -96,6 +96,7 @@ export default function FormConsumo({ opcoes, produtoInicial, loteInicial }: Pro
         <legend>Fornecimento</legend>
         <div className="grade-form">
           <Campo
+            novo="produto"
             campo="produtoId"
             rotulo="Produto"
             obrigatorio
@@ -112,6 +113,7 @@ export default function FormConsumo({ opcoes, produtoInicial, loteInicial }: Pro
             </select>
           </Campo>
           <Campo
+            novo="lote"
             campo="loteId"
             rotulo="Lote que recebeu"
             obrigatorio

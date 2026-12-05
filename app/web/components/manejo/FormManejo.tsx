@@ -137,7 +137,7 @@ export default function FormManejo({ opcoes, alvo, voltar }: Props) {
               />
             </Campo>
           ) : (
-            <Campo campo="loteId" rotulo="Lote" obrigatorio erro={erroDe("loteId")} dica="O custo é dividido pelos animais que estavam no lote no dia.">
+            <Campo novo="lote" campo="loteId" rotulo="Lote" obrigatorio erro={erroDe("loteId")} dica="O custo é dividido pelos animais que estavam no lote no dia.">
               <select {...ligar("loteId", true)} value={v.loteId} onChange={(e) => mudar("loteId", e.target.value)} aria-required="true">
                 <option value="">Escolha</option>
                 {opcoes.lotes.map((l) => (
