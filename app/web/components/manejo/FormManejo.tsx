@@ -10,6 +10,7 @@ import { CAMPOS_FORM_MANEJO, camposDaApiManejo, corpoDoManejo, hrefManejo, valor
 import type { ValoresManejo } from "../../lib/manejo.ts";
 import type { OpcoesManejo } from "../../lib/tipos.ts";
 import { AcoesForm, Campo, ResumoErros, useEnvio } from "../form/Campos";
+import { useRascunho } from "../form/useRascunho";
 
 const ROTULOS: Record<string, string> = {
   tipo: "Tipo",
@@ -32,6 +33,7 @@ type Props = { opcoes: OpcoesManejo; alvo: { animalCodigo: string; loteId: strin
 export default function FormManejo({ opcoes, alvo, voltar }: Props) {
   const router = useRouter();
   const [v, setV] = useState<ValoresManejo>(() => valoresIniciaisManejo(opcoes.hoje, alvo));
+  useRascunho(v, setV);
   const envio = useEnvio();
   const { erroDe, ligar, enviando } = envio;
 

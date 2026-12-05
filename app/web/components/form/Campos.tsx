@@ -36,7 +36,7 @@ export function Campo({ campo, rotulo, obrigatorio, erro, dica, rotuloOculto, ch
       {novo ? (
         <div className="campo-com-novo">
           {children}
-          <BotaoNovo tipo={novo} />
+          <BotaoNovo tipo={novo} campo={campo} />
         </div>
       ) : (
         children

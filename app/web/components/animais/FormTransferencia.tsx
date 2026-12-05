@@ -18,6 +18,7 @@ import {
 import type { ValoresTransferencia } from "../../lib/transferencia.ts";
 import type { Especie, StatusAnimal } from "../../lib/tipos.ts";
 import { AcoesForm, Campo, ResumoErros, idCampo, useEnvio } from "../form/Campos";
+import { useRascunho } from "../form/useRascunho";
 
 export type AnimalParaTransferir = {
   codigo: string;
@@ -52,6 +53,7 @@ type Resultado = { n: number; aviso: string | null; destino: string; loteId: num
 export default function FormTransferencia({ animais, lotes, locais, hoje, voltar }: Props) {
   const [lista, setLista] = useState<AnimalParaTransferir[]>(animais);
   const [valores, setValores] = useState<ValoresTransferencia>({ lote: "", local: "", data: hoje, motivo: "" });
+  useRascunho(valores, setValores, "valores", { loteDestinoId: "lote", localDestinoId: "local" });
   const [porAnimal, setPorAnimal] = useState<Record<string, string>>({});
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const envio = useEnvio();

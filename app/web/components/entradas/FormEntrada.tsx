@@ -29,6 +29,7 @@ import { OBJETIVOS_LOTE, TIPOS_LOCAL_ANIMAL, corpoNovoLocal, corpoNovoLote } fro
 import { juntarCategorias } from "../../lib/categorias.ts";
 
 import { AcoesForm, Campo, ResumoErros, idCampo, useEnvio } from "../form/Campos";
+import { useRascunho } from "../form/useRascunho";
 
 type Props = { opcoes: OpcoesEntradas; hoje: string };
 
@@ -71,6 +72,8 @@ export default function FormEntrada({ opcoes, hoje }: Props) {
     valor: "",
   });
   const [linhas, setLinhas] = useState<LinhaEntrada[]>([novaLinha(1)]);
+  useRascunho(valores, setValores);
+  useRascunho(linhas, setLinhas, "linhas");
   const proxima = useRef(2);
   const [porLinha, setPorLinha] = useState<Record<string, string>>({});
   const envio = useEnvio();

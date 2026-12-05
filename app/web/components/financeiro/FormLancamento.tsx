@@ -14,6 +14,7 @@ import SelectCategoria from "../form/SelectCategoria";
 import { juntarCategorias } from "../../lib/categorias.ts";
 
 import { AcoesForm, Campo, Leitura, ResumoErros, useEnvio } from "../form/Campos";
+import { useRascunho } from "../form/useRascunho";
 
 type Props = { opcoes: OpcoesFinanceiro; lancamento: Lancamento | null; tipoInicial?: string | null };
 
@@ -39,6 +40,7 @@ export default function FormLancamento({ opcoes, lancamento, tipoInicial = null 
   const editar = lancamento !== null;
   const automatico = lancamento?.automatico ?? false;
   const [v, setV] = useState<ValoresLancamento>(() => valoresIniciaisLancamento(lancamento, opcoes.hoje, tipoInicial));
+  useRascunho(v, setV);
   const envio = useEnvio();
   const { erroDe, ligar, enviando } = envio;
   // Categorias criadas agora nesta tela ("+ Nova categoria"), por tipo.

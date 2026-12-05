@@ -27,6 +27,7 @@ import { OBJETIVOS_LOTE, TIPOS_LOCAL_ANIMAL, corpoNovoLocal, corpoNovoLote } fro
 import { juntarCategorias } from "../../lib/categorias.ts";
 
 import { Campo, Leitura, MensagemErro, idCampo, idDica, idErro } from "../form/Campos";
+import { useRascunho } from "../form/useRascunho";
 
 type Props = {
   modo: "criar" | "editar";
@@ -67,6 +68,7 @@ export default function FormAnimal({ modo, opcoes, candidatos, animal }: Props) 
   const router = useRouter();
   const criar = modo === "criar";
   const [valores, setValores] = useState<ValoresForm>(() => valoresIniciais(animal));
+  useRascunho(valores, setValores);
   const [erros, setErros] = useState<ErroDeCampo[]>([]);
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);

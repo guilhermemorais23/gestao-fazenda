@@ -20,6 +20,8 @@ import type { CampoLote, LoteParaForm, ValoresLote } from "../../lib/lotes.ts";
 import type { OpcoesLotes } from "../../lib/tipos.ts";
 import { AcoesForm, Campo, Leitura, ResumoErros, useEnvio } from "../form/Campos";
 import { voltarDoCadastro } from "../../lib/novoItem.ts";
+import { comCriado } from "../../lib/rascunho.ts";
+import { useRascunho } from "../form/useRascunho";
 
 type Props = {
   modo: "criar" | "editar";
@@ -47,6 +49,7 @@ export default function FormLote({ modo, opcoes, lote, animaisAtivos, hoje }: Pr
   const router = useRouter();
   const criar = modo === "criar";
   const [valores, setValores] = useState<ValoresLote>(() => valoresIniciaisLote(lote, hoje));
+  useRascunho(valores, setValores);
   const envio = useEnvio();
   const { erroDe, ligar, enviando } = envio;
 
@@ -80,7 +83,7 @@ export default function FormLote({ modo, opcoes, lote, animaisAtivos, hoje }: Pr
       // v1.1.1: veio pelo "+" de outro formulário: volta para ele.
       const volta = criar ? voltarDoCadastro(window.location.search) : null;
       if (volta) {
-        router.push(volta);
+        router.push(comCriado(volta, typeof r.json.id === "number" ? r.json.id : null));
         return;
       }
       const id = typeof r.json.id === "number" ? r.json.id : lote?.id;
