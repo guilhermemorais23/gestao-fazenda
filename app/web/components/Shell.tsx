@@ -12,6 +12,7 @@ import BuscaGlobal from "./shell/BuscaGlobal";
 import MenuUsuario from "./shell/MenuUsuario";
 import ChaveModo from "./shell/ChaveModo";
 import FaixaDemo from "./shell/FaixaDemo";
+import PerguntaNome from "./shell/PerguntaNome";
 import "./shell/modo.css";
 
 const ID_MENU = "menu-lateral";
@@ -152,7 +153,7 @@ export default function Shell({ versao, usuario = null, alertasNovos = null, mod
         </div>
         <p className="menu-rodape">
           <span className="menu-texto">
-            {versao} · {modo === "demo" ? "Dados fictícios" : "Sua fazenda"}
+            {versao}
           </span>
         </p>
       </nav>
@@ -172,6 +173,7 @@ export default function Shell({ versao, usuario = null, alertasNovos = null, mod
           </div>
         </header>
         {usuario && modo === "demo" ? <FaixaDemo /> : null}
+        {usuario ? <PerguntaNome key={usuario.login} usuario={usuario} modo={modo} /> : null}
         <main className="conteudo">{children}</main>
       </div>
     </div>

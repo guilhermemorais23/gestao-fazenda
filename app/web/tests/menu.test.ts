@@ -105,7 +105,7 @@ test("encontrarPorSlug devolve null para endereço inventado, grupo e páginas p
   }
 });
 
-test("rotuloVersao mostra a versão e a parte (número do meio)", () => {
-  assert.equal(rotuloVersao("0.1.0"), "v0.1.0 · Parte 1");
-  assert.equal(rotuloVersao("0.10.0"), "v0.10.0 · Parte 10");
+test("rotuloVersao mostra só a versão, sem o nome da fase", () => {
+  assert.equal(rotuloVersao("1.1.0"), "Versão 1.1.0");
+  assert.doesNotMatch(rotuloVersao("1.1.0"), /Parte/);
 });

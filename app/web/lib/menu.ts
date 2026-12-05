@@ -134,8 +134,7 @@ export function encontrarPorSlug(slug: string[]): { rotulo: string; parte: numbe
   return rota ? { rotulo: rota.rotulo, parte: rota.parte, resumo: rota.resumo } : null;
 }
 
-/** "0.1.0" -> "v0.1.0 · Parte 1". O número do meio da versão é a parte entregue. */
+/** "1.1.0" -> "Versão 1.1.0". Desde a 1.1.0 o rodapé mostra só a versão, sem o nome da fase. */
 export function rotuloVersao(versao: string): string {
-  const parte = Number(versao.split(".")[1]);
-  return `v${versao} · Parte ${parte}`;
+  return `Versão ${versao}`;
 }
