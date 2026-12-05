@@ -24,6 +24,8 @@ import type { LinhaEntrada, ModoValor, ValoresEntrada } from "../../lib/entradas
 import { errosDosAnimais } from "../../lib/transferencia.ts";
 import type { CategoriaOpcao, Especie, OpcoesEntradas, Sexo } from "../../lib/tipos.ts";
 import SelectCategoria from "../form/SelectCategoria";
+import SelectComNovo from "../form/SelectComNovo";
+import { OBJETIVOS_LOTE, TIPOS_LOCAL_ANIMAL, corpoNovoLocal, corpoNovoLote } from "../../lib/novoItem.ts";
 import { juntarCategorias } from "../../lib/categorias.ts";
 
 import { AcoesForm, Campo, ResumoErros, idCampo, useEnvio } from "../form/Campos";
@@ -78,9 +80,14 @@ export default function FormEntrada({ opcoes, hoje }: Props) {
 
   const especie = (opcoes.especies.find((e) => e.valor === valores.especie)?.valor ?? "") as Especie | "";
   const categorias = especie ? juntarCategorias(opcoes.categoriasPorEspecie[especie], novasCat[especie] ?? []) : [];
-  const lotes = especie ? opcoes.lotes.filter((l) => l.especie === especie) : [];
+  // v1.1.0: locais e lotes criados agora nesta tela ("+ Novo local" / "+ Novo lote").
+  const [novosLocais, setNovosLocais] = useState<{ id: number; nome: string }[]>([]);
+  const [novosLotes, setNovosLotes] = useState<{ id: number; nome: string; especie: Especie; localId: number }[]>([]);
+  const locais = [...opcoes.locais.map((l) => ({ id: l.id, nome: l.nome })), ...novosLocais];
+  const todosLotes = [...opcoes.lotes.map((l) => ({ id: l.id, nome: l.nome, especie: l.especie, localId: l.localId })), ...novosLotes];
+  const lotes = especie ? todosLotes.filter((l) => l.especie === especie) : [];
   const lote = lotes.find((l) => String(l.id) === valores.loteId) ?? null;
-  const localDoLote = lote ? (opcoes.locais.find((l) => l.id === lote.localId) ?? null) : null;
+  const localDoLote = lote ? (locais.find((l) => l.id === lote.localId) ?? null) : null;
   const compra = valores.tipo === "compra";
   const nascimento = valores.tipo === "nascimento";
   const pesoMax = especie ? opcoes.limites.pesoMaxKgPorEspecie[especie] : null;
@@ -201,25 +208,44 @@ export default function FormEntrada({ opcoes, hoje }: Props) {
           <Campo campo="raca" rotulo="Raça" erro={erroDe("raca")}>
             <input {...texto("raca")} placeholder="Ex.: Nelore" />
           </Campo>
-          <Campo campo="loteId" rotulo="Lote" erro={erroDe("loteId")} dica={especie ? "Só lotes da espécie escolhida." : "Escolha a espécie primeiro."}>
-            <select {...ligar("loteId", true)} value={valores.loteId} disabled={!especie} onChange={(e) => mudar("loteId", e.target.value)}>
-              <option value="">Sem lote</option>
-              {lotes.map((l) => (
-                <option key={l.id} value={String(l.id)}>
-                  {l.nome}
-                </option>
-              ))}
-            </select>
+          <Campo
+            campo="localId"
+            rotulo="Local"
+            obrigatorio={!lote}
+            erro={erroDe("localId")}
+            dica={lote ? "Sem escolher, os animais vão para o local do lote." : locais.length ? undefined : "Ainda não há locais: use “+ Novo local”."}
+          >
+            <SelectComNovo
+              selectProps={{ ...ligar("localId", !!lote || !locais.length), value: valores.localId, onChange: (e) => mudar("localId", e.target.value), "aria-required": lote ? undefined : true }}
+              opcoes={locais.map((l) => ({ valor: String(l.id), rotulo: l.nome }))}
+              vazio={lote ? `Local do lote${localDoLote ? ` (${localDoLote.nome})` : ""}` : "Escolha"}
+              rotuloNovo="+ Novo local"
+              rotuloNome="Nome do novo local"
+              extra={{ rotulo: "Tipo", opcoes: TIPOS_LOCAL_ANIMAL, inicial: "pasto" }}
+              url="/api/locais"
+              montar={corpoNovoLocal}
+              onCriado={(o) => {
+                setNovosLocais((n) => [...n, { id: Number(o.valor), nome: o.rotulo }]);
+                mudar("localId", o.valor);
+              }}
+            />
           </Campo>
-          <Campo campo="localId" rotulo="Local" obrigatorio={!lote} erro={erroDe("localId")} dica={lote ? "Sem escolher, os animais vão para o local do lote." : undefined}>
-            <select {...ligar("localId", !!lote)} value={valores.localId} onChange={(e) => mudar("localId", e.target.value)} aria-required={lote ? undefined : "true"}>
-              <option value="">{lote ? `Local do lote${localDoLote ? ` (${localDoLote.nome})` : ""}` : "Escolha"}</option>
-              {opcoes.locais.map((l) => (
-                <option key={l.id} value={String(l.id)}>
-                  {l.nome}
-                </option>
-              ))}
-            </select>
+          <Campo campo="loteId" rotulo="Lote" erro={erroDe("loteId")} dica={especie ? "Só lotes da espécie escolhida." : "Escolha a espécie primeiro."}>
+            <SelectComNovo
+              selectProps={{ ...ligar("loteId", true), value: valores.loteId, disabled: !especie, onChange: (e) => mudar("loteId", e.target.value) }}
+              opcoes={lotes.map((l) => ({ valor: String(l.id), rotulo: l.nome }))}
+              vazio="Sem lote"
+              rotuloNovo="+ Novo lote"
+              rotuloNome="Nome do novo lote"
+              extra={{ rotulo: "Objetivo", opcoes: OBJETIVOS_LOTE, inicial: "engorda" }}
+              url="/api/lotes"
+              montar={(nome, objetivo) => corpoNovoLote(nome, objetivo, especie || null, valores.localId)}
+              onCriado={(o) => {
+                if (!especie) return;
+                setNovosLotes((n) => [...n, { id: Number(o.valor), nome: o.rotulo, especie, localId: Number(valores.localId) }]);
+                mudar("loteId", o.valor);
+              }}
+            />
           </Campo>
           <Campo campo="fornecedor" rotulo={nascimento ? "Origem" : compra ? "Fornecedor" : "Fazenda de origem"} erro={erroDe("fornecedor")}>
             <input {...texto("fornecedor")} placeholder={compra ? "Ex.: Fazenda Boa Vista" : undefined} />
