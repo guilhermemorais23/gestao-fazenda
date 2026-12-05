@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { iniciais, nomeSemNota } from "../../lib/menu.ts";
 import type { Usuario } from "../../lib/tipos.ts";
+import { EVENTO_TROCAR_NOME } from "../../lib/nomeUsuario.ts";
 import BotaoSair from "../BotaoSair";
 import Icone from "../Icone";
 
@@ -60,6 +61,19 @@ export default function MenuUsuario({ usuario, versao }: { usuario: Usuario; ver
         </p>
         <ul>
           <li>
+            <button
+              type="button"
+              className="usuario-menu-link"
+              onClick={() => {
+                setAbertoEm(null);
+                window.dispatchEvent(new Event(EVENTO_TROCAR_NOME));
+              }}
+            >
+              <Icone nome="lapis" tamanho={18} />
+              Trocar meu nome
+            </button>
+          </li>
+          <li>
             <Link href="/configuracoes" className="usuario-menu-link">
               <Icone nome="configuracoes" tamanho={18} />
               Configurações
@@ -72,7 +86,7 @@ export default function MenuUsuario({ usuario, versao }: { usuario: Usuario; ver
             </Link>
           </li>
         </ul>
-        <p className="usuario-menu-versao">{versao} · Dados fictícios</p>
+        <p className="usuario-menu-versao">{versao}</p>
         <BotaoSair />
       </div>
     </div>

@@ -93,11 +93,18 @@ export function bancoVazio(db) {
 }
 
 // caminho = arquivo .db ou ":memory:" (testes). opcoes = { producao, recriar, agora } (Parte 10).
+// v1.1.0: "Como gostaria de ser chamado?" respondido. CREATE IF NOT EXISTS ao abrir qualquer banco:
+// é aditiva, não muda a versão do esquema e não apaga nada da fazenda do cliente no servidor.
+const SQL_NOME_ESCOLHIDO =
+  "CREATE TABLE IF NOT EXISTS nome_escolhido (usuario_id INTEGER PRIMARY KEY REFERENCES usuarios (id) ON DELETE CASCADE, escolhido_em TEXT NOT NULL)";
+
 export function abrirBanco(caminho, opcoes = {}) {
   const db = new DatabaseSync(caminho);
   try {
     db.exec("PRAGMA foreign_keys = ON");
     prepararEsquema(db, { ...opcoes, caminho });
+    // v1.1.0: tabela aditiva do nome escolhido (não muda a versão nem apaga nada).
+    db.exec(SQL_NOME_ESCOLHIDO);
   } catch (err) {
     db.close();
     throw err;

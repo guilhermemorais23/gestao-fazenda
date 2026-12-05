@@ -23,7 +23,7 @@ import { criarLancamento, detalheLancamento, editarLancamento, listarFinanceiro,
 import { painelFinanceiro } from "./financeiro-painel.mjs";
 import { detalheVenda, listarVendas, opcoesVendas, registrarVenda } from "./vendas.mjs";
 import { criarFornecedor, detalheFornecedor, editarFornecedor, listarCompras, listarFornecedores, opcoesFornecedores } from "./compras.mjs";
-import { semDinheiro, veDinheiro, COOKIE_MODO, COOKIE_SESSAO, MODOS, PERFIS, cookieModo, criarChecarHost, cookieSessao, entrar, lerCookie, podeAcessar, sair, usuarioDaSessao } from "./auth.mjs";
+import { semDinheiro, veDinheiro, COOKIE_MODO, COOKIE_SESSAO, MODOS, PERFIS, cookieModo, criarChecarHost, cookieSessao, definirNome, entrar, lerCookie, podeAcessar, sair, usuarioDaSessao } from "./auth.mjs";
 import { TIPOS_MANEJO } from "./regras-manejo.mjs";
 import { anularManejo, detalheManejo, listarManejos, listarReproducao, opcoesManejo, opcoesReproducao, registrarManejo, registrarReproducao } from "./manejo.mjs";
 import { criarFuncionario, criarTarefa, detalheFuncionario, detalheTarefa, editarFuncionario, listarEquipe, listarTarefas, mudarStatusTarefa, opcoesTarefas, registrarPonto } from "./equipe.mjs";
@@ -268,6 +268,21 @@ export function createApp({ db, dbSessao = db, modo = "cliente", hoje = () => ho
   };
   // usuario: quem está logado (Parte 8); sem login, "demo".
   const contexto = (req) => ({ hoje: hoje(), agora: agora(), usuario: req?.usuario?.login ?? "demo" });
+
+  // v1.1.0: o próprio usuário (admin ou campo) escolhe como quer ser chamado. Fica no banco das
+  // sessões (o do cliente), por isso vale nos dois modos.
+  app.put("/api/eu/nome", soJson, lerJson, corpoObjeto, (req, res) => {
+    if (!req.usuario) {
+      res.status(401).json({ erro: "Entre com seu usuário." });
+      return;
+    }
+    const r = definirNome(dbSessao, req.usuario.login, req.body.nome, agora());
+    if (!r.ok) {
+      res.status(400).json({ erro: r.erro, campos: { nome: r.erro } });
+      return;
+    }
+    res.json({ nome: r.nome });
+  });
 
   app.get("/api/animais", (req, res) => {
     const v = validarFiltrosAnimais(req.query, idsDeLotesELocais(db));

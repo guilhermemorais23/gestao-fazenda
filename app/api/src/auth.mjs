@@ -80,12 +80,49 @@ export function lerCookie(cabecalho, nome) {
   return null;
 }
 
-const publico = (u) => ({ login: u.login, nome: u.nome, perfil: u.perfil, funcionarioId: u.funcionario_id ?? null });
+// nomeDefinido (v1.1.0): o usuário já respondeu "Como gostaria de ser chamado?".
+const publico = (u) => ({ login: u.login, nome: u.nome, perfil: u.perfil, funcionarioId: u.funcionario_id ?? null, nomeDefinido: Boolean(u.definido) });
+const DEFINIDO = "(SELECT 1 FROM nome_escolhido n WHERE n.usuario_id = u.id) AS definido";
+
+// ---------- Nome escolhido (v1.1.0) ----------
+
+// A tabela nome_escolhido é criada em db/abrir.mjs ao abrir qualquer banco.
+export const MAX_NOME_USUARIO = 40;
+
+/** O próprio usuário escolhe como quer ser chamado. { ok, usuario } ou { ok: false, erro }. */
+export function definirNome(db, login, nomeCru, agoraIso) {
+  if (typeof nomeCru !== "string") return { ok: false, erro: "Escreva como gostaria de ser chamado." };
+  const nome = nomeCru.replace(/\s+/g, " ").trim();
+  if (!nome) return { ok: false, erro: "Escreva como gostaria de ser chamado." };
+  if (nome.length > MAX_NOME_USUARIO) return { ok: false, erro: `Use até ${MAX_NOME_USUARIO} caracteres.` };
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f<>]/.test(nome)) return { ok: false, erro: "Use só letras, números e pontuação simples." };
+  const u = db.prepare("SELECT id, nome FROM usuarios WHERE login = ? AND ativo = 1").get(login);
+  if (!u) return { ok: false, erro: "Usuário não encontrado." };
+  db.exec("BEGIN");
+  try {
+    db.prepare("UPDATE usuarios SET nome = ? WHERE id = ?").run(nome, u.id);
+    db.prepare("INSERT OR REPLACE INTO nome_escolhido (usuario_id, escolhido_em) VALUES (?, ?)").run(u.id, agoraIso);
+    db.prepare("INSERT INTO auditoria (data_hora, usuario, acao, entidade, registro_id, mudancas) VALUES (?, ?, ?, ?, ?, ?)").run(
+      agoraIso,
+      login,
+      "editado",
+      "usuario",
+      u.id,
+      JSON.stringify({ nome: { antes: u.nome, depois: nome } }),
+    );
+    db.exec("COMMIT");
+  } catch (err) {
+    if (db.isTransaction) db.exec("ROLLBACK");
+    throw err;
+  }
+  return { ok: true, nome };
+}
 
 /** Login: { ok, token, usuario } ou { ok: false }. Mesmo erro para login e senha errados. */
 export function entrar(db, login, senha, agoraIso) {
   if (typeof login !== "string" || typeof senha !== "string" || login.length > 30 || senha.length > 200) return { ok: false };
-  const u = db.prepare("SELECT id, login, nome, perfil, senha_hash, funcionario_id, ativo FROM usuarios WHERE login = ?").get(login.trim().toLowerCase());
+  const u = db.prepare(`SELECT u.id, u.login, u.nome, u.perfil, u.senha_hash, u.funcionario_id, u.ativo, ${DEFINIDO} FROM usuarios u WHERE u.login = ?`).get(login.trim().toLowerCase());
   // Sem usuário, confere contra um hash qualquer para o tempo de resposta não entregar quem existe.
   hashFalso ??= hashSenha("senha-que-nao-existe");
   const ok = conferirSenha(senha, u ? u.senha_hash : hashFalso) && Boolean(u);
@@ -101,7 +138,7 @@ export function usuarioDaSessao(db, token, agoraIso) {
   if (!token || token.length > 100) return null;
   const u = db
     .prepare(
-      `SELECT u.login, u.nome, u.perfil, u.funcionario_id, u.ativo FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id
+      `SELECT u.login, u.nome, u.perfil, u.funcionario_id, u.ativo, ${DEFINIDO} FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id
         WHERE s.token_hash = ? AND s.expira_em > ?`,
     )
     .get(sha(token), agoraIso);

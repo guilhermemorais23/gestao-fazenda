@@ -856,7 +856,8 @@ export type DetalheFornecedor = {
 // ---------- Parte 8: login, sanidade, reprodução, equipe, atividades, alertas e relatórios ----------
 
 export type Perfil = "administrador" | "campo";
-export type Usuario = { login: string; nome: string; perfil: Perfil; funcionarioId: number | null };
+/** nomeDefinido (v1.1.0): já respondeu "Como gostaria de ser chamado?" (API antiga não manda). */
+export type Usuario = { login: string; nome: string; perfil: Perfil; funcionarioId: number | null; nomeDefinido?: boolean };
 /** Parte 11: "cliente" = a fazenda de quem usa; "demo" = a Fazenda Horizonte de exemplo. */
 export type ModoFazenda = "cliente" | "demo";
 /** modo: Parte 11 (API antiga não manda: vale "cliente"). */

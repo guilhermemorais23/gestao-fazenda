@@ -33,7 +33,8 @@ Demo navegável de um sistema de gestão de fazenda (bovinos, ovinos, equinos) p
 | — | Manejo no visual novo: listas de Atividades, Sanidade, Reprodução e Alimentação com filtros e resumos (abas no componente AbasManejo) | na main (PR #10), aguardando teste do usuário |
 | 10 | Deploy no Railway: modo servidor (FAZENDA_PRODUCAO), domínio exato, cookie Secure, senhas do ambiente, banco protegido com backup, Dockerfile | na main (PR #12), no ar no Railway |
 | 11 | Fazenda do cliente vazia (boas-vindas nas telas) + modo demonstração com a Fazenda Horizonte em banco separado, regravada todo dia | na main (PR #13), no ar no Railway |
-| 12 | Visual novo nas telas que faltavam: Vendas, Equipe, Ajuda, Compras, Alertas, Locais e formulários de cadastro | branch `feat/parte-12-visual-telas-restantes`, aguardando teste do usuário |
+| 12 | Visual novo nas telas que faltavam: Vendas, Equipe, Ajuda, Compras, Alertas, Locais e formulários de cadastro | na main (PR #14), no ar no Railway |
+| — | Versão 1.1.0: "+ Novo local" e "+ Novo lote" nos cadastros de animal (fazenda vazia não trava), pergunta "Como gostaria de ser chamado?" uma vez na fazenda do cliente (admin e campo), rodapé só com "Versão 1.1.0". Feito direto, sem a equipe, com autorização do usuário (05/12) | branch `feat/parte-13-senha-e-nome`, aguardando teste do usuário |
 
 Atualize esta tabela quando uma parte mudar de situação.
 
